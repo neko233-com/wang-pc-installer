@@ -104,3 +104,24 @@ proof yet and no production FileSpace IDs or user installation in tests.
 - [Installation context](https://learn.microsoft.com/en-us/windows/win32/msi/installation-context), [Package codes](https://learn.microsoft.com/en-us/windows/win32/msi/package-codes), [Upgrade table](https://learn.microsoft.com/en-us/windows/win32/msi/upgrade-table), [Word Count Summary](https://learn.microsoft.com/en-us/windows/win32/msi/word-count-summary), [Installer function reference](https://learn.microsoft.com/en-us/windows/win32/msi/installer-function-reference)
 
 Native actual: stock0 Linux amd64 target static ELF `da1aa6b085e397c791cbff57937fde69892fc71d8b61b932067f50d5516f105c`, built with empty PATH; cached amd64 guest on AArch64 Kiri (`blackengine-kiri-linux:local` exact image `sha256:13ed716f97b73e4fa73d23edd80b16226b37913827dbc021401ae4b2d2d8f4a1`), network-none, UID65534, cap-drop ALL, 128MiB/1 CPU. Guest output byte-identical to VM, both CABs pass independent parser and libarchive extraction; owned container removed. Guest ABI only, no physical x64 throughput or real Windows MSI claim.
+
+## Exact installed child and Windows authoring feasibility
+
+Source `4323b7a35444f1b272ed49db5f5ceb4bcfe18ba8`: fresh isolated one-row
+application v3 child lock SHA256 `80647eabc00b2145efddc7d8f03c1a363780b16d3269b9750662a33e6e371633` unchanged after Git network disabled strict ownership3/69/22, actual VM no-dispatch status decode and stock0 Linux amd64 native link-only (ELF `53c7ff23c25188b0d4b214f5a610a09050584edb3ba5fc5dbd0eea5c50c2d5a9`). External Git is permitted for package acquisition/source custody; it is not a compiler/SDK dependency. Installed compiler-backed API 19/19 exact entries equal direct, deterministic Check, inventory provenance `c4e1698b464e2dfb0dbe83f54bcf35c21dfbf438285ebc7d619f1ef0cfeb2327`.
+
+Independent **maintainer feasibility only**: on an actual Windows host,
+`integration/WindowsComAuthoringProof.ps1` uses built-in Windows Installer
+COM, no C compiler, WiX, download, signing or installer dispatch. It creates
+a unique owned temporary synthetic MSI compound database (20480 bytes,
+observed SHA256 `e61757e7bbd309ad7b13b2259680c497afbdeeef582bb0a35fa073aa72c12189`)
+from the exact Wang 117-byte CAB, fixed Property/Directory/Component/File/
+Registry/Media/Upgrade schema and bound records, embedded stream and summary.
+Reopen read-only: exact ProductCode, UpgradeCode, PackageCode, version, x64
+template, word count, absent ALLUSERS, 3 file / 4 component / 4 HKCU row / 2
+upgrade records, byte-exact CAB readback and actual compound signature passed.
+All own temporary artifacts removed. This creates a real **database**, but
+NOT a complete executable installation package: no Feature/Shortcut/action
+sequence, ICE or lifecycle acceptance. It is not a Wang-generated MSI or a
+PowerShell runtime dependency; official compiler-owned direct msi.dll typed
+provider remains pending. Never run msiexec on this synthetic fixture.
