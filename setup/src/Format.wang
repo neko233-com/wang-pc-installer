@@ -1,0 +1,298 @@
+// Pure recipe and payload format for wang-pc-installer setup packages.
+// No filesystem or Windows API calls live here; the packer and installer share
+// the same canonical metadata and hex helpers.
+const RecipeHeader = "wang-pc-setup-recipe/1";
+const PayloadMagic = "WPCIPAY1";
+const FooterMagic = "WPCISET1";
+const PayloadVersion = 1;
+const CompressionRaw = 0;
+const CompressionXpress = 3;
+
+pub class RecipeFile { Target:string; Source:string; }
+pub class Recipe {
+    Ok:bool; Error:string;
+    ProductId:string; Name:string; Version:string; Publisher:string; Description:string;
+    Exe:string; Icon:string; InstallDir:string; Shortcut:string;
+    RegRoot:string; CapabilityName:string; ProgId:string; Ext:string; AssocDesc:string;
+    LegacyProgId:string; LegacyUninstallKey:string; LegacyExt:string;
+    Files:List<RecipeFile>;
+}
+pub class BuiltFile {
+    Target:string; RawSize:int64; StoredHex:string; StoredSize:int64; Compression:int32; Sha256:string;
+}
+pub class PayloadFile {
+    Target:string; RawSize:int64; StoredSize:int64; Compression:int32; Sha256:string; DataOffset:int64;
+}
+pub class Payload {
+    Ok:bool; Error:string; Recipe:Recipe; Files:List<PayloadFile>; DataStart:int64;
+    PayloadHex:string; PayloadSize:int64; Sha256:string;
+}
+pub class SetMetadata {
+    Ok:bool; Error:string; PayloadOffset:int64; PayloadSize:int64; Sha256:string;
+}
+
+fn HexDigit(v:int32)->string {
+    const digits = "0123456789abcdef";
+    if (v < 0 || v > 15) { return "0"; }
+    return digits.Substr(v, 1);
+}
+
+pub fn HexVal(code:int32)->int32 {
+    if (code >= 48 && code <= 57) { return code - 48; }
+    if (code >= 65 && code <= 70) { return code - 55; }
+    if (code >= 97 && code <= 102) { return code - 87; }
+    return 0;
+}
+
+pub fn U32Hex(v:int64)->string {
+    var n = v;
+    var out = "";
+    for i in 0..4 {
+        const b = (n % 256) as int32;
+        out += HexDigit(b / 16);
+        out += HexDigit(b % 16);
+        n = n / 256;
+    }
+    return out;
+}
+
+pub fn U64Hex(v:int64)->string {
+    var n = v;
+    var out = "";
+    for i in 0..8 {
+        const b = (n % 256) as int32;
+        out += HexDigit(b / 16);
+        out += HexDigit(b % 16);
+        n = n / 256;
+    }
+    return out;
+}
+
+fn LeHex(v:int64, bytes:int32)->string {
+    var n = v;
+    var out = "";
+    for i in 0..bytes {
+        out += HexDigit((n % 16) as int32);
+        out += HexDigit(((n / 16) % 16) as int32);
+        n = n / 256;
+    }
+    return out;
+}
+
+pub fn HexU32(hex:string, bytePos:int64)->int64 {
+    const p = bytePos * 2;
+    if (p < 0 || p + 8 > hex.Len() as int64) { return -1; }
+    var n: int64 = 0;
+    var mul: int64 = 1;
+    for i in 0..4 {
+        const b = HexVal(hex.AsBytes()[p + i * 2] as int32) * 16 + HexVal(hex.AsBytes()[p + i * 2 + 1] as int32);
+        n += (b as int64) * mul;
+        mul *= 256;
+    }
+    return n;
+}
+
+pub fn HexU64(hex:string, bytePos:int64)->int64 {
+    const p = bytePos * 2;
+    if (p < 0 || p + 16 > hex.Len() as int64) { return -1; }
+    var n: int64 = 0;
+    var mul: int64 = 1;
+    for i in 0..8 {
+        const b = HexVal(hex.AsBytes()[p + i * 2] as int32) * 16 + HexVal(hex.AsBytes()[p + i * 2 + 1] as int32);
+        n += (b as int64) * mul;
+        mul *= 256;
+    }
+    return n;
+}
+
+pub fn HexSlice(hex:string, startByte:int64, lengthBytes:int64)->string {
+    const start = startByte * 2;
+    const length = lengthBytes * 2;
+    if (start < 0 || length < 0 || start + length > hex.Len() as int64) { return ""; }
+    return hex.Substr(start as int32, length as int32);
+}
+
+pub fn Utf8Hex(text:string)->string {
+    return Crypto.HexEncode(text.AsBytes());
+}
+
+pub fn HexUtf8(hex:string)->string {
+    return Crypto.HexDecodeBytes(hex).AsString();
+}
+
+pub fn SafeRelative(path:string)->bool {
+    if (path == "" || path.Len() > 240) { return false; }
+    if (path.StartsWith("/") || path.StartsWith("\\") || path.Contains(":")) { return false; }
+    const parts = path.Replace("\\", "/").Split("/");
+    for i in 0..parts.Len() {
+        const s = parts.Get(i);
+        if (s == "" || s == "." || s == ".." || s.Len() > 100) { return false; }
+    }
+    return true;
+}
+
+pub fn EmptyRecipe()->Recipe {
+    return new Recipe { Ok:true, Error:"", ProductId:"", Name:"", Version:"", Publisher:"", Description:"",
+        Exe:"", Icon:"", InstallDir:"", Shortcut:"", RegRoot:"", CapabilityName:"", ProgId:"", Ext:"", AssocDesc:"",
+        LegacyProgId:"", LegacyUninstallKey:"", LegacyExt:"", Files:List.New() };
+}
+
+fn BadRecipe(code:string)->Recipe {
+    var r = EmptyRecipe();
+    r.Ok = false; r.Error = code;
+    return r;
+}
+
+pub fn MetaText(r:Recipe)->string {
+    var out = RecipeHeader + "\n";
+    out += "product\t" + r.ProductId + "\n";
+    out += "name\t" + r.Name + "\n";
+    out += "version\t" + r.Version + "\n";
+    out += "publisher\t" + r.Publisher + "\n";
+    out += "description\t" + r.Description + "\n";
+    out += "exe\t" + r.Exe + "\n";
+    out += "icon\t" + r.Icon + "\n";
+    out += "install_dir\t" + r.InstallDir + "\n";
+    out += "shortcut\t" + r.Shortcut + "\n";
+    out += "reg_root\t" + r.RegRoot + "\n";
+    out += "capability_name\t" + r.CapabilityName + "\n";
+    out += "prog_id\t" + r.ProgId + "\n";
+    out += "ext\t" + r.Ext + "\n";
+    out += "assoc_desc\t" + r.AssocDesc + "\n";
+    out += "legacy_prog_id\t" + r.LegacyProgId + "\n";
+    out += "legacy_uninstall_key\t" + r.LegacyUninstallKey + "\n";
+    out += "legacy_ext\t" + r.LegacyExt + "\n";
+    for i in 0..r.Files.Len() { out += "file\t" + r.Files.Get(i).Target + "\n"; }
+    return out;
+}
+
+pub fn ParseRecipe(text:string)->Recipe {
+    const lines = text.Replace("\r", "").Split("\n");
+    if (lines.Len() < 2 || lines.Get(0) != RecipeHeader) { return BadRecipe("invalid_recipe_header"); }
+    var r = EmptyRecipe();
+    for i in 1..lines.Len() {
+        const line = lines.Get(i);
+        if (line == "") { continue; }
+        const f = line.Split("\t");
+        if (f.Len() < 2) { return BadRecipe("invalid_recipe_line"); }
+        const key = f.Get(0);
+        const val = f.Get(1);
+        if (key == "product") { r.ProductId = val; }
+        else if (key == "name") { r.Name = val; }
+        else if (key == "version") { r.Version = val; }
+        else if (key == "publisher") { r.Publisher = val; }
+        else if (key == "description") { r.Description = val; }
+        else if (key == "exe") { r.Exe = val; }
+        else if (key == "icon") { r.Icon = val; }
+        else if (key == "install_dir") { r.InstallDir = val; }
+        else if (key == "shortcut") { r.Shortcut = val; }
+        else if (key == "reg_root") { r.RegRoot = val; }
+        else if (key == "capability_name") { r.CapabilityName = val; }
+        else if (key == "prog_id") { r.ProgId = val; }
+        else if (key == "ext") { r.Ext = val; }
+        else if (key == "assoc_desc") { r.AssocDesc = val; }
+        else if (key == "legacy_prog_id") { r.LegacyProgId = val; }
+        else if (key == "legacy_uninstall_key") { r.LegacyUninstallKey = val; }
+        else if (key == "legacy_ext") { r.LegacyExt = val; }
+        else if (key == "file") {
+            if (f.Len() != 2 && f.Len() != 3) { return BadRecipe("invalid_recipe_file"); }
+            const target = f.Get(1).Replace("\\", "/");
+            if (!SafeRelative(target)) { return BadRecipe("unsafe_target_path"); }
+            var source = "";
+            if (f.Len() == 3) { source = f.Get(2); }
+            r.Files.Push(new RecipeFile { Target:target, Source:source });
+        } else { return BadRecipe("unknown_recipe_field"); }
+    }
+    if (r.Name == "" || r.Version == "" || r.Exe == "" || r.InstallDir == "") { return BadRecipe("missing_required_field"); }
+    if (r.Files.Len() == 0) { return BadRecipe("no_files"); }
+    var found = false;
+    for i in 0..r.Files.Len() { if (r.Files.Get(i).Target == r.Exe) { found = true; } }
+    if (!found) { return BadRecipe("exe_not_in_files"); }
+    if (r.Icon != "" && r.Icon != r.Exe) {
+        var iconFound = false;
+        for i in 0..r.Files.Len() { if (r.Files.Get(i).Target == r.Icon) { iconFound = true; } }
+        if (!iconFound) { return BadRecipe("icon_not_in_files"); }
+    }
+    if (r.Publisher == "") { r.Publisher = "unknown"; }
+    if (r.ProductId == "") { r.ProductId = r.Name.ToLower(); }
+    if (r.Shortcut == "") { r.Shortcut = r.Name; }
+    if (r.RegRoot == "") { r.RegRoot = "Software\\" + r.Publisher + "\\" + r.Name; }
+    if (r.CapabilityName == "") { r.CapabilityName = r.Name; }
+    if (r.ProgId == "") { r.ProgId = "com." + r.ProductId + ".file"; }
+    if (r.Ext == "") { r.Ext = ".dat"; }
+    if (r.AssocDesc == "") { r.AssocDesc = r.Name; }
+    if (r.Exe.Contains("/")) { return BadRecipe("exe_must_be_root_file"); }
+    return r;
+}
+
+pub fn BuildPayload(recipe:Recipe, files:List<BuiltFile>)->string {
+    if (!recipe.Ok || files.Len() != recipe.Files.Len()) { return ""; }
+    const meta = MetaText(recipe);
+    const metaHex = Utf8Hex(meta);
+    const metaLen = metaHex.Len() / 2;
+    var out = Utf8Hex(PayloadMagic) + U32Hex(PayloadVersion as int64) + U32Hex(metaLen as int64);
+    out += metaHex + U32Hex(files.Len() as int64);
+    for i in 0..files.Len() {
+        const f = files.Get(i);
+        const nameHex = Utf8Hex(f.Target);
+        out += U32Hex((nameHex.Len() / 2) as int64) + nameHex;
+        out += U64Hex(f.RawSize) + U64Hex(f.StoredSize) + U32Hex(f.Compression as int64) + f.Sha256;
+    }
+    for i in 0..files.Len() { out += files.Get(i).StoredHex; }
+    return out;
+}
+
+pub fn ParsePayload(hex:string)->Payload {
+    var bad = new Payload { Ok:false, Error:"invalid_payload", Recipe:EmptyRecipe(), Files:List.New(), DataStart:0, PayloadHex:hex, PayloadSize:0, Sha256:"" };
+    const size: int64 = (hex.Len() / 2) as int64;
+    if (size < 24 || HexUtf8(HexSlice(hex, 0, 8)) != PayloadMagic) { return bad; }
+    if (HexU32(hex, 8) != PayloadVersion) { bad.Error = "invalid_payload_version"; return bad; }
+    const metaLen = HexU32(hex, 12);
+    if (metaLen <= 0 || metaLen > 65536 || 16 + metaLen + 4 > size) { bad.Error = "invalid_metadata_length"; return bad; }
+    const metaText = HexUtf8(HexSlice(hex, 16, metaLen));
+    const recipe = ParseRecipe(metaText);
+    if (!recipe.Ok) { bad.Error = "metadata_" + recipe.Error; return bad; }
+    var pos: int64 = 16 + metaLen;
+    const count = HexU32(hex, pos); pos += 4;
+    if (count <= 0 || count > 512) { bad.Error = "invalid_file_count"; return bad; }
+    const files: List<PayloadFile> = List.New();
+    for i in 0..(count as int32) {
+        if (pos + 4 > size) { bad.Error = "truncated_file_table"; return bad; }
+        const nameLen = HexU32(hex, pos); pos += 4;
+        if (nameLen <= 0 || nameLen > 1024 || pos + nameLen + 4 + 8 + 8 + 4 + 32 > size) { bad.Error = "invalid_file_entry"; return bad; }
+        const target = HexUtf8(HexSlice(hex, pos, nameLen)); pos += nameLen;
+        if (!SafeRelative(target)) { bad.Error = "unsafe_payload_path"; return bad; }
+        const rawSize = HexU64(hex, pos); pos += 8;
+        const storedSize = HexU64(hex, pos); pos += 8;
+        const compression = HexU32(hex, pos); pos += 4;
+        const sha = HexSlice(hex, pos, 32); pos += 32;
+        if (rawSize < 0 || storedSize < 0 || rawSize > 268435456 || storedSize > 268435456) { bad.Error = "invalid_payload_size"; return bad; }
+        if (compression != CompressionRaw && compression != CompressionXpress) { bad.Error = "invalid_compression"; return bad; }
+        files.Push(new PayloadFile { Target:target, RawSize:rawSize, StoredSize:storedSize, Compression:compression as int32, Sha256:sha, DataOffset:0 });
+    }
+    var dataStart = pos;
+    for i in 0..files.Len() {
+        const f = files.Get(i);
+        f.DataOffset = dataStart;
+        dataStart += f.StoredSize;
+        if (dataStart > size) { bad.Error = "truncated_file_data"; return bad; }
+    }
+    if (dataStart != size) { bad.Error = "trailing_payload_bytes"; return bad; }
+    return new Payload { Ok:true, Error:"", Recipe:recipe, Files:files, DataStart:pos, PayloadHex:hex, PayloadSize:size, Sha256:Crypto.Sha256(hex) };
+}
+
+pub fn FooterHex(payloadOffset:int64, payloadSize:int64, payloadSha256:string)->string {
+    return Utf8Hex(FooterMagic) + U64Hex(payloadOffset) + U64Hex(payloadSize) + payloadSha256;
+}
+
+pub fn ParseSetMetadata(selfHex:string)->SetMetadata {
+    const total: int64 = (selfHex.Len() / 2) as int64;
+    if (total < 56) { return new SetMetadata { Ok:false, Error:"no_payload", PayloadOffset:0, PayloadSize:0, Sha256:"" }; }
+    const footer = HexSlice(selfHex, total - 56, 56);
+    if (HexUtf8(HexSlice(footer, 0, 8)) != FooterMagic) { return new SetMetadata { Ok:false, Error:"no_payload", PayloadOffset:0, PayloadSize:0, Sha256:"" }; }
+    const offset = HexU64(footer, 8);
+    const size = HexU64(footer, 16);
+    const sha = HexSlice(footer, 24, 32);
+    if (offset < 1024 || size <= 0 || offset + size + 56 != total) { return new SetMetadata { Ok:false, Error:"invalid_footer", PayloadOffset:0, PayloadSize:0, Sha256:"" }; }
+    return new SetMetadata { Ok:true, Error:"", PayloadOffset:offset, PayloadSize:size, Sha256:sha };
+}
