@@ -71,3 +71,21 @@ private signing key or user credentials. No actual installation or signature
 verification from the root shape-only command.
 
 [中文](README-CN.md) | [English API](docs/api/en/index.html) | [中文 API](docs/api/zh-CN/index.html)
+
+### Exact cold consumer receipt
+
+At public source `922d638647533e0baa2ac96aa297a2954d64e647`, a fresh ordinary
+consumer acquired the named `trust` child and the same-repository root at the
+same commit (two typed v3 rows). With explicit stock `CWANG=0`, exact compiler
+`afc6a807544132929773d7fa833d85f7eeda60d5c6c9f2a47e264657f1d12e8b`,
+clean home and Git-only PATH for package custody, strict checked 5 modules,
+134 functions and 28 structs; actual cold VM verified the independent valid
+signature and rejected the same negative cases. Lock SHA-256
+`c5f21498b29189edc1eabe40b3c7ec8562887feb0ed14c5ef94be3b0a9c110dd`
+remained unchanged. The cold Linux x64 ELF
+`166b7e4325d5448ac5235fa4bfcd9279fcd1c2f681b148dd8151f66d821a1cb0`
+was link-only, distinct from the direct-source actual Linux runtime artifact
+above. No native cold execution or installation was performed.
+The locked child projection passed deterministic `--check`; all six
+bilingual public entries exactly match the direct-source inventory (locked
+inventory SHA-256 `d0e5af2e25430ef542c9a3664d1fadbe14c3f746d6bd7667994cd70a22317986`).
