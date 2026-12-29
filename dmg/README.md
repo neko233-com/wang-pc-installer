@@ -166,3 +166,18 @@ CRC `AED4328E` valid, actual new image owned read-only mount, four exact
 payload bytes including empty file, executable-only 0755, other files 0644,
 directories0755. Detached exact returned disk; no app execution. Repeated
 new-only output refused AlreadyExists, SHA unchanged. No real user install.
+
+### Exact cold manifest adapter consumer
+
+Public source `5530a6052b934b536e6d51048824d67dea414f22`: fresh named typed
+DMG child acquisition selected the same-commit root, two v3 rows and unchanged
+lock SHA256 `13fdb3b1328ed25cfc4dc24b50d4eda83d47b9a09c6f67eaf73ca01216f9063a`.
+Explicit stock0 strict 9/353/59; clean HOME/Git-only PATH for source custody,
+native Mac arm64 Mach-O SHA256
+`7c33ae9f5a3bae88b42c1ab8d361e79b52297b4678d50f2e00d4d0a7b00fc990`.
+Actual cold binary ran with empty PATH, produced the same manifest, raw and
+image SHA256 as direct-source actual native above. DMG byte-identical to
+already independently mounted image; no duplicate mount or real install.
+Exact locked API projection deterministic Check 17 entries/13 curated,
+all entries identical to checked direct-source inventory; provenance inventory
+SHA256 `a11437c51b376ad24a7360464b2dcbcc69ac0c5c192fe7a5728a9acdc8bcb9f5`.
