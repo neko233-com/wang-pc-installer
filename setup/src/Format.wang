@@ -120,13 +120,57 @@ pub fn HexUtf8(hex:string)->string {
     return Crypto.HexDecodeBytes(hex).AsString();
 }
 
+fn safeSegment(s:string)->bool {
+    if (s == "" || s == "." || s == ".." || s.Len() > 100 || s.StartsWith(" ") || s.EndsWith(" ") || s.EndsWith(".")) { return false; }
+    const bytes = s.AsBytes();
+    for i in 0..bytes.Len() {
+        const c = bytes[i];
+        if (c < 32 || c == 127 || c == 34 || c == 42 || c == 47 || c == 58 || c == 60 || c == 62 || c == 63 || c == 92 || c == 124 || c == 126) { return false; }
+    }
+    const base = s.Split(".").Get(0).ToLower();
+    if (base.EndsWith(" ")) { return false; }
+    if (base == "con" || base == "prn" || base == "aux" || base == "nul" || base == "conin$" || base == "conout$") { return false; }
+    if (base.StartsWith("com") || base.StartsWith("lpt")) {
+        const suffix = base.Substr(3, base.Len()-3);
+        if (suffix == "¹" || suffix == "²" || suffix == "³" || (suffix.Len() == 1 && "0123456789".Contains(suffix))) { return false; }
+    }
+    return true;
+}
+
 pub fn SafeRelative(path:string)->bool {
-    if (path == "" || path.Len() > 240) { return false; }
-    if (path.StartsWith("/") || path.StartsWith("\\") || path.Contains(":")) { return false; }
-    const parts = path.Replace("\\", "/").Split("/");
+    if (path == "" || path.Len() > 240 || path.Contains("\\")) { return false; }
+    const parts = path.Split("/");
     for i in 0..parts.Len() {
-        const s = parts.Get(i);
-        if (s == "" || s == "." || s == ".." || s.Len() > 100) { return false; }
+        const part = parts.Get(i);
+        if (!safeSegment(part)) { return false; }
+        const lower = part.ToLower();
+        if (lower == "uninstall.exe" || lower == "uninstall.wpc") { return false; }
+    }
+    return true;
+}
+fn safeFlat(s:string)->bool { return SafeRelative(s) && !s.Contains("/"); }
+// This is syntax only, not Win32 alias, reparse-point or ownership verification.
+fn safeFiles(files:List<RecipeFile>)->bool {
+    if (files.Len() == 0 || files.Len() > 512) { return false; }
+    const leaves:Map<string,bool> = Map.New();
+    const spellings:Map<string,string> = Map.New();
+    for i in 0..files.Len() {
+        const path = files.Get(i).Target;
+        const key = path.ToLower();
+        if (!SafeRelative(path) || leaves.Has(key)) { return false; }
+        leaves.Set(key,true);
+    }
+    for i in 0..files.Len() {
+        const parts = files.Get(i).Target.Split("/");
+        var prefix = "";
+        for j in 0..parts.Len() {
+            if (j > 0) { prefix += "/"; }
+            prefix += parts.Get(j);
+            const key = prefix.ToLower();
+            if (j+1 < parts.Len() && leaves.Has(key)) { return false; }
+            if (spellings.Has(key) && spellings.Get(key) != prefix) { return false; }
+            spellings.Set(key,prefix);
+        }
     }
     return true;
 }
@@ -167,9 +211,13 @@ pub fn MetaText(r:Recipe)->string {
 }
 
 pub fn ParseRecipe(text:string)->Recipe {
-    const lines = text.Replace("\r", "").Split("\n");
+    if (text.Len() > 65536) { return BadRecipe("recipe_too_large"); }
+    const normalized = text.Replace("\r\n", "\n");
+    if (normalized.Contains("\r")) { return BadRecipe("invalid_recipe_control"); }
+    const lines = normalized.Split("\n");
     if (lines.Len() < 2 || lines.Get(0) != RecipeHeader) { return BadRecipe("invalid_recipe_header"); }
     var r = EmptyRecipe();
+    const seen:Map<string,bool> = Map.New();
     for i in 1..lines.Len() {
         const line = lines.Get(i);
         if (line == "") { continue; }
@@ -177,6 +225,10 @@ pub fn ParseRecipe(text:string)->Recipe {
         if (f.Len() < 2) { return BadRecipe("invalid_recipe_line"); }
         const key = f.Get(0);
         const val = f.Get(1);
+        if (key != "file") {
+            if (f.Len() != 2 || seen.Has(key)) { return BadRecipe("duplicate_or_malformed_field"); }
+            seen.Set(key,true);
+        }
         if (key == "product") { r.ProductId = val; }
         else if (key == "name") { r.Name = val; }
         else if (key == "version") { r.Version = val; }
@@ -196,7 +248,7 @@ pub fn ParseRecipe(text:string)->Recipe {
         else if (key == "legacy_ext") { r.LegacyExt = val; }
         else if (key == "file") {
             if (f.Len() != 2 && f.Len() != 3) { return BadRecipe("invalid_recipe_file"); }
-            const target = f.Get(1).Replace("\\", "/");
+            const target = f.Get(1);
             if (!SafeRelative(target)) { return BadRecipe("unsafe_target_path"); }
             var source = "";
             if (f.Len() == 3) { source = f.Get(2); }
@@ -204,7 +256,8 @@ pub fn ParseRecipe(text:string)->Recipe {
         } else { return BadRecipe("unknown_recipe_field"); }
     }
     if (r.Name == "" || r.Version == "" || r.Exe == "" || r.InstallDir == "") { return BadRecipe("missing_required_field"); }
-    if (r.Files.Len() == 0) { return BadRecipe("no_files"); }
+    if (!safeFiles(r.Files)) { return BadRecipe("unsafe_file_set"); }
+    if (!safeFlat(r.InstallDir) || (r.Shortcut != "" && !safeFlat(r.Shortcut))) { return BadRecipe("unsafe_directory_or_shortcut"); }
     var found = false;
     for i in 0..r.Files.Len() { if (r.Files.Get(i).Target == r.Exe) { found = true; } }
     if (!found) { return BadRecipe("exe_not_in_files"); }
@@ -221,19 +274,45 @@ pub fn ParseRecipe(text:string)->Recipe {
     if (r.ProgId == "") { r.ProgId = "com." + r.ProductId + ".file"; }
     if (r.Ext == "") { r.Ext = ".dat"; }
     if (r.AssocDesc == "") { r.AssocDesc = r.Name; }
-    if (r.Exe.Contains("/")) { return BadRecipe("exe_must_be_root_file"); }
+    if (!safeFlat(r.Exe) || !safeFlat(r.Shortcut)) { return BadRecipe("unsafe_entry_or_shortcut"); }
     return r;
+}
+
+// A syntactically canonical v1 receipt remains unsigned and never grants mutation.
+pub fn ParseReceiptCandidate(text:string)->Recipe {
+    const header = "wang-pc-setup-receipt/1";
+    if (text.Len() > 65536 || !text.StartsWith(header+"\n")) { return BadRecipe("invalid_receipt_header"); }
+    const meta = RecipeHeader + text.Substr(header.Len(),text.Len()-header.Len());
+    const candidate = ParseRecipe(meta);
+    if (!candidate.Ok || MetaText(candidate) != meta) { return BadRecipe("invalid_receipt_shape"); }
+    if (!safeFlat(candidate.Publisher) || !safeFlat(candidate.Name) || !safeFlat(candidate.ProductId) ||
+        candidate.RegRoot != "Software\\"+candidate.Publisher+"\\"+candidate.Name ||
+        candidate.CapabilityName != candidate.Name || candidate.ProgId != "com."+candidate.ProductId+".file" ||
+        candidate.LegacyProgId != "" || candidate.LegacyExt != "" || candidate.LegacyUninstallKey != "") {
+        return BadRecipe("unscoped_registry_metadata");
+    }
+    const vendor = candidate.Publisher.ToLower();
+    if (vendor == "microsoft" || vendor == "classes" || vendor == "policies" || vendor == "registeredapplications" || vendor == "windows") { return BadRecipe("reserved_registry_namespace"); }
+    const ext = candidate.Ext.AsBytes();
+    if (ext.Len() < 2 || ext.Len() > 16 || ext[0] != 46) { return BadRecipe("invalid_extension"); }
+    for i in 1..ext.Len() {
+        const c=ext[i];
+        if (!(c>=48&&c<=57) && !(c>=65&&c<=90) && !(c>=97&&c<=122)) { return BadRecipe("invalid_extension"); }
+    }
+    return candidate;
 }
 
 pub fn BuildPayload(recipe:Recipe, files:List<BuiltFile>)->string {
     if (!recipe.Ok || files.Len() != recipe.Files.Len()) { return ""; }
     const meta = MetaText(recipe);
+    if (!ParseRecipe(meta).Ok) { return ""; }
     const metaHex = Utf8Hex(meta);
     const metaLen = metaHex.Len() / 2;
     var out = Utf8Hex(PayloadMagic) + U32Hex(PayloadVersion as int64) + U32Hex(metaLen as int64);
     out += metaHex + U32Hex(files.Len() as int64);
     for i in 0..files.Len() {
         const f = files.Get(i);
+        if (f.Target != recipe.Files.Get(i).Target) { return ""; }
         const nameHex = Utf8Hex(f.Target);
         out += U32Hex((nameHex.Len() / 2) as int64) + nameHex;
         out += U64Hex(f.RawSize) + U64Hex(f.StoredSize) + U32Hex(f.Compression as int64) + f.Sha256;
@@ -254,14 +333,14 @@ pub fn ParsePayload(hex:string)->Payload {
     if (!recipe.Ok) { bad.Error = "metadata_" + recipe.Error; return bad; }
     var pos: int64 = 16 + metaLen;
     const count = HexU32(hex, pos); pos += 4;
-    if (count <= 0 || count > 512) { bad.Error = "invalid_file_count"; return bad; }
+    if (count <= 0 || count > 512 || count != (recipe.Files.Len() as int64)) { bad.Error = "invalid_file_count"; return bad; }
     const files: List<PayloadFile> = List.New();
     for i in 0..(count as int32) {
         if (pos + 4 > size) { bad.Error = "truncated_file_table"; return bad; }
         const nameLen = HexU32(hex, pos); pos += 4;
-        if (nameLen <= 0 || nameLen > 1024 || pos + nameLen + 4 + 8 + 8 + 4 + 32 > size) { bad.Error = "invalid_file_entry"; return bad; }
+        if (nameLen <= 0 || nameLen > 1024 || pos + nameLen + 8 + 8 + 4 + 32 > size) { bad.Error = "invalid_file_entry"; return bad; }
         const target = HexUtf8(HexSlice(hex, pos, nameLen)); pos += nameLen;
-        if (!SafeRelative(target)) { bad.Error = "unsafe_payload_path"; return bad; }
+        if (!SafeRelative(target) || target != recipe.Files.Get(i).Target) { bad.Error = "unsafe_or_mismatched_payload_path"; return bad; }
         const rawSize = HexU64(hex, pos); pos += 8;
         const storedSize = HexU64(hex, pos); pos += 8;
         const compression = HexU32(hex, pos); pos += 4;

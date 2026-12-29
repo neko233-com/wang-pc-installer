@@ -1,0 +1,64 @@
+import "../src/Format.wang" as fmt;
+import "../src/Args.wang" as cli;
+
+fn recipe()->string {
+    return "wang-pc-setup-recipe/1\nname\tExample\nversion\t1\nexe\tApp.exe\ninstall_dir\tExample\nfile\tApp.exe\tfixture.exe\n";
+}
+fn receipt(r:fmt.Recipe)->string {
+    const meta=fmt.MetaText(r);
+    return "wang-pc-setup-receipt/1"+meta.Substr(fmt.RecipeHeader.Len(),meta.Len()-fmt.RecipeHeader.Len());
+}
+
+@Test fn CanonicalPathAndCollisionGuards() {
+    const bad=["../x","a/../x","/a","C:/a","a\\b","a//b","a/./b","a.","a "," NUL","NUL.txt","COM1.exe","LPT².txt","CON .txt","a~1.txt","a:b","a?b","a\tb","uninstall.exe","dir/UNINSTALL.WPC"];
+    for i in 0..bad.Len() { Assert(!fmt.SafeRelative(bad.Get(i))); }
+    Assert(fmt.SafeRelative("examples/星港远征/hero.dt"));
+    Assert(!fmt.ParseRecipe(recipe()+"file\tapp.EXE\tx\n").Ok);
+    Assert(!fmt.ParseRecipe(recipe()+"file\tApp.exe/child\tx\n").Ok);
+    Assert(!fmt.ParseRecipe(recipe()+"file\tData/a\tx\nfile\tdata/b\ty\n").Ok);
+    Assert(!fmt.ParseRecipe(recipe()+"version\t2\n").Ok);
+    Assert(!fmt.ParseRecipe(recipe()+"description\tx\textra\n").Ok);
+    Assert(!fmt.ParseRecipe(recipe().Replace("App.exe","App\r.exe")).Ok);
+    Assert(!fmt.ParseRecipe(recipe().Replace("install_dir\tExample","install_dir\t../other")).Ok);
+    Assert(fmt.ParseRecipe(recipe()+"file\tData/a\tx\nfile\tData/b\ty\n").Ok);
+}
+
+@Test fn ReceiptShapeIsNeverMutationAuthority() {
+    const r=fmt.ParseRecipe(recipe());
+    Assert(r.Ok);
+    const text=receipt(r);
+    Assert(fmt.ParseReceiptCandidate(text).Ok);
+    Assert(!fmt.ParseReceiptCandidate(text+"file\t../outside\n").Ok);
+    Assert(!fmt.ParseReceiptCandidate(text+"file\tApp.exe\n").Ok);
+    Assert(!fmt.ParseReceiptCandidate(text.Replace("Software\\unknown\\Example","Software\\Microsoft")).Ok);
+    Assert(!fmt.ParseReceiptCandidate(text.Replace("publisher\tunknown","publisher\tMicrosoft").Replace("Software\\unknown\\Example","Software\\Microsoft\\Example")).Ok);
+    Assert(!fmt.ParseReceiptCandidate(text.Replace("legacy_uninstall_key\t\n","legacy_uninstall_key\tSoftware\\Other\n")).Ok);
+    Assert(!fmt.ParseReceiptCandidate(text.Replace("ext\t.dat","ext\t.abc\\other")).Ok);
+    Assert(!fmt.ParseReceiptCandidate(text.Replace("file\tApp.exe","file\tApp.exe\tremote")).Ok);
+    Assert(!fmt.ParseReceiptCandidate(text.Replace("file\tApp.exe","file\tApp.exe\r")).Ok);
+    const empty:[string]=[];
+    AssertEq(cli.MutationRefusal(cli.ParseCommand(empty,"setup.exe")),"OwnershipAuthorityUnavailable");
+    AssertEq(cli.MutationRefusal(cli.ParseCommand(empty,"uninstall.exe")),"OwnershipAuthorityUnavailable");
+    AssertEq(cli.MutationRefusal(cli.ParseCommand(["install","--dir","C:/Example"],"setup.exe")),"OwnershipAuthorityUnavailable");
+    AssertEq(cli.MutationRefusal(cli.ParseCommand(["--silent"],"uninstall.exe")),"OwnershipAuthorityUnavailable");
+    AssertEq(cli.MutationRefusal(cli.ParseCommand(["uninstall","--dir","C:/Example","--silent","--temp-cleanup"],"wpc-uninstall-9.exe")),"OwnershipAuthorityUnavailable");
+    AssertEq(cli.MutationRefusal("inspect"),"");
+    AssertEq(cli.MutationRefusal("pack"),"");
+}
+
+@Test fn PayloadTableMustMatchExactRecipe() {
+    const r=fmt.ParseRecipe(recipe());
+    const files:List<fmt.BuiltFile> = List.New();
+    const f=new fmt.BuiltFile{Target:"App.exe",RawSize:1,StoredHex:"61",StoredSize:1,Compression:0,Sha256:Crypto.Sha256("61")};
+    files.Push(f);
+    const payload=fmt.BuildPayload(r,files);
+    Assert(fmt.ParsePayload(payload).Ok);
+    const countPos=(16+fmt.HexU32(payload,12)) as int32 * 2;
+    const targetPos=countPos+16;
+    const changed=payload.Substr(0,targetPos)+fmt.Utf8Hex("Bad.exe")+payload.Substr(targetPos+14,payload.Len()-targetPos-14);
+    Assert(!fmt.ParsePayload(changed).Ok);
+    const badCount=payload.Substr(0,countPos)+fmt.U32Hex(2)+payload.Substr(countPos+8,payload.Len()-countPos-8);
+    Assert(!fmt.ParsePayload(badCount).Ok);
+    f.Target="Bad.exe";
+    AssertEq(fmt.BuildPayload(r,files),"");
+}

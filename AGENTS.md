@@ -2,7 +2,7 @@
 
 English-first source; bilingual API and usage docs. Read `.agents/skills/wang-pc-installer/SKILL.md`. Main only, exact scoped tests and stable public normal pushes; no big artifacts or user installation. Pure plan is not execution or verified trust. No WiX. Windows x64 MSI and macOS arm64/x64 DMG only. Preserve unrelated files and signed/owned custody; no automatic reboot or downgrade, no actual user migration. Never claim an MSI/DMG artifact before real OS validation.
 
-Exception: `setup/` is a separate, actually validated Windows x64 per-user single-file setup engine (`wang-pc-installer-setup.exe`): unsigned, no admin, HKCU only, XPRESS payload, `pack`/`install`/`uninstall`/`inspect`. See `setup/README.md`. Its build output is ignored under `setup/build/`.
+Exception: `setup/` is a separate experimental unsigned Windows x64 single-file XPRESS format. Current `pack`/`inspect` only; install/uninstall must fail closed with `OwnershipAuthorityUnavailable` until independently verified file/registry ownership and transactional execution exist. Never re-enable the dormant legacy implementation from an unsigned receipt. See `setup/README.md`; build output ignored under `setup/build/`.
 
 <!-- wang-cwang-policy:v2 -->
 ## Native dependency policy

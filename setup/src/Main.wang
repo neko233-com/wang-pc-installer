@@ -126,37 +126,7 @@ fn ReceiptText(r:fmt.Recipe)->string {
     const all = fmt.MetaText(r);
     return "wang-pc-setup-receipt/1\n" + all.Substr(fmt.RecipeHeader.Len() + 1, all.Len() - fmt.RecipeHeader.Len() - 1);
 }
-fn ParseReceipt(text:string)->fmt.Recipe {
-    const lines = text.Replace("\r", "").Split("\n");
-    if (lines.Len() < 2 || lines.Get(0) != "wang-pc-setup-receipt/1") { return fmt.EmptyRecipe(); }
-    var r = fmt.EmptyRecipe();
-    for i in 1..lines.Len() {
-        const line = lines.Get(i);
-        if (line == "") { continue; }
-        const f = line.Split("\t");
-        if (f.Len() < 2) { continue; }
-        const key = f.Get(0); const val = f.Get(1);
-        if (key == "product") { r.ProductId = val; }
-        else if (key == "name") { r.Name = val; }
-        else if (key == "version") { r.Version = val; }
-        else if (key == "publisher") { r.Publisher = val; }
-        else if (key == "description") { r.Description = val; }
-        else if (key == "exe") { r.Exe = val; }
-        else if (key == "icon") { r.Icon = val; }
-        else if (key == "install_dir") { r.InstallDir = val; }
-        else if (key == "shortcut") { r.Shortcut = val; }
-        else if (key == "reg_root") { r.RegRoot = val; }
-        else if (key == "capability_name") { r.CapabilityName = val; }
-        else if (key == "prog_id") { r.ProgId = val; }
-        else if (key == "ext") { r.Ext = val; }
-        else if (key == "assoc_desc") { r.AssocDesc = val; }
-        else if (key == "legacy_prog_id") { r.LegacyProgId = val; }
-        else if (key == "legacy_uninstall_key") { r.LegacyUninstallKey = val; }
-        else if (key == "legacy_ext") { r.LegacyExt = val; }
-        else if (key == "file") { r.Files.Push(new fmt.RecipeFile { Target:val, Source:"" }); }
-    }
-    return r;
-}
+fn ParseReceipt(text:string)->fmt.Recipe { return fmt.ParseReceiptCandidate(text); }
 
 // --- install ---
 fn DefaultInstallDir(r:fmt.Recipe)->string {
@@ -381,20 +351,14 @@ fn main()->int32 {
     const interactive = args.Len() == 0;
     const command = cli.ParseCommand(args, selfName);
     if (command == "invalid") { Io.Println("setup: invalid command or options"); Usage(); return 2; }
+    const refusal = cli.MutationRefusal(command);
+    if (refusal != "") { Io.Println("setup: "+refusal+"; no files or registry were changed"); return 1; }
     if (interactive) { win.HideStandaloneConsole(); }
     if (command == "help") { Usage(); return 0; }
     if (command == "version") { Io.Println("wang-pc-installer setup 0.1.0"); return 0; }
     if (command == "pack") { return Pack(args); }
     if (command == "inspect") { return Inspect(); }
-    if (command == "uninstall") {
-        const rc = Uninstall(args);
-        if (interactive && rc != 0) { win.ErrorBox("wang-pc-installer setup", "Uninstall failed. Run uninstall.exe from a terminal for details."); }
-        return rc;
-    }
-    if (command == "install") {
-        const rc = Install(args);
-        if (interactive && rc != 0) { win.ErrorBox("wang-pc-installer setup", "Installation failed. Run the setup from a terminal for details."); }
-        return rc;
-    }
+    // Legacy Install/Uninstall implementation is deliberately unreachable;
+    // a future independently verified ownership authority is required.
     return 2;
 }

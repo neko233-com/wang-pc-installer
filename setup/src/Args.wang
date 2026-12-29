@@ -59,3 +59,11 @@ pub fn ParseCommand(args:[string], selfName:string)->string {
     if (temporary && (!dir || !silent)) { return "invalid"; }
     return command;
 }
+
+// An argument or unsigned receipt cannot establish independently verified ownership.
+// Until the protected installation/registry authority is wired, neither mutation
+// can run. No exemption for interactive, silent, temp cleanup or legacy ARP.
+pub fn MutationRefusal(command:string)->string {
+    if (command == "install" || command == "uninstall") { return "OwnershipAuthorityUnavailable"; }
+    return "";
+}
