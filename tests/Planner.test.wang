@@ -1,0 +1,57 @@
+import "../src/Lib.wang" as installer;
+const HashA:string="aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa";
+const HashB:string="bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb";
+const HashC:string="cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc";
+fn file(path:string,size:int64,sha:string)->installer.PackageFile{return new installer.PackageFile{Path:path,Size:size,Sha256:sha};}
+fn state(path:string,kind:string,size:int64,sha:string)->installer.FileObservation{return new installer.FileObservation{Path:path,Kind:kind,Size:size,Sha256:sha};}
+fn emptyStates()->List<installer.FileObservation>{return List.New();}
+fn versionOne()->installer.Manifest {const files:List<installer.PackageFile> = List.New();files.Push(file("App.exe",4,HashA));files.Push(file("Data/Readme.txt",0,HashB));return installer.BuildUserManifest("com.example.fixture","1.0.0","windows-x64","AOT","App.exe","","",files);}
+fn versionTwo()->installer.Manifest {const files:List<installer.PackageFile> = List.New();files.Push(file("App.exe",5,HashC));files.Push(file("Data/New.txt",1,HashA));return installer.BuildUserManifest("com.example.fixture","2.0.0","windows-x64","AOT","App.exe","","",files);}
+fn installed(revision:int64,package:installer.Manifest)->installer.InstalledReceipt{return new installer.InstalledReceipt{Present:true,Revision:revision,Package:package};}
+fn initialMissing()->List<installer.FileObservation>{const values=emptyStates();values.Push(state("App.exe","missing",0,""));values.Push(state("Data/Readme.txt","missing",0,""));return values;}
+fn initialExact()->List<installer.FileObservation>{const values=emptyStates();values.Push(state("Data/Readme.txt","file",0,HashB));values.Push(state("App.exe","file",4,HashA));return values;}
+fn updateExact()->List<installer.FileObservation>{const values=initialExact();values.Push(state("Data/New.txt","missing",0,""));return values;}
+@Test
+fn PortablePathAndManifestBounds(){
+ Assert(installer.IsPortablePackagePath("Data/Readme.txt"));Assert(installer.IsPortablePackagePath("App.app/Contents/MacOS/App"));
+ const bad:List<string> = List.New();bad.Push("../App.exe");bad.Push("App/../X");bad.Push("/App.exe");bad.Push("App//X");bad.Push("App/");bad.Push("App\\X");bad.Push("C:App.exe");bad.Push("Aux.txt");bad.Push("COM1.txt");bad.Push("LPT0");bad.Push("Name.");bad.Push("name ");bad.Push(".hidden");bad.Push("汉字.txt");for i in 0..bad.Len(){Assert(!installer.IsPortablePackagePath(bad.Get(i)));}
+ const m=versionOne();Assert(m.Ok&&m.TotalBytes==4&&m.Scope=="user"&&m.Files.Len()==2&&m.Sha256.Len()==64);
+ const files:List<installer.PackageFile> = List.New();files.Push(file("App.exe",4,HashA));files.Push(file("app.EXE",4,HashA));Assert(!installer.BuildUserManifest("com.example.fixture","1.0.0","windows-x64","AOT","App.exe","","",files).Ok);
+ const prefix:List<installer.PackageFile> = List.New();prefix.Push(file("A",1,HashA));prefix.Push(file("A-B",1,HashA));prefix.Push(file("A/X",1,HashA));prefix.Push(file("App.exe",1,HashA));Assert(!installer.BuildUserManifest("com.example.fixture","1.0.0","windows-x64","AOT","App.exe","","",prefix).Ok);
+ const one:List<installer.PackageFile> = List.New();one.Push(file("App.exe",1,HashA));Assert(!installer.BuildUserManifest("com.example.fixture","01.0.0","windows-x64","AOT","App.exe","","",one).Ok);Assert(!installer.BuildUserManifest("com.example.fixture","1.0.0","linux-x64","AOT","App.exe","","",one).Ok);
+ const mac:List<installer.PackageFile> = List.New();mac.Push(file("App.app/Contents/MacOS/App",1,HashA));Assert(installer.BuildUserManifest("com.example.fixture","1.0.0","macos-arm64","AOT","App.app/Contents/MacOS/App","","",mac).Ok);
+}
+@Test
+fn NoAdoptionIdempotentAndRepair(){
+ const a=installer.PlanInstaller("install",installer.EmptyReceipt(0),versionOne(),0,initialMissing(),false);Assert(a.Ok&&a.DryRun&&!a.ExecutionSupported&&a.NextRevision==1&&a.Actions.Len()==2&&a.Actions.Get(0).Action=="WriteNew");
+ const b=installer.PlanInstaller("install",installer.EmptyReceipt(0),versionOne(),0,initialExact(),false);Assert(!b.Ok&&b.ConflictCount==2&&b.NextRevision==0&&b.Actions.Get(0).Action=="Conflict"&&!b.ExecutionSupported);
+ const c=installer.PlanInstaller("install",installed(1,versionOne()),versionOne(),1,initialExact(),false);Assert(c.Ok&&c.NextRevision==1&&c.Actions.Get(0).Action=="Keep"&&!c.StopRequired);
+ const repair=installer.PlanInstaller("repair",installed(1,versionOne()),versionOne(),1,initialMissing(),false);Assert(repair.Ok&&repair.NextRevision==2&&repair.Actions.Get(0).Action=="WriteNew"&&repair.StopRequired&&repair.RestartRequired);
+ const stale=installer.PlanInstaller("repair",installed(1,versionOne()),versionOne(),0,initialExact(),false);Assert(!stale.Ok&&stale.Actions.Len()==0&&stale.Error=="invalid_or_stale_receipt");
+ const conflict=emptyStates();conflict.Push(state("App.exe","file",4,HashC));conflict.Push(state("Data/Readme.txt","missing",0,""));const d=installer.PlanInstaller("repair",installed(1,versionOne()),versionOne(),1,conflict,false);Assert(!d.Ok&&d.ConflictCount==1&&d.NextRevision==1&&!d.ExecutionSupported);
+}
+@Test
+fn UpdateUninstallAndNoUnexpectedObservations(){
+ const u=installer.PlanInstaller("update",installed(1,versionOne()),versionTwo(),1,updateExact(),false);Assert(u.Ok&&u.NextRevision==2&&u.StopRequired&&u.RestartRequired&&u.Actions.Len()==3);AssertEq(u.Actions.Get(0).Action,"ReplaceOwned");AssertEq(u.Actions.Get(1).Action,"RemoveOwned");AssertEq(u.Actions.Get(2).Action,"WriteNew");AssertEq(u.Actions.Get(0).RollbackAction,"RestorePriorIfExact");AssertEq(u.Actions.Get(1).RollbackAction,"RestoreMissingPrior");AssertEq(u.Actions.Get(2).RollbackAction,"RemoveNewIfExact");
+ const down=installer.PlanInstaller("update",installed(1,versionTwo()),versionOne(),1,updateExact(),false);Assert(!down.Ok&&down.Error=="version_not_newer");
+ const un=installer.PlanInstaller("uninstall",installed(1,versionOne()),installer.NoCandidate(),1,initialExact(),false);Assert(un.Ok&&un.Actions.Get(0).Action=="RemoveOwned"&&un.StopRequired&&!un.RestartRequired&&un.NextRevision==2);
+ const absent=installer.PlanInstaller("uninstall",installer.EmptyReceipt(2),installer.NoCandidate(),2,emptyStates(),false);Assert(absent.Ok&&absent.Actions.Len()==0&&absent.NextRevision==2&&!absent.ExecutionSupported);
+ const extra=initialExact();extra.Push(state("UserSave.dat","file",123,HashC));const x=installer.PlanInstaller("uninstall",installed(1,versionOne()),installer.NoCandidate(),1,extra,false);Assert(!x.Ok&&x.Actions.Len()==0);
+ const redirected=emptyStates();redirected.Push(state("App.exe","other",0,""));redirected.Push(state("Data/Readme.txt","file",0,HashB));const y=installer.PlanInstaller("uninstall",installed(1,versionOne()),installer.NoCandidate(),1,redirected,false);Assert(!y.Ok&&y.Actions.Get(0).Action=="Conflict"&&!y.ExecutionSupported);
+ const again=installer.PlanInstaller("update",installed(1,versionOne()),versionTwo(),1,updateExact(),false);AssertEq(u.PlanSha256,again.PlanSha256);
+}
+@Test
+fn ScopeWbcAndTamperedManifest(){
+ const files:List<installer.PackageFile> = List.New();files.Push(file("App.exe",4,HashA));files.Push(file("Data/Readme.txt",0,HashB));const system=installer.BuildManifest("com.example.fixture","1.0.0","windows-x64","system","AOT","App.exe","","",files);Assert(system.Ok);
+ const denied=installer.PlanInstaller("install",installer.EmptyReceipt(0),system,0,initialMissing(),false);Assert(!denied.Ok&&denied.Error=="system_scope_not_approved");
+ const wbcFiles:List<installer.PackageFile> = List.New();wbcFiles.Push(file("App.wbc",3,HashA));
+ const v1=installer.BuildUserManifest("com.example.fixture","1.0.0","windows-x64","WBC","App.wbc",HashA,HashB,wbcFiles);const v2=installer.BuildUserManifest("com.example.fixture","2.0.0","windows-x64","WBC","App.wbc",HashA,HashC,wbcFiles);Assert(v1.Ok&&v2.Ok);
+ const obs=emptyStates();obs.Push(state("App.wbc","file",3,HashA));const wbc=installer.PlanInstaller("update",installed(1,v1),v2,1,obs,false);Assert(!wbc.Ok&&wbc.Error=="wbc_metadata_mismatch");
+ const mutable=versionOne();mutable.Files.Push(file("Extra.txt",1,HashA));const forged=installer.PlanInstaller("install",installer.EmptyReceipt(0),mutable,0,initialMissing(),false);Assert(!forged.Ok&&forged.Error=="invalid_candidate_manifest");
+}
+@Test
+fn CanonicalParseAndActualPayloadDigest(){
+ AssertEq(installer.CompareVersions("2.0.0","1.0.9"),1);AssertEq(installer.CompareVersions("1.0.0","01.0.0"),-2);const m=versionOne();Assert(installer.IsManifestShape(m));const parsed=installer.ParseCanonicalManifest(m.Canonical);Assert(parsed.Ok&&parsed.Sha256==m.Sha256&&parsed.Canonical==m.Canonical);
+ Assert(!installer.ParseCanonicalManifest(m.Canonical+"\n").Ok);Assert(!installer.ParseCanonicalManifest(m.Canonical.Substr(0,m.Canonical.Len()-1)).Ok);Assert(!installer.ParseCanonicalManifest(m.Canonical.Replace("\t4\t","\t04\t")).Ok);Assert(!installer.ParseCanonicalManifest(m.Canonical.Replace("\n","\r\n")).Ok);
+ const actual=new installer.PackageFile{Path:"Data/Test.txt",Size:4,Sha256:"9f86d081884c7d659a2feaa0c55ad015a3bf4f1b2b0b822cd15d6c15b0f00a08"};Assert(installer.MatchSmallPayload(actual,"test".AsBytes()));Assert(!installer.MatchSmallPayload(actual,"Test".AsBytes()));Assert(!installer.MatchSmallPayload(actual,"testx".AsBytes()));
+}

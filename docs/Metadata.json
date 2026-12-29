@@ -1,0 +1,214 @@
+{
+  "format": "wang-api-metadata/1",
+  "entries": [
+    {
+      "id": "wang-pc-installer::class:PackageFile",
+      "en": {
+        "summary": "Declared relative package file.",
+        "details": "Portable path, exact int64 size and lowercase SHA256, not an actual filesystem observation."
+      },
+      "zh-CN": {
+        "summary": "声明的相对文件。",
+        "details": "可移植路径、精确64位大小和SHA256，不是实际文件观察。"
+      }
+    },
+    {
+      "id": "wang-pc-installer::class:Manifest",
+      "en": {
+        "summary": "Bounded canonical manifest receipt.",
+        "details": "Shape only, immutable scalar fields and list revalidated; canonical bytes and SHA256, never a verified signature."
+      },
+      "zh-CN": {
+        "summary": "有界规范清单。",
+        "details": "仅形状、列表需复验；规范正文和SHA256，不是已验签。"
+      }
+    },
+    {
+      "id": "wang-pc-installer::class:SignatureTranscript",
+      "en": {
+        "summary": "Ed25519 envelope shape and domain transcript.",
+        "details": "ShapeOk never verification; current status unsupported_verifier, no apply."
+      },
+      "zh-CN": {
+        "summary": "Ed25519信封形状与领域正文。",
+        "details": "ShapeOk不是验签，当前不支持验证器，不执行。"
+      }
+    },
+    {
+      "id": "wang-pc-installer::class:InstalledReceipt",
+      "en": {
+        "summary": "Caller-provided prior ownership model.",
+        "details": "Revision and exact prior manifest; not a durable/verified filesystem receipt."
+      },
+      "zh-CN": {
+        "summary": "调用方提供的旧所有权模型。",
+        "details": "版本与旧清单，不是可信持久文件回执。"
+      }
+    },
+    {
+      "id": "wang-pc-installer::class:FileObservation",
+      "en": {
+        "summary": "Exact declared path state.",
+        "details": "file/missing/other with exact digest/size for file; caller observation, no filesystem read."
+      },
+      "zh-CN": {
+        "summary": "声明的精确路径状态。",
+        "details": "file/missing/other，文件精确大小与哈希；调用方观察，不读文件。"
+      }
+    },
+    {
+      "id": "wang-pc-installer::class:PlanAction",
+      "en": {
+        "summary": "Conditional file action and rollback intent.",
+        "details": "Prior/new/observed hashes; never executed, rollback needs held verified prior state."
+      },
+      "zh-CN": {
+        "summary": "有条件文件动作与回滚意图。",
+        "details": "旧、新、观察哈希；未执行，回滚需保留可信旧代。"
+      }
+    },
+    {
+      "id": "wang-pc-installer::class:InstallerPlan",
+      "en": {
+        "summary": "Deterministic informational dry-run plan.",
+        "details": "Ok means admissible shape/ownership, ExecutionSupported false, no authorization."
+      },
+      "zh-CN": {
+        "summary": "确定性只读计划。",
+        "details": "Ok仅为形状和所有权规划通过，不支持执行或授权。"
+      }
+    },
+    {
+      "id": "wang-pc-installer::function:IsPortablePackagePath",
+      "en": {
+        "summary": "Admit strict portable relative paths.",
+        "details": "ASCII, 240 bytes, 24 segments, 64 bytes/segment, no reserved/traversal/ADS/hidden paths."
+      },
+      "zh-CN": {
+        "summary": "验证严格可移植相对路径。",
+        "details": "ASCII、240字节、24段、每段64字节，拒绝保留名/穿越/ADS/隐藏路径。"
+      }
+    },
+    {
+      "id": "wang-pc-installer::function:CompareVersions",
+      "en": {
+        "summary": "Compare strict numeric major.minor.patch.",
+        "details": "Returns -2 invalid, -1 less, 0 equal, 1 greater; no leading zeros or prerelease."
+      },
+      "zh-CN": {
+        "summary": "比较严格数字三段版本。",
+        "details": "-2无效、-1较小、0相等、1较大；无前导零或预发布。"
+      }
+    },
+    {
+      "id": "wang-pc-installer::function:BuildManifest",
+      "en": {
+        "summary": "Build canonical manifest for explicit scope.",
+        "details": "Windows x64 / macOS arm64,x64; 512 files, logical 1TiB, fixed canonical order and digests. System scope is not privilege."
+      },
+      "zh-CN": {
+        "summary": "为显式范围构造规范清单。",
+        "details": "Windows x64/macOS arm64,x64；512文件、逻辑1TiB、固定排序与哈希。系统范围不是权限。"
+      }
+    },
+    {
+      "id": "wang-pc-installer::function:BuildUserManifest",
+      "en": {
+        "summary": "Build per-user default manifest.",
+        "details": "Same bounded identity/target/artifact/path validation with user scope."
+      },
+      "zh-CN": {
+        "summary": "构造默认用户级清单。",
+        "details": "相同身份、目标、产物和有界路径校验，用户范围。"
+      }
+    },
+    {
+      "id": "wang-pc-installer::function:ParseCanonicalManifest",
+      "en": {
+        "summary": "Parse exact canonical manifest text only.",
+        "details": "Bounded length, fields/count, strict decimal, requires byte-identical canonical rebuild; no file reading."
+      },
+      "zh-CN": {
+        "summary": "仅解析精确规范清单正文。",
+        "details": "有界长度、字段计数、严格十进制，要求复建正文完全相同，不读文件。"
+      }
+    },
+    {
+      "id": "wang-pc-installer::function:MatchSmallPayload",
+      "en": {
+        "summary": "Verify small in-memory payload digest and size.",
+        "details": "Up to 1MiB actual bytes and SHA256, no file streaming."
+      },
+      "zh-CN": {
+        "summary": "验证小内存载荷大小和哈希。",
+        "details": "实际字节<=1MiB及SHA256，不是流式文件。"
+      }
+    },
+    {
+      "id": "wang-pc-installer::function:IsManifestShape",
+      "en": {
+        "summary": "Revalidate manifest shape and exact digest.",
+        "details": "Detect mutated list/fields by canonical rebuild; not signature verification."
+      },
+      "zh-CN": {
+        "summary": "复验清单形状和精确摘要。",
+        "details": "复建检测列表或字段变更，不是签名验证。"
+      }
+    },
+    {
+      "id": "wang-pc-installer::function:PrepareEd25519Transcript",
+      "en": {
+        "summary": "Prepare exact algorithm/key ID/signature shape and transcript.",
+        "details": "Raw32 public key and raw64 signature hex, key ID SHA256; ShapeOk but unsupported_verifier, no apply."
+      },
+      "zh-CN": {
+        "summary": "准备算法、公钥ID、签名形状与正文。",
+        "details": "原始32字节公钥、64字节签名hex，key ID SHA256；仅形状，不支持验签或执行。"
+      }
+    },
+    {
+      "id": "wang-pc-installer::function:EmptyReceipt",
+      "en": {
+        "summary": "Create absent/tombstone receipt model.",
+        "details": "Caller-supplied revision checked by planner; no actual durable file."
+      },
+      "zh-CN": {
+        "summary": "建立缺失/墓碑回执模型。",
+        "details": "调用方版本在计划器校验，无持久文件。"
+      }
+    },
+    {
+      "id": "wang-pc-installer::function:NoCandidate",
+      "en": {
+        "summary": "Explicit absent candidate for uninstall planning.",
+        "details": "No manifest or data; not a deletion command."
+      },
+      "zh-CN": {
+        "summary": "卸载计划的明确无候选。",
+        "details": "无清单或数据，不是删除命令。"
+      }
+    },
+    {
+      "id": "wang-pc-installer::function:PlanInstaller",
+      "en": {
+        "summary": "Make exact bounded install/repair/update/uninstall dry-run plan.",
+        "details": "Prior revision, scope/target and old/new/observed ownership hashes; conflict blocks entire plan. No actual mutation or signature trust."
+      },
+      "zh-CN": {
+        "summary": "生成有界安装/修复/更新/卸载 dry-run。",
+        "details": "旧版本、范围目标和旧/新/观察所有权哈希；冲突阻断全计划，无实际修改或验签。"
+      }
+    },
+    {
+      "id": "wang-pc-installer::function:PlanJson",
+      "en": {
+        "summary": "Serialize informational plan as bounded JSON.",
+        "details": "Exact decimal strings for 64-bit sizes/revisions; explicit dryRun true and executionSupported false. Not authorization."
+      },
+      "zh-CN": {
+        "summary": "输出有界机器可读计划JSON。",
+        "details": "64位大小/版本十进制字符串；显式dryRun true、executionSupported false；不是授权。"
+      }
+    }
+  ]
+}

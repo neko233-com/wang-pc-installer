@@ -1,0 +1,13 @@
+# wang-pc-installer acceptance plan
+
+- [x] Pure canonical versioned manifest, bounded paths/hash/size and exact parse, per-user default and explicit system scope.
+- [x] Exact Ed25519 envelope/transcript shape only; verifier explicitly unavailable, no apply or fake trust.
+- [x] Pure dry-run operation/revision/observable-state admission and deterministic JSON/digest with conditional rollback intent; no unowned-file adoption or implicit mutation.
+- [x] Stock explicit0 VM/WBC6/6 each and actual tiny Linux amd64 pure JSON guest; Linux installer unsupported.
+- [ ] Official compiler-shipped stock0 Ed25519 verification with real independent signed/tampered/wrong issuer/audience/revocation/version tests.
+- [ ] Safe held-source/staged-generation file transaction + durable rollback journal; no overwrite or deletion of user data, interrupted/occupied/modified/permission cases.
+- [ ] Agent/Human native CLI exact bounded parse/dry-run/status/exit code and optional CMD/PS1/SH launchers; no mandatory external shell for binary.
+- [ ] Windows MSI actual database + embedded cabinet, reviewed disposable fixture IDs and per-user/system context; no WiX. Actual standard-user native Win64 install, repair, upgrade, downgrade denial, uninstall preserves data; no auto reboot.
+- [ ] macOS genuine mountable UDIF DMG, managed app copy lifecycle with receipt; actual native macOS mount/repair/remove/update; no hidden host tool dependency.
+- [ ] Publisher signature, OS code-signing/notarization/stapling and signed secure update acquisition separate; AOT immutable restart and compatible WBC activation through protected runtime with actual verified ABI/schema/signature.
+- [ ] Full frozen Windows and Mac acceptance from exact compiler/dependencies, transaction fault injection and scoped disposable samples. No Linux installer, real user migration or unsupported target claim.

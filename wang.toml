@@ -1,0 +1,5 @@
+[package]
+name = "wang-pc-installer"
+version = "0.1.0"
+entry = "src/Lib.wang"
+description = "Bounded Windows/macOS installer manifest and ownership-aware dry-run plans"
