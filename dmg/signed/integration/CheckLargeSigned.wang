@@ -1,0 +1,19 @@
+import "../src/Lib.wang" as signed;
+import "LargeGolden.wang" as g;
+fn sources(info:string,entry:string,resource:string,license:string)->List<string>{const p:List<string> = List.New();p.Push(info);p.Push(entry);p.Push(resource);p.Push(license);return p;}
+fn check(m:string,sig:string,paths:List<string>)->signed.SignedHfsx16Plan{return signed.CheckSignedHfsx16("GuiFixture",m,g.ValidAnchor,g.ValidAnchorSha,7,g.KeyId,sig,paths);}
+fn refused(r:signed.SignedHfsx16Plan,why:string)->bool{return !r.Ok&&r.Error==why&&!r.ManifestVerified&&!r.BundleMetadataChecked&&!r.WholePayloadVerified&&!r.PublicationSupported&&!r.ExecutionSupported&&!r.ProtectedCommitSupported;}
+fn main()->int32{
+ const a=Os.Args();if(a.Len()!=7){return 2;}
+ const p=sources(a.Get(0),a.Get(1),a.Get(2),a.Get(3));
+ const r=check(g.ValidManifest,g.ValidSignature,p);
+ if(!r.Ok||!r.ManifestVerified||!r.BundleMetadataChecked||r.WholePayloadVerified||r.PublicationSupported||r.ExecutionSupported||r.ProtectedCommitSupported||r.EntryBytes!=296752||r.EntryPrefixSha256!=g.EntryPrefixSha||r.ManifestSha256!=g.ValidManifestSha||r.AnchorSha256!=g.ValidAnchorSha||r.PolicySha256!=g.ValidPolicySha||r.LayoutSha256!="168f4a23e9f9ec1a567656843b996ce36370ac9c7f86b59ec104d18aef819e09"||r.ImageBytes!=16814167){return 3;}
+ const wrongInfo=sources(a.Get(4),a.Get(1),a.Get(2),a.Get(3));if(!refused(check(g.ValidManifest,g.ValidSignature,wrongInfo),"bundle_identity")){return 3;}
+ const wrongArch=sources(a.Get(0),a.Get(5),a.Get(2),a.Get(3));if(!refused(check(g.WrongArchitectureManifest,g.WrongArchitectureSignature,wrongArch),"entry_architecture")){return 3;}
+ if(!refused(check(g.WrongSizeManifest,g.WrongSizeSignature,p),"entry_read_or_size")){return 3;}
+ const missing=sources(a.Get(0),a.Get(6),a.Get(2),a.Get(3));if(!refused(check(g.ValidManifest,g.ValidSignature,missing),"entry_read_or_size")){return 3;}
+ if(!refused(check(g.ValidManifest,g.ValidSignature,List.New()),"source_scope")){return 3;}
+ const unverified=sources(a.Get(0),a.Get(1),a.Get(6),a.Get(6));const declared=check(g.UnverifiedResourceManifest,g.UnverifiedResourceSignature,unverified);
+ if(!declared.Ok||!declared.BundleMetadataChecked||declared.WholePayloadVerified||declared.PublicationSupported||declared.ExecutionSupported||declared.ProtectedCommitSupported||declared.ManifestSha256!=g.UnverifiedResourceManifestSha){return 3;}
+ Io.Println("signed realistic manifest and held Info/Mach-O prefix checked; five targeted failures; resource bytes unverified, no publication");Io.Println(r.ManifestSha256+" "+r.AnchorSha256+" "+r.TranscriptSha256+" "+r.LayoutSha256+" "+r.EntryPrefixSha256);return 0;
+}

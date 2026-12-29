@@ -161,3 +161,62 @@ script pins all identities, refuses arbitrary images/binaries, requires
 explicit `--execute-known-marker` and stock0 environment. Independent OS
 tools/explicit OpenSSL3 are fixture validation only, not default build
 dependencies.
+
+### Signed realistic GUI layout admission (not package publication)
+
+`PrepareSignedHfsx16(volumeName,canonicalManifest,anchorCanonical,
+expectedAnchorSha256,expectedRevision,keyId,signatureHex)` verifies actual
+Ed25519 against the independently provisioned expected trust anchor, revision
+and publisher policy (audience, minimum version, key status). Anchor canonical
+text and digest must match; a matching caller-supplied local anchor alone
+does not establish independently protected authority. macOS arm64 user AOT
+only. Rebuild exact HFSX16 layout from the **same** canonical signed manifest,
+<=12MiB declared payload and <=32 projected entries. Require canonical Info.plist
+declaration (exact canonical bytes' size and SHA) and entry bounds. No file
+reads in this method.
+
+`CheckSignedHfsx16` repeats all verification, checks exact ordered source
+path count, reads only canonical Info.plist bytes and at most 65,568 bytes of
+the actual held Mach-O entry, with exact held file size before/after and close.
+Thin arm64 MH_EXECUTE/load-command/platform/LC_MAIN and section bounds are
+checked against full declared actual file size; no dyld or OS code-sign check.
+The prior small `IsMacArm64Executable` public cap1MiB is unchanged. Entry
+prefix digest is **not** full entry SHA; resource files are deliberately
+unread. A valid signature over a wrong resource declaration can pass this
+metadata-only check but cannot authorize a package: `WholePayloadVerified`,
+`PublicationSupported`, `ExecutionSupported` and `ProtectedCommitSupported`
+remain false. No snapshot guarantee for same-size later mutation. Future
+writer must reverify every payload's full SHA and exact immutable output,
+and protected authority independently. The plan is not itself a signed
+artifact/installed app or trusted rollback anchor.
+
+Independent maintainer `integration/GenerateLargeGolden.py` verifies exact
+existing OFL font/license and prior benign synthetic AOT app bytes, creates
+five public signature variants only with explicit new-fixture ephemeral
+synthetic key (deleted), and independently validates five public signatures
+and three provisioned canonical anchor digests. Public data in
+`LargeSignatureGolden.json` and `LargeGolden.wang`, no private key or font
+copy. Valid manifest same exact prior 16MiB recipe
+`b2d6e007382835a6eedde23bdfa11cf5d7dbfa5c43fad5aeb0519a7ee6668ed5`,
+layout `168f4a23e9f9ec1a567656843b996ce36370ac9c7f86b59ec104d18aef819e09`,
+payload10,860,788 / raw16,809,984 / image16,814,167 bytes.
+Independent anchor SHA `99ec66cedf8741c4dd1fa3fb1ac8410be034338c13a9772868ba1f33147c838d`,
+transcript `f9caf250a7026947e21ab911434c9b9fee871a369636b792f93e8fc635680ede`.
+
+Actual Mac arm64 stock0 `integration/CheckLargeSigned.wang` strict12 modules /
+430 functions / 83 structs, frozen compiler SHA256
+`13d2b4c4cded37d5eb0b22e5f315c7496b8c3f7ef8d158d824357cf8a46dfec4`,
+probe Mach-O `a80ad769f4c2bc14d04c89b28d0ac239a586a55ce4c8d521814ceabeda8b8ff0`.
+Clean HOME/empty PATH from already-authorized project root, actual held
+364-byte canonical Info and exact real 296752-byte benign AOT entry's
+65568-byte prefix SHA256
+`56020af789acd734b80043bf973c32f7e36ae5cd7cf7dc84761173da8b0a5e5b`.
+Five targeted native negative cases: same-size wrong Info, valid signed
+wrong architecture, valid signed wrong entry size, missing entry, wrong
+path count. Signed wrong resource SHA demonstrated metadata-only acceptance
+even when resource paths absent; authority flags false. Wrong anchor digest/
+revision, policy floor/audience, mismatched signature, unsigned altered
+resource, signed bad Info declaration and bad layout rejected in scoped
+VM/WBC2/2 each; affected original identity2/2 each. Tiny owned metadata and
+malformed synthetic app copies removed; no resource bytes read in native
+metadata check, no large image, app execution, OS signing or install.

@@ -4,6 +4,7 @@ import installer;
 import dmg;
 import trust;
 import binary;
+import fs;
 pub class SignedBundleCheck { readonly Ok:bool; readonly Error:string; readonly Status:string; readonly ManifestSha256:string; readonly PolicySha256:string; readonly PolicyRevision:int64; readonly KeyId:string; readonly TranscriptSha256:string; readonly ExecutionSupported:bool; }
 pub class SignedDmg { readonly Check:SignedBundleCheck; readonly RawSha256:string; readonly ImageSha256:string; readonly Data:bytes; }
 class PreparedSigned { readonly Check:SignedBundleCheck; readonly Payloads:List<dmg.BundlePayload>; }
@@ -21,9 +22,10 @@ fn fixedName(data:bytes,offset:int32,name:string)->bool{const n=name.AsBytes();f
 // Bounded structural admission, not a full dyld loader or code-sign validator.
 // Thin little-endian arm64 ALL MH_EXECUTE, macOS LC_BUILD_VERSION, one LC_MAIN
 // targeting the executable __TEXT,__text file region after load commands.
-pub fn IsMacArm64Executable(data:bytes)->bool{
-    const size=data.Len();if(size<128||size>1048576||binary.read_le(data,0,4)!=4277009103||binary.read_le(data,4,4)!=16777228||binary.read_le(data,8,4)!=0||binary.read_le(data,12,4)!=2||binary.read_le(data,28,4)!=0){return false;}
-    const count=binary.read_le(data,16,4);const commandBytes=binary.read_le(data,20,4);if(count<1||count>128||commandBytes<8||commandBytes>65536||commandBytes>(size-32) as int64){return false;}
+pub fn IsMacArm64Executable(data:bytes)->bool{if(data.Len()>1048576){return false;}return isMacArm64Prefix(data,data.Len() as int64);}
+fn isMacArm64Prefix(data:bytes,size:int64)->bool{
+    if(size<128||size>12582912||data.Len()<128||binary.read_le(data,0,4)!=4277009103||binary.read_le(data,4,4)!=16777228||binary.read_le(data,8,4)!=0||binary.read_le(data,12,4)!=2||binary.read_le(data,28,4)!=0){return false;}
+    const count=binary.read_le(data,16,4);const commandBytes=binary.read_le(data,20,4);if(count<1||count>128||commandBytes<8||commandBytes>65536||commandBytes>size-32||commandBytes>(data.Len()-32) as int64){return false;}
     const end=32+(commandBytes as int32);var offset:int32=32;var mainOffset:int64=-1;var textStart:int64=-1;var textSize:int64=0;var platformSeen=false;var textSeen=false;
     const ranges:List<FileRange> = List.New();
     for i in 0..(count as int32){
@@ -76,4 +78,60 @@ pub fn BuildSignedManifestDmg(volumeName:string,canonicalManifest:string,canonic
     const image=dmg.BuildManifestDmg(volumeName,canonicalManifest,p.Payloads);if(!image.Ok||image.ManifestSha256!=p.Check.ManifestSha256){return new SignedDmg{Check:reject("image_build"),RawSha256:"",ImageSha256:"",Data:Bytes.New(0)};}
     const v=p.Check;const check=new SignedBundleCheck{Ok:true,Error:"",Status:v.Status,ManifestSha256:v.ManifestSha256,PolicySha256:v.PolicySha256,PolicyRevision:v.PolicyRevision,KeyId:v.KeyId,TranscriptSha256:v.TranscriptSha256,ExecutionSupported:false};
     return new SignedDmg{Check:check,RawSha256:image.RawSha256,ImageSha256:image.ImageSha256,Data:image.Data};
+}
+
+// Signed large recipe admission only. Receipt is never an execution or
+// protected-state authority; all file hashes must be checked again by the
+// future held stream writer before attempting publication.
+pub class SignedHfsx16Plan {
+    readonly Ok:bool; readonly Error:string; readonly Status:string; readonly ManifestSha256:string; readonly AnchorSha256:string; readonly PolicySha256:string; readonly PolicyRevision:int64; readonly KeyId:string; readonly TranscriptSha256:string; readonly LayoutSha256:string;
+    readonly RawBytes:int64; readonly ImageBytes:int64; readonly PayloadBytes:int64; readonly ManifestVerified:bool; readonly BundleMetadataChecked:bool; readonly InfoSha256:string; readonly EntryExpectedSha256:string; readonly EntryPrefixSha256:string; readonly EntryBytes:int64;
+    readonly WholePayloadVerified:bool; readonly PublicationSupported:bool; readonly ExecutionSupported:bool; readonly ProtectedCommitSupported:bool;
+}
+fn rejectLarge(code:string)->SignedHfsx16Plan{return new SignedHfsx16Plan{Ok:false,Error:code,Status:"not_verified",ManifestSha256:"",AnchorSha256:"",PolicySha256:"",PolicyRevision:0,KeyId:"",TranscriptSha256:"",LayoutSha256:"",RawBytes:0,ImageBytes:0,PayloadBytes:0,ManifestVerified:false,BundleMetadataChecked:false,InfoSha256:"",EntryExpectedSha256:"",EntryPrefixSha256:"",EntryBytes:0,WholePayloadVerified:false,PublicationSupported:false,ExecutionSupported:false,ProtectedCommitSupported:false};}
+fn largeReceipt(v:trust.ManifestVerification,a:trust.TrustAnchor,p:dmg.HfsStreamPlan,checked:bool,info:string,entryHash:string,entryPrefix:string,entryBytes:int64)->SignedHfsx16Plan{
+    var status="publisher_manifest_verified";if(checked){status="publisher_manifest_and_bundle_metadata_checked";}
+    return new SignedHfsx16Plan{Ok:true,Error:"",Status:status,ManifestSha256:v.ManifestSha256,AnchorSha256:a.Sha256,PolicySha256:v.PolicySha256,PolicyRevision:v.PolicyRevision,KeyId:v.KeyId,TranscriptSha256:v.TranscriptSha256,LayoutSha256:p.LayoutSha256,RawBytes:p.RawBytes,ImageBytes:p.ImageBytes,PayloadBytes:p.PayloadBytes,ManifestVerified:true,BundleMetadataChecked:checked,InfoSha256:info,EntryExpectedSha256:entryHash,EntryPrefixSha256:entryPrefix,EntryBytes:entryBytes,WholePayloadVerified:false,PublicationSupported:false,ExecutionSupported:false,ProtectedCommitSupported:false};
+}
+fn heldPrefix(path:string,expected:int64,length:int32)->bytes{
+    if(length<1||length>65568||expected<(length as int64)){return Bytes.New(0);}
+    const opened=fs.open_byte_reader(path);if(!Result.IsOk(opened)){return Bytes.New(0);}const handle=Result.UnwrapOr(opened,0 as int64);
+    const before=fs.byte_reader_size(handle);if(!Result.IsOk(before)||Result.UnwrapOr(before,-1 as int64)!=expected){fs.close_byte_reader(handle);return Bytes.New(0);}
+    const part=fs.read_byte_reader_range(handle,0,length as int64);const after=fs.byte_reader_size(handle);const closed=fs.close_byte_reader(handle);
+    if(!Result.IsOk(part)||!Result.IsOk(after)||Result.UnwrapOr(after,-1 as int64)!=expected||!Result.IsOk(closed)||!Result.UnwrapOr(closed,false)){return Bytes.New(0);}
+    const value=Result.UnwrapOr(part,Bytes.New(0));if(value.Len()!=length){return Bytes.New(0);}return value;
+}
+fn signedLarge(volumeName:string,canonicalManifest:string,anchorCanonical:string,expectedAnchorSha256:string,expectedRevision:int64,keyId:string,signatureHex:string,checkFiles:bool,paths:List<string>)->SignedHfsx16Plan{
+    const m=installer.ParseCanonicalManifest(canonicalManifest);if(!m.Ok||m.Target!="macos-arm64"||m.ArtifactKind!="AOT"||m.Scope!="user"){return rejectLarge("signed_bundle_scope");}
+    const a=trust.ParseTrustAnchor(anchorCanonical);if(!a.Ok||a.Sha256!=expectedAnchorSha256||a.Revision!=expectedRevision){return rejectLarge("protected_anchor_mismatch");}
+    const policy=trust.ParsePublisherTrustPolicy(a.PolicyCanonical);const v=trust.VerifyManifestSignature(m,policy,a.Revision,keyId,signatureHex);if(!v.Verified){return rejectLarge(v.Error);}
+    const p=dmg.PlanManifestHfsx16(volumeName,canonicalManifest);if(!p.Ok||p.ManifestSha256!=v.ManifestSha256){return rejectLarge("layout_scope");}
+    const parts=m.EntryPath.Split("/");if(parts.Len()!=4){return rejectLarge("bundle_identity");}
+    const infoPath=parts.Get(0)+"/Contents/Info.plist";const expected=CanonicalBundleInfo(policy.ProductId,m.Version,parts.Get(3));
+    if(expected==""){return rejectLarge("bundle_identity");}
+    var infoIndex:int32=-1;var entryIndex:int32=-1;
+    for i in 0..p.Files.Len(){const f=p.Files.Get(i);if(f.Path==infoPath){infoIndex=i;}if(f.Path==m.EntryPath){entryIndex=i;}}
+    if(infoIndex<0||entryIndex<0){return rejectLarge("bundle_identity");}
+    const info=p.Files.Get(infoIndex);const entry=p.Files.Get(entryIndex);
+    if(info.Size!=(expected.AsBytes().Len() as int64)||info.ExpectedSha256!=Crypto.Sha256(expected)||entry.Size<128){return rejectLarge("identity_declaration");}
+    if(!checkFiles){return largeReceipt(v,a,p,false,"",entry.ExpectedSha256,"",entry.Size);}
+    if(paths.Len()!=p.Files.Len()){return rejectLarge("source_scope");}
+    for i in 0..paths.Len(){if(paths.Get(i).Len()<1||paths.Get(i).Len()>4095){return rejectLarge("source_scope");}}
+    const actualInfo=heldPrefix(paths.Get(infoIndex),info.Size,info.Size as int32);
+    if(!equalBytes(actualInfo,expected.AsBytes())||Crypto.Sha256Hex(Crypto.HexEncode(actualInfo))!=info.ExpectedSha256){return rejectLarge("bundle_identity");}
+    var prefixLength:int32=65568;if(entry.Size<65568){prefixLength=entry.Size as int32;}
+    const entryPrefix=heldPrefix(paths.Get(entryIndex),entry.Size,prefixLength);
+    if(entryPrefix.Len()!=prefixLength){return rejectLarge("entry_read_or_size");}
+    if(!isMacArm64Prefix(entryPrefix,entry.Size)){return rejectLarge("entry_architecture");}
+    return largeReceipt(v,a,p,true,info.ExpectedSha256,entry.ExpectedSha256,Crypto.Sha256Hex(Crypto.HexEncode(entryPrefix)),entry.Size);
+}
+// Exact independently provisioned anchor digest/revision is required. No
+// durable anchor enforcement; caller obtains it from trusted custody.
+pub fn PrepareSignedHfsx16(volumeName:string,canonicalManifest:string,anchorCanonical:string,expectedAnchorSha256:string,expectedRevision:int64,keyId:string,signatureHex:string)->SignedHfsx16Plan{
+    return signedLarge(volumeName,canonicalManifest,anchorCanonical,expectedAnchorSha256,expectedRevision,keyId,signatureHex,false,List.New());
+}
+// Reverify signed manifest and recipe, then read bounded Info/entry
+// metadata only. All other payload paths are declared but deliberately unread.
+pub fn CheckSignedHfsx16(volumeName:string,canonicalManifest:string,anchorCanonical:string,expectedAnchorSha256:string,expectedRevision:int64,keyId:string,signatureHex:string,sourcePaths:List<string>)->SignedHfsx16Plan{
+    return signedLarge(volumeName,canonicalManifest,anchorCanonical,expectedAnchorSha256,expectedRevision,keyId,signatureHex,true,sourcePaths);
 }

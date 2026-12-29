@@ -4,3 +4,4 @@
 - [x] Separate exact benign synthetic developer temp direct launch after independently verified signed image/readonly byte copy and detach; actual expected marker, cleanup. No LaunchServices/install.
 - [ ] Durable protected trust policy/rollback floor and managed transactional generation, OS signing/notarization/stapling, actual install/repair/update/uninstall.
 - [ ] Broader plist/Mach-O profiles, macOS x64 and WBC packaging separately.
+- [x] Realistic signed HFSX16 manifest/anchor/layout admission and bounded held Info/entry-prefix identity, actual stock0 metadata-only; no full resource SHA or publication.

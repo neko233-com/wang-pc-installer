@@ -66,6 +66,39 @@
         "summary": "真实签名清单与标识准入后构造有界macOS DMG。",
         "details": "相同私有字节副本准入后构造HFSX/APM UDIF，回执为发布者清单已验签，非OS镜像签名、受保护信任库或安装授权。"
       }
+    },
+    {
+      "id": "wang-pc-installer-signed-dmg::class:SignedHfsx16Plan",
+      "en": {
+        "summary": "Publisher-verified bounded large layout receipt",
+        "details": "Independent anchor/revision, exact signed manifest/layout; optional held Info and Mach-O metadata. Whole payload SHA, publication, execution and protected commit always false."
+      },
+      "zh-CN": {
+        "summary": "发布者验证的有界大布局回执",
+        "details": "独立锚/版本及精确签名清单/布局；可选持有Info及Mach-O元数据。完整载荷SHA、发布、执行、保护提交均false。"
+      }
+    },
+    {
+      "id": "wang-pc-installer-signed-dmg::function:PrepareSignedHfsx16",
+      "en": {
+        "summary": "Verify manifest against independent expected trust anchor",
+        "details": "macOS arm64 user AOT only, canonical Info declaration and entry bounds, exact HFSX16 recipe <=12MiB declared payload. No file read, no apply authority."
+      },
+      "zh-CN": {
+        "summary": "按独立期望信任锚验证清单",
+        "details": "仅macOS arm64用户AOT、规范Info声明及入口大小、精确HFSX16配方<=12MiB声明载荷；不读文件、不授权安装。"
+      }
+    },
+    {
+      "id": "wang-pc-installer-signed-dmg::function:CheckSignedHfsx16",
+      "en": {
+        "summary": "Reverify signed large recipe and bounded bundle metadata",
+        "details": "Exact ordered source path count, held canonical Info bytes and <=65568B entry prefix, before/after file size and structural Mach-O; resources unread and entry full SHA not proven."
+      },
+      "zh-CN": {
+        "summary": "复验签名大配方及有界应用元数据",
+        "details": "精确有序读取路径数、持有规范Info字节及<=65568B入口前缀，读前后大小及Mach-O结构检查；资源未读、入口完整SHA未证明。"
+      }
     }
   ]
 }

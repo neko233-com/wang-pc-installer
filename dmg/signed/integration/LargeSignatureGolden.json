@@ -1,0 +1,56 @@
+{
+  "format": "wang-synthetic-signed-hfsx16/1",
+  "keyId": "8d43e411164ede6c9ed63248e70cb139fe0ac1b6cc24a0f3b8093a98d8241bfe",
+  "publicKeyHex": "944d6acfda3e02b2fbfe39ec96bcc619d5d9c6e56f6a9ae40b57f872145943e3",
+  "canonicalInfo": "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<plist version=\"1.0\"><dict>\n<key>CFBundleIdentifier</key><string>org.example.fixture</string>\n<key>CFBundleExecutable</key><string>fixture</string>\n<key>CFBundlePackageType</key><string>APPL</string>\n<key>CFBundleVersion</key><string>1.0.0</string>\n<key>CFBundleShortVersionString</key><string>1.0.0</string>\n</dict></plist>\n",
+  "entryPrefixSha256": "56020af789acd734b80043bf973c32f7e36ae5cd7cf7dc84761173da8b0a5e5b",
+  "variants": {
+    "valid": {
+      "manifest": "wang-pc-installer-manifest/1\norg.example.fixture\n1.0.0\nmacos-arm64\nuser\nAOT\nFixture.app/Contents/MacOS/fixture\n\n\n4\nFixture.app/Contents/Info.plist\t364\t92d5eacb4c6c30f2969222ff18fbfcacbcc743b3afe8052f984d81bc4641f2a3\nFixture.app/Contents/MacOS/fixture\t296752\tb477180f8324d6e0dbbcd3a4b3b4a661cfc171560e090aa7cd87a2d890e54562\nFixture.app/Contents/Resources/fonts/NotoSansSC-Regular.ttf\t10559284\td45f67f0a7c0ca3f256950777ce6a61cc7ce5f9696d02900cbbaac25f8aa7d16\nFixture.app/Contents/Resources/fonts/OFL-NotoSansSC.txt\t4388\t2053744949540e32c4bc1e2cea901edf80102d694fe52b424f2769aa8fe8bec2\n",
+      "manifestSha256": "b2d6e007382835a6eedde23bdfa11cf5d7dbfa5c43fad5aeb0519a7ee6668ed5",
+      "transcriptSha256": "f9caf250a7026947e21ab911434c9b9fee871a369636b792f93e8fc635680ede",
+      "signatureHex": "ce562fef23fde1ea2c8a3d275992be219c4f6d7c2e6265c1522a46024ca616d5ccaf9063aa863548dd1fb7d6f2a5a0b8631912f4194a95f14092d2c0f9e9790d"
+    },
+    "wrongInfo": {
+      "manifest": "wang-pc-installer-manifest/1\norg.example.fixture\n1.0.0\nmacos-arm64\nuser\nAOT\nFixture.app/Contents/MacOS/fixture\n\n\n4\nFixture.app/Contents/Info.plist\t362\t43dad6e0c4882980073822d01be92864e8d85aa1e62ee4af63910221bac5dc3c\nFixture.app/Contents/MacOS/fixture\t296752\tb477180f8324d6e0dbbcd3a4b3b4a661cfc171560e090aa7cd87a2d890e54562\nFixture.app/Contents/Resources/fonts/NotoSansSC-Regular.ttf\t10559284\td45f67f0a7c0ca3f256950777ce6a61cc7ce5f9696d02900cbbaac25f8aa7d16\nFixture.app/Contents/Resources/fonts/OFL-NotoSansSC.txt\t4388\t2053744949540e32c4bc1e2cea901edf80102d694fe52b424f2769aa8fe8bec2\n",
+      "manifestSha256": "750058f6d2539f98eec5d35a16c4c5afe1259d6cb0debf101af1e1b02c4005e0",
+      "transcriptSha256": "9defddd9e92b1da72c93f20dae8b4cb5a9a3303355cede0b1efe3662d18ea11f",
+      "signatureHex": "4f29751f4d07ff94012bee94a99eaad22e9c966e95d52853c83966d8acdc72fdb3fcf57c3778db1032c54578264e9af778efae51c471f5b533b1e935be25cb00"
+    },
+    "wrongArchitecture": {
+      "manifest": "wang-pc-installer-manifest/1\norg.example.fixture\n1.0.0\nmacos-arm64\nuser\nAOT\nFixture.app/Contents/MacOS/fixture\n\n\n4\nFixture.app/Contents/Info.plist\t364\t92d5eacb4c6c30f2969222ff18fbfcacbcc743b3afe8052f984d81bc4641f2a3\nFixture.app/Contents/MacOS/fixture\t296752\t38846f093118f8b974184d91ecf1161479192e3f614c715f2dd2a1870fb12ebf\nFixture.app/Contents/Resources/fonts/NotoSansSC-Regular.ttf\t10559284\td45f67f0a7c0ca3f256950777ce6a61cc7ce5f9696d02900cbbaac25f8aa7d16\nFixture.app/Contents/Resources/fonts/OFL-NotoSansSC.txt\t4388\t2053744949540e32c4bc1e2cea901edf80102d694fe52b424f2769aa8fe8bec2\n",
+      "manifestSha256": "9844d5f9638f3f6a3546d3e387c0cd307342fca32f114a6f5c9d00b60272b2c9",
+      "transcriptSha256": "d97c42a43ef19258e34f8eaa9025423ccc019770a58d7614b50225afcbdc671a",
+      "signatureHex": "bbc2c39d6122dfea82541252b6ef89a19cd4e669d236afbc22a21f4487734665d3a7b1029728702a7118f3dfd805b3edb52ad53605d0739335fa332868d8770d"
+    },
+    "wrongSize": {
+      "manifest": "wang-pc-installer-manifest/1\norg.example.fixture\n1.0.0\nmacos-arm64\nuser\nAOT\nFixture.app/Contents/MacOS/fixture\n\n\n4\nFixture.app/Contents/Info.plist\t364\t92d5eacb4c6c30f2969222ff18fbfcacbcc743b3afe8052f984d81bc4641f2a3\nFixture.app/Contents/MacOS/fixture\t296753\tb477180f8324d6e0dbbcd3a4b3b4a661cfc171560e090aa7cd87a2d890e54562\nFixture.app/Contents/Resources/fonts/NotoSansSC-Regular.ttf\t10559284\td45f67f0a7c0ca3f256950777ce6a61cc7ce5f9696d02900cbbaac25f8aa7d16\nFixture.app/Contents/Resources/fonts/OFL-NotoSansSC.txt\t4388\t2053744949540e32c4bc1e2cea901edf80102d694fe52b424f2769aa8fe8bec2\n",
+      "manifestSha256": "e84698a596d254c53e4cf3e267192eeaf65fe4a3e6f90f3fb62e80fbc9c4ff56",
+      "transcriptSha256": "623b6611cd64a8534d3e09842ed6bcc18ff5a1ba4bc1334d54c86bbe90623d5d",
+      "signatureHex": "816164d60fa208f6a63983b8bf2bc05db4a636fa0132d9a53049a761c1ed7836a7362b07a0d696139552b93ad01e31e93d0747aee6317938fe962c68d9d41006"
+    },
+    "unverifiedResource": {
+      "manifest": "wang-pc-installer-manifest/1\norg.example.fixture\n1.0.0\nmacos-arm64\nuser\nAOT\nFixture.app/Contents/MacOS/fixture\n\n\n4\nFixture.app/Contents/Info.plist\t364\t92d5eacb4c6c30f2969222ff18fbfcacbcc743b3afe8052f984d81bc4641f2a3\nFixture.app/Contents/MacOS/fixture\t296752\tb477180f8324d6e0dbbcd3a4b3b4a661cfc171560e090aa7cd87a2d890e54562\nFixture.app/Contents/Resources/fonts/NotoSansSC-Regular.ttf\t10559284\tffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff\nFixture.app/Contents/Resources/fonts/OFL-NotoSansSC.txt\t4388\t2053744949540e32c4bc1e2cea901edf80102d694fe52b424f2769aa8fe8bec2\n",
+      "manifestSha256": "52e12c745aad01fb52aee1ab98c443f2d69ae2fb2766d4b134e5baee4185f200",
+      "transcriptSha256": "3f2483b02babf4c0c49e1ce4246b4c06a2721f9dacb37097daf0fc4fc8bdd0fe",
+      "signatureHex": "56bb32fe8051786960d8d188e474914b929fbdea3b71af3e54daa9e805da0298c780171d225e1bfc7c253a70d7c30f15ba24c89949235e97cff8e2c18b000702"
+    }
+  },
+  "anchors": {
+    "valid": {
+      "canonical": "wang-pc-installer-trust-anchor/1\n7\n5729c08127ac85fd98c60072871de8b23ae0f7b19e7c105119365a2e3360e9b3\nc2a39d39ba1c9c0ea214305ea6283c81d62ab24006afed16b462cad78431f411\nwang-pc-installer-trust/1\norg.example.fixture\nmacos-arm64\nuser\nAOT\n1.0.0\n7\n944d6acfda3e02b2fbfe39ec96bcc619d5d9c6e56f6a9ae40b57f872145943e3\n8d43e411164ede6c9ed63248e70cb139fe0ac1b6cc24a0f3b8093a98d8241bfe\n0\n",
+      "sha256": "99ec66cedf8741c4dd1fa3fb1ac8410be034338c13a9772868ba1f33147c838d",
+      "policySha256": "5729c08127ac85fd98c60072871de8b23ae0f7b19e7c105119365a2e3360e9b3"
+    },
+    "floor": {
+      "canonical": "wang-pc-installer-trust-anchor/1\n7\nd27fe50fe0d9b1ae45a812a77858575e797f70cef9cba76be9333a002f639e99\n0085a3f5f0721465db2773f0147db228f349f161d22c9ab7fbf1721bb09dbaa6\nwang-pc-installer-trust/1\norg.example.fixture\nmacos-arm64\nuser\nAOT\n2.0.0\n7\n944d6acfda3e02b2fbfe39ec96bcc619d5d9c6e56f6a9ae40b57f872145943e3\n8d43e411164ede6c9ed63248e70cb139fe0ac1b6cc24a0f3b8093a98d8241bfe\n0\n",
+      "sha256": "a62b9f5826a93a40c5339a77a3ce03f3886cab744e13fa21287e1cd92dba1104",
+      "policySha256": "d27fe50fe0d9b1ae45a812a77858575e797f70cef9cba76be9333a002f639e99"
+    },
+    "audience": {
+      "canonical": "wang-pc-installer-trust-anchor/1\n7\n51c76f4b68b1d7cafde2fa2d007ec1194c2ff7f1a2b13cc17477633514714fa6\nc143c65ca1ab2dc98a95aaff91549eb7eb3db7aed4267325af2be0397293bb42\nwang-pc-installer-trust/1\norg.example.other\nmacos-arm64\nuser\nAOT\n1.0.0\n7\n944d6acfda3e02b2fbfe39ec96bcc619d5d9c6e56f6a9ae40b57f872145943e3\n8d43e411164ede6c9ed63248e70cb139fe0ac1b6cc24a0f3b8093a98d8241bfe\n0\n",
+      "sha256": "7a9f0d1757065cf93539af7b07f79ac495d00545cbe8626d4110560446df76ce",
+      "policySha256": "51c76f4b68b1d7cafde2fa2d007ec1194c2ff7f1a2b13cc17477633514714fa6"
+    }
+  }
+}

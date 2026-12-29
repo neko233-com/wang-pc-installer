@@ -1,0 +1,24 @@
+import "../src/Lib.wang" as signed;
+import "../integration/LargeGolden.wang" as g;
+fn validPlan()->signed.SignedHfsx16Plan{return signed.PrepareSignedHfsx16("GuiFixture",g.ValidManifest,g.ValidAnchor,g.ValidAnchorSha,7,g.KeyId,g.ValidSignature);}
+fn rejected(r:signed.SignedHfsx16Plan,error:string){Assert(!r.Ok&&r.Error==error&&!r.ManifestVerified&&!r.BundleMetadataChecked&&!r.WholePayloadVerified&&!r.PublicationSupported&&!r.ExecutionSupported&&!r.ProtectedCommitSupported&&r.LayoutSha256=="");}
+@Test
+fn ExactPublisherManifestAndIndependentAnchor(){
+ const r=validPlan();Assert(r.Ok&&r.Status=="publisher_manifest_verified"&&r.ManifestVerified&&!r.BundleMetadataChecked&&!r.WholePayloadVerified&&!r.PublicationSupported&&!r.ExecutionSupported&&!r.ProtectedCommitSupported);
+ Assert(r.ManifestSha256==g.ValidManifestSha&&r.AnchorSha256==g.ValidAnchorSha&&r.PolicySha256==g.ValidPolicySha&&r.TranscriptSha256==g.ValidTranscriptSha&&r.KeyId==g.KeyId&&r.PolicyRevision==7&&r.LayoutSha256=="168f4a23e9f9ec1a567656843b996ce36370ac9c7f86b59ec104d18aef819e09"&&r.RawBytes==16809984&&r.ImageBytes==16814167&&r.PayloadBytes==10860788&&r.EntryBytes==296752&&r.EntryPrefixSha256=="");
+ rejected(signed.PrepareSignedHfsx16("GuiFixture",g.ValidManifest,g.ValidAnchor,g.FloorAnchorSha,7,g.KeyId,g.ValidSignature),"protected_anchor_mismatch");
+ rejected(signed.PrepareSignedHfsx16("GuiFixture",g.ValidManifest,g.ValidAnchor,g.ValidAnchorSha,6,g.KeyId,g.ValidSignature),"protected_anchor_mismatch");
+ rejected(signed.PrepareSignedHfsx16("GuiFixture",g.ValidManifest,g.FloorAnchor,g.FloorAnchorSha,7,g.KeyId,g.ValidSignature),"version_below_floor");
+ rejected(signed.PrepareSignedHfsx16("GuiFixture",g.ValidManifest,g.AudienceAnchor,g.AudienceAnchorSha,7,g.KeyId,g.ValidSignature),"wrong_audience");
+}
+@Test
+fn SignatureAndMetadataDeclarationScope(){
+ rejected(signed.PrepareSignedHfsx16("GuiFixture",g.ValidManifest,g.ValidAnchor,g.ValidAnchorSha,7,g.KeyId,g.WrongInfoSignature),"signature_mismatch");
+ rejected(signed.PrepareSignedHfsx16("GuiFixture",g.UnverifiedResourceManifest,g.ValidAnchor,g.ValidAnchorSha,7,g.KeyId,g.ValidSignature),"signature_mismatch");
+ rejected(signed.PrepareSignedHfsx16("GuiFixture",g.WrongInfoManifest,g.ValidAnchor,g.ValidAnchorSha,7,g.KeyId,g.WrongInfoSignature),"identity_declaration");
+ rejected(signed.PrepareSignedHfsx16("../bad",g.ValidManifest,g.ValidAnchor,g.ValidAnchorSha,7,g.KeyId,g.ValidSignature),"layout_scope");
+ // Valid publisher signature is not actual resource custody. This deliberately
+ // signed incorrect digest remains a declaration and must never become apply.
+ const r=signed.PrepareSignedHfsx16("GuiFixture",g.UnverifiedResourceManifest,g.ValidAnchor,g.ValidAnchorSha,7,g.KeyId,g.UnverifiedResourceSignature);
+ Assert(r.Ok&&r.ManifestVerified&&!r.BundleMetadataChecked&&!r.WholePayloadVerified&&!r.PublicationSupported&&!r.ExecutionSupported&&r.ManifestSha256==g.UnverifiedResourceManifestSha&&r.LayoutSha256!=validPlan().LayoutSha256);
+}
