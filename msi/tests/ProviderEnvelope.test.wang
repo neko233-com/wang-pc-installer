@@ -1,0 +1,4 @@
+import "../src/Lib.wang" as msi;
+import "../integration/Fixture.wang" as fixture;
+@Test
+fn CanonicalProviderRequest(){const request=msi.BuildProviderRequest(fixture.Spec("1.0.0","MYAPP","App.exe"),fixture.Files(false));Assert(request.Ok);AssertEq(request.Wire[0],87);AssertEq(request.Wire[7],49);AssertEq(request.Wire[12],3);AssertEq(request.Wire[14],0);Assert(request.Sha256.Len()==64);const fail=msi.BuildProviderRequest(fixture.Spec("1.0.65536","MYAPP","App.exe"),fixture.Files(false));Assert(!fail.Ok&&fail.Wire.Len()==0&&fail.Sha256=="");}

@@ -125,3 +125,28 @@ NOT a complete executable installation package: no Feature/Shortcut/action
 sequence, ICE or lifecycle acceptance. It is not a Wang-generated MSI or a
 PowerShell runtime dependency; official compiler-owned direct msi.dll typed
 provider remains pending. Never run msiexec on this synthetic fixture.
+
+## Fixed native-provider request (pure, no database dispatch)
+
+`BuildProviderRequest(spec, sources)` reconstructs validated rows and CAB,
+then encodes `WMSI0001` into bounded bytes (max4,210,000). It accepts no
+editable `MsiPlan`, arbitrary table names, SQL, native path, action or foreign
+ABI. Header is 8 ASCII magic, little-endian u32 exact total size, u16 file
+count and u16 reserved zero. Each of nine fields (ProductCode, UpgradeCode,
+PackageCode, ShortcutComponentCode, version, product name, manufacturer,
+install folder, entry file) is u16 ASCII length + bytes. Each ordered file
+is counted basename, counted GUID, little-endian u32 exact size. Then u32 CAB
+length and exact real CAB, no trailing bytes. Request SHA256 is a data digest
+not signing, authority or encrypted data. Failure produces empty bytes. The
+future compiler-owned reader must independently revalidate all fields, caps,
+GUID/name uniqueness, file and CAB identities, offsets and lengths before any
+OS write. Actual MSI native provider is still unavailable. The file plan now
+requires compressed + mandatory Vital attribute 16896, so a later actual MSI
+sequence cannot silently treat file install failures as optional. The prior
+COM authoring feasibility (before this revision) remains historical.
+
+Focused stock0 VM/WBC new envelope1/1 and affected plan1/1 each on f53016a;
+independent Python parser validates exact510-byte request SHA256
+`f05984ca073fe95b0a4522793e0df3cb4984158679fd95c729f6f4a1bba75eb0`
+and embedded CAB hash. Current compiler-backed bilingual API21/21 deterministic
+Check. No new Windows provider or live installation.

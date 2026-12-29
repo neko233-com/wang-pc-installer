@@ -13,3 +13,5 @@ Native actual: stock0 Linux amd64 target static ELF `da1aa6b085e397c791cbff57937
 
 - Exact installed source4323b7a one-row v3 lock80647eab unchanged offline, strict3/69/22, VM no dispatch and stock0 Linux static link only; API19/19 direct and installed entries match. Git source custody allowed, external C toolchain not.
 - Maintainer-only actual Windows COM authoring script `integration/WindowsComAuthoringProof.ps1` generated synthetic 20KiB real MSI compound database and verified exact CAB stream/summary/rows read-only; no installation. No Feature/Shortcut/action sequence or ICE, not a Wang-native MSI generator. PowerShell is a test tool, not user build dependency.
+
+- `BuildProviderRequest` revalidates trusted product/files, emits fixed WMSI0001 counted ASCII identity/file fields plus exact CAB, max4,210,000 bytes; no arbitrary SQL/path/action or mutable plan authority. Exact510-byte synthetic request verified independently, stock0 VM/WBC affected2/2. File rows mandatory Vital+compressed16896; historical COM only prior schema. Native reader must revalidate before any OS operation, provider not yet available.

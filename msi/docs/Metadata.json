@@ -209,6 +209,28 @@
         "summary": "校验有界当前用户 x64 计划并生成 CAB。",
         "details": "1–64 个文件，总量 4 MiB；拒绝非法名称/GUID/版本/冲突。失败不返回部分行或 CAB，不执行 Windows 操作。"
       }
+    },
+    {
+      "id": "wang-pc-installer-msi::class:ProviderRequest",
+      "en": {
+        "summary": "Bounded canonical native authoring request bytes.",
+        "details": "Not an MSI, immutable execution authority, or signature. Failure has no partial bytes. Native provider still pending."
+      },
+      "zh-CN": {
+        "summary": "有界规范原生编写请求字节。",
+        "details": "不是 MSI、不可变执行授权或签名。失败无部分字节；原生提供器仍待实现。"
+      }
+    },
+    {
+      "id": "wang-pc-installer-msi::function:BuildProviderRequest",
+      "en": {
+        "summary": "Encode WMSI0001 from validated trusted product and files.",
+        "details": "Rebuilds the checked plan, fixed counted ASCII fields, file identities/sizes and exact CAB; maximum 4,210,000 bytes, no arbitrary path/SQL/actions. Native reader must independently validate."
+      },
+      "zh-CN": {
+        "summary": "从校验后的可信产品和文件编码 WMSI0001。",
+        "details": "重新生成校验计划，固定计数 ASCII 字段、文件身份/大小和精确 CAB；上限 4,210,000 字节，无任意路径/SQL/动作。原生读取器仍需独立校验。"
+      }
     }
   ]
 }

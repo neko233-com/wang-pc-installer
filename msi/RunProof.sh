@@ -11,6 +11,11 @@ unset WANG_TLS_STATIC_ARCHIVE WANG_TLS_UNWIND_ARCHIVE
 "$compiler" test tests/Plan.test.wang --strict --wbc -j 1
 "$compiler" run integration/Cabinet.wang > "$work/vm.txt"
 python3 -B integration/VerifyCabinet.py "$work/vm.txt"
+"$compiler" check tests/ProviderEnvelope.test.wang --ownership
+"$compiler" test tests/ProviderEnvelope.test.wang --strict -j 1
+"$compiler" test tests/ProviderEnvelope.test.wang --strict --wbc -j 1
+"$compiler" run integration/ProviderEnvelope.wang > "$work/request.txt"
+python3 -B integration/VerifyProviderEnvelope.py "$work/request.txt"
 if [[ -n "${WANG_GATE_NATIVE_DIR:-}" ]]; then
   mkdir "$work/empty-path"
   compiler=$(command -v "$compiler")

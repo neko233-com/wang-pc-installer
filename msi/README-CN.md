@@ -7,3 +7,5 @@
 公开子包 4323b7a 全新单行 v3 锁 `80647eabc00b2145efddc7d8f03c1a363780b16d3269b9750662a33e6e371633`；禁止 Git 网络后严格检查、VM 无动作返回码解码及 stock0 Linux amd64 静态链接通过，锁不变；安装 child API 19/19 精确与直接扫描一致。Git 可用于依赖获取和源码核实，不是编译工具链。
 
 Windows 真机维护者独立可行性验证：`integration/WindowsComAuthoringProof.ps1` 用系统内置 Windows Installer COM 产生 20480 字节真实 OLE MSI 数据库，精确嵌入 Wang 117 字节 CAB；重新打开只读验证产品/升级/包 GUID、版本、x64 摘要、无 ALLUSERS、3 文件/4 组件/4 HKCU 标记/2 升级行、CAB 字节完全一致。仅合成数据，清理自己临时文件，不安装、写注册表、重启或触及用户产品。这不是 Wang 原生 MSI 生成，也不是完整可执行安装包；动作序列、签名、ICE 和生命周期未验证。
+
+新增纯 `BuildProviderRequest` 固定 WMSI0001 编码（最大 4,210,000 字节），从原产品与文件重新校验构建，拒绝可编辑计划、任意 SQL、路径或动作。精确长度/字段/文件身份/大小/CAB，无尾随；SHA256 仅数据散列，不是验签或授权。文件属性新增必需 Vital 与压缩合计 16896；历史 Windows COM 可行性不推断新属性。VM/WBC 相关各2/2，独立 Python 精确510字节请求和 CAB 散列验证，API21/21。原生提供器和真实 MSI 动作序列仍待验证。
