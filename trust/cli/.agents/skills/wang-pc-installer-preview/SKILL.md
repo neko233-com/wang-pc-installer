@@ -19,3 +19,5 @@ description: Run bounded read-only signed installer stage/generation/activation 
 - Optional same-directory sh/PS1/CMD wrappers call exact sibling preview binary only. Actual Mac wrapper space-path help+signed stage2/2 unchanged inputs, sh/PS1 syntax verified; no Windows wrapper execution claim. No mandatory shell.
 
 - Exact cold source258cce7: same-repo installer+trust+preview three typed v3 rows, unchanged lock ac9aaa35, ordinary wrapper import preview and call PreviewCommand, strict8/263/49, actual Mac stock0 cold binary70dc9134 exact external38/38 no-write, API2/2 locked exact d6016835. No managed action or authority.
+
+- Actual Win64 stock0 current combined compiler7d276614 crossbuild exact cold lock ac9aaa35 refused fixed Ed-only PE user slot capacity (65536 per slot, RX16 reserved), no PE/COFF, no Wine/physical run or fallback. Scalable PE plus actual runtime exports needed; Windows preview unsupported at this exact build.

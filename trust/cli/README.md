@@ -151,3 +151,24 @@ all per-invocation input snapshots, same pure preview/blocked behavior.
 Locked API 2/2 exact direct entries, deterministic Check provenance
 inventory SHA256 d60168358349cfe6fdb13ab51a5a0dafad7167abbbaf28ee1a2febc4bf7f5f35.
 No managed action, user store, actual installation or protected authority.
+
+### Windows stock provider capacity gate (actual refusal)
+
+One exact crossbuild of the same cold typed preview consumer/unchanged lock
+ac9aaa357c190c093fe46ade8946997c5584dc74a878f26250d00f4c42c8292b, with
+official combined compiler public core a48710b2 SHA256
+7d2766141bcb6353d5dfadce1af2f548d116951f08c81c26c629f91aa5345831,
+explicit CWANG=0, clean HOME/Git-only PATH, target x86_64-pc-windows-msvc,
+actually refused exit1:
+"stock Windows Ed25519 PE: fixed user slot capacity exceeded".
+No output directory, PE or COFF emitted. No Wine execution, physical Windows
+transfer, external/hosted fallback, or Windows wrapper actual execution.
+The fixed Ed-only provider has 65536-byte RX/RO/RW slots (RX 16 bytes
+reserved before alignment, 65520 effective), and capacity rejection occurs
+before validation of its narrow 17 runtime exports. Scalable independent
+section raw/virtual placement/relocations and supported full runtime exports
+are required; do not assume capacity alone resolves FS/JSON/containers.
+Existing Mac cold object text124036/const61291/data13383 bytes is a distinct
+ABI and not a Windows COFF sizing measurement. Windows preview remains
+unsupported at this exact build; Mac actual preview unchanged. No repeat
+identical build.

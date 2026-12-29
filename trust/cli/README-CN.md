@@ -44,3 +44,11 @@ v1/v2/下限签名，参数乱序/非法/重复/错误摘要/缺失文件/软链
 （完整哈希见英文）。普通入口import preview后调用PreviewCommand，显式stock0严格8/263/49，
 干净HOME与仅Git包校验PATH构造Mac arm64原生，实际冷二进制空PATH/自有HOME运行外部38/38，
 每次调用输入树不变，无动作/保护权威。锁定API2/2与直接条目一致及确定性Check。
+
+Windows后续实际拒绝：精确冷preview锁ac9aaa35、官方core a48710b2/compiler7d276614、
+显式CWANG=0、干净HOME及仅Git包校验PATH，x86_64-pc-windows-msvc构建exit1
+stock Windows Ed25519 PE: fixed user slot capacity exceeded。未产生输出目录/PE/COFF，
+不运行Wine、不物理传输、不外部工具或回退、不宣称Windows包装运行。固定Ed-only RX/RO/RW
+各65536字节，RX预留16，容量拒绝早于17有限运行时导出验证。需可扩展PE段与重定位、
+实际支持FS/JSON等所需运行时，不能假设扩容即完整；Mac对象大小不同ABI非Windows实测。
+精确哈希见英文，不重复同构建。
