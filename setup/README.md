@@ -32,7 +32,7 @@ App-setup.exe inspect
 
 # 静默安装（不弹控制台、不自动启动）；不带 --dir 使用默认目录
 App-setup.exe install --silent --no-launch
-App-setup.exe install --dir D:\Apps\App --silent --launch
+App-setup.exe install --dir D:\Apps\App --silent --no-launch
 
 # 也可以直接双击 App-setup.exe：安装并启动应用
 # 卸载：运行安装目录内生成的 uninstall.exe（或通过 设置 → 应用 / 控制面板 卸载）
@@ -40,6 +40,20 @@ App-setup.exe install --dir D:\Apps\App --silent --launch
 ```
 
 命令退出码：`0` 成功；`1` 运行/数据错误；`2` 参数错误。
+
+参数必须符合明确的命令选项；未知参数、重复参数、缺失值和冲突的启动选项均拒绝。即使文件名为
+`uninstall.exe`，`--help`、`-h`、`--version` 也只显示信息，`--dry-run` 返回 2（尚无
+dry-run 实现），绝不会隐式进入安装或卸载。无参数仍保留双击安装/卸载行为；仅保留精确的
+`uninstall.exe --silent` 供已生成的 ARP 命令使用。非安装文件名下，卸载、安装操作需明确命令。
+`--silent` 不可与 `--launch` 同用。
+
+Unknown, duplicate, missing-value or conflicting options fail closed with exit 2. Help/version are
+read-only under either basename; unsupported dry-run also exits 2, never invoking installation or
+uninstallation. No-argument double-click behavior and exact legacy `uninstall.exe --silent` are retained.
+Pure routing tests (2/2 VM and 2/2 WBC, explicit CWANG=0) and a source-only package check cover this
+change; no setup executable or mutating action was run. This is an unsigned experimental setup
+engine, not the signed MSI/DMG pipeline: receipt/path/registry ownership and rollback protection are
+not established by this gate. Do not use untrusted setup payloads or receipts.
 
 ## recipe 格式（UTF-8，tab 分隔）
 
@@ -97,7 +111,7 @@ payloadSize u64
 payloadSha256 (32 bytes)
 ```
 
-安装时逐个校验解压后文件的 SHA-256、长度与 payload 整体 SHA-256；任一失败即中止。
+安装时逐个校验解压后文件的长度以及规范小写十六进制文本的 SHA-256，并核对 payload 十六进制文本的 SHA-256；这些不是原始字节 SHA-256，也不是发布者签名。任一校验失败即中止。
 stub 保留为安装目录中的 `uninstall.exe`，同时写 `uninstall.wpc` 收据。
 
 ## 安装写入内容

@@ -2,6 +2,7 @@
 // Commands: pack, install, uninstall, inspect, version, help.
 import os;
 import "Format.wang" as fmt;
+import "Args.wang" as cli;
 import "Win.wang" as win;
 
 fn AbsPath(path:string)->string {
@@ -377,38 +378,23 @@ fn Uninstall(args:[string])->int32 {
 fn main()->int32 {
     const args = Os.Args();
     const selfName = win.BaseName(win.SelfPath()).ToLower();
-    var command = "";
     const interactive = args.Len() == 0;
-    if (interactive) {
-        win.HideStandaloneConsole();
-        if (selfName == "uninstall.exe") { command = "uninstall"; }
-        else { command = "install"; }
-    } else {
-        command = args.Get(0);
-        if (selfName == "uninstall.exe" && command != "pack" && command != "inspect" && command != "help" && command != "version") {
-            command = "uninstall";
-        }
-    }
-    if (command == "help" || command == "--help" || command == "-h") { Usage(); return 0; }
-    if (command == "version" || command == "--version") { Io.Println("wang-pc-installer setup 0.1.0"); return 0; }
+    const command = cli.ParseCommand(args, selfName);
+    if (command == "invalid") { Io.Println("setup: invalid command or options"); Usage(); return 2; }
+    if (interactive) { win.HideStandaloneConsole(); }
+    if (command == "help") { Usage(); return 0; }
+    if (command == "version") { Io.Println("wang-pc-installer setup 0.1.0"); return 0; }
     if (command == "pack") { return Pack(args); }
     if (command == "inspect") { return Inspect(); }
-    if (command == "uninstall" || command == "--uninstall") {
+    if (command == "uninstall") {
         const rc = Uninstall(args);
         if (interactive && rc != 0) { win.ErrorBox("wang-pc-installer setup", "Uninstall failed. Run uninstall.exe from a terminal for details."); }
         return rc;
     }
-    if (command == "install" || command == "--install") {
+    if (command == "install") {
         const rc = Install(args);
         if (interactive && rc != 0) { win.ErrorBox("wang-pc-installer setup", "Installation failed. Run the setup from a terminal for details."); }
         return rc;
     }
-    if (command.StartsWith("--")) {
-        const rc = Install(args);
-        if (interactive && rc != 0) { win.ErrorBox("wang-pc-installer setup", "Installation failed."); }
-        return rc;
-    }
-    Io.Println("setup: unknown command: " + command);
-    Usage();
     return 2;
 }
