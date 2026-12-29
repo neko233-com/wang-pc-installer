@@ -101,9 +101,10 @@ Build the standalone entry with stock compiler only (library entry remains
 
     CWANG=0 wang build-bin src/Main.wang --no-plugins -o build/installer
 
-Current target scope: Linux amd64 **development proof only**, Win64 link-only,
-macOS arm64 full CLI stock link currently fails `stock Apple Mach-O: fixed slot capacity exceeded`.
-Do not silently use a hosted toolchain. The actual native install actions are
+Current target scope: Linux amd64 **development proof only**, Win64 link-only.
+The previous macOS arm64 full CLI fixed slot failure was resolved in the
+public scalable Apple stock compiler (exact receipt below). Do not silently
+use a hosted toolchain. The actual native install actions are
 not implemented. Execute the binary from the authorized working directory of
 explicit input files (existing filesystem grants; no new grant or root change).
 
@@ -155,3 +156,16 @@ old/new union, even if each release alone is valid. No silent host normalization
 Current affected pure VM/WBC each8/8 incl new negative and prior valid spelling;
 CLI VM19/19. Native CLI20/20 above refers to prior exact stage, no new native
 execution claim for this pure path guard.
+
+Mac full CLI follow-up: exact root e56a8b5 with scalable Apple public compiler
+source48099702719ca67bac8ef03a930394c619a7e529, CLI SHA256
+`4cbf3d6fc4c6be2be0097baa5301ec66750ab8fe5ea922af9f2a20d4e21d5295`, stock0
+clean HOME/PATH build and actual macOS arm64 read-only CLI 20/20, including sh
+sibling path with spaces, input bytes unchanged. Mach-O SHA256
+`d25a7b4ef4b7c1481c836e479340cdbf5efdc096da6bc7a2265042a862d5629f`.
+Prior fixed slot gap closed for this CLI, not actual installation.
+
+[DMG child](dmg/README.md): genuine pure Wang bounded APM raw UDIF authoring,
+actual stock0 macOS writer, native OS full CRC verify and readonly mount of
+own synthetic .app bytes/mode, exact detach; optional maintainer raw HFS input
+fixture only. Pure filesystem authoring and managed install remain pending.

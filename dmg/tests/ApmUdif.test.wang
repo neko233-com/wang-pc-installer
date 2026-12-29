@@ -1,0 +1,14 @@
+// Independent tiny six-sector APM structural fixture (not a filesystem).
+import "../src/Lib.wang" as dmg;
+import binary;
+fn raw()->bytes{const b=Bytes.New(3072);binary.write_be(b,0,2,17746);binary.write_be(b,2,2,512);binary.write_be(b,4,4,6);for i in 1..3{const p=i*512;binary.write_be(b,p,2,20557);binary.write_be(b,p+4,4,2);binary.write_be(b,p+8,4,1+(i-1)*2);binary.write_be(b,p+12,4,2);var typ="Apple_partition_map";if(i==2){typ="Apple_HFS";}const t=typ.AsBytes();Assert(binary.copy(b,p+48,t,0,t.Len()));}b[1536]=97;b[1537]=98;b[1538]=99;return b;}
+@Test
+fn ExactApmRegionMap(){
+ const input=raw();Assert(!dmg.BuildRawUdif(input,"device").Info.Ok);const result=dmg.BuildRawUdif(input,"apm-device");Assert(result.Info.Ok&&result.Info.Sectors==6&&result.Info.RawBytes==3072);AssertEq(result.Info.RawSha256,"44a1119e71360aebdeffa8415ffbd94b516352103e6f5000f20d34498ba45f50");AssertEq(result.Info.ImageSha256,"96e2069463654c738b3ac29f79189b08a776a85bfb7cb1f848809af2f725f67e");AssertEq(result.Info.MasterCrc32,3533643359 as int64);const extracted=dmg.ExtractRawUdif(result.Data);Assert(extracted.Info.Ok&&extracted.Info.Variant=="apm-device");AssertEq(Crypto.HexEncode(extracted.Data),Crypto.HexEncode(input));
+}
+@Test
+fn InvalidApmMapFailClosed(){
+ const a=raw();binary.write_be(a,1024+8,4,2);Assert(!dmg.BuildRawUdif(a,"apm-device").Info.Ok);
+ const b=raw();binary.write_be(b,512+4,4,33);Assert(!dmg.BuildRawUdif(b,"apm-device").Info.Ok);
+ const c=raw();c[1024+48]=88;Assert(!dmg.BuildRawUdif(c,"apm-device").Info.Ok);
+}

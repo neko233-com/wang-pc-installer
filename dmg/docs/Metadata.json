@@ -1,0 +1,60 @@
+{
+  "format": "wang-api-metadata/1",
+  "entries": [
+    {
+      "id": "wang-pc-installer-dmg::class:UdifInfo",
+      "en": {
+        "summary": "Exact bounded raw UDIF receipt.",
+        "details": "Variant, raw bytes/sectors, data/master CRC and SHA256; integrity, not publisher trust or filesystem proof."
+      },
+      "zh-CN": {
+        "summary": "精确有界UDIF回执。",
+        "details": "类型、原始字节/扇区、CRC和SHA256；完整性，不是发布者信任或文件系统证明。"
+      }
+    },
+    {
+      "id": "wang-pc-installer-dmg::class:RawUdifResult",
+      "en": {
+        "summary": "Bounded UDIF image or extracted raw bytes.",
+        "details": "Info identifies exact image; failure empty data, no partial result."
+      },
+      "zh-CN": {
+        "summary": "有界UDIF镜像或提取原始字节。",
+        "details": "Info标识精确镜像，失败无部分字节。"
+      }
+    },
+    {
+      "id": "wang-pc-installer-dmg::function:BuildRawUdif",
+      "en": {
+        "summary": "Encode a supplied raw sector image as UDIF v4.",
+        "details": "<=8380416 bytes raw, <=8MiB output, exact APM region or generic single run. No filesystem creation."
+      },
+      "zh-CN": {
+        "summary": "编码调用方原始扇区为UDIF v4。",
+        "details": "原始<=8380416字节、输出<=8MiB，精确APM区或单原始区；不创建文件系统。"
+      }
+    },
+    {
+      "id": "wang-pc-installer-dmg::function:InspectRawUdif",
+      "en": {
+        "summary": "Verify this encoder’s exact canonical metadata and checksums.",
+        "details": "Strict bounded own-format reconstruction, no generic XML/DMG parsing, decompression or FS mount."
+      },
+      "zh-CN": {
+        "summary": "验证本编码器精确规范元数据和校验。",
+        "details": "有界精确自有格式重建，无通用XML/DMG解析、解压或挂载。"
+      }
+    },
+    {
+      "id": "wang-pc-installer-dmg::function:ExtractRawUdif",
+      "en": {
+        "summary": "Return verified raw sectors from this exact UDIF format.",
+        "details": "All or nothing, exact whole raw bytes, no unrelated filesystem or partial extraction."
+      },
+      "zh-CN": {
+        "summary": "返回经验证的精确UDIF原始扇区。",
+        "details": "全有或全无，不是文件系统读取或部分提取。"
+      }
+    }
+  ]
+}

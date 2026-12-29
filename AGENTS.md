@@ -1,6 +1,6 @@
 # wang-pc-installer
 
-English-first source; bilingual API and usage docs. Main only, exact scoped tests and stable public normal pushes; no big artifacts or user installation. Pure plan is not execution or verified trust. No WiX. Windows x64 MSI and macOS arm64/x64 DMG only. Preserve unrelated files and signed/owned custody; no automatic reboot or downgrade, no actual user migration. Never claim an MSI/DMG artifact before real OS validation.
+English-first source; bilingual API and usage docs. Read `.agents/skills/wang-pc-installer/SKILL.md`. Main only, exact scoped tests and stable public normal pushes; no big artifacts or user installation. Pure plan is not execution or verified trust. No WiX. Windows x64 MSI and macOS arm64/x64 DMG only. Preserve unrelated files and signed/owned custody; no automatic reboot or downgrade, no actual user migration. Never claim an MSI/DMG artifact before real OS validation.
 
 <!-- wang-cwang-policy:v2 -->
 ## Native dependency policy

@@ -1,0 +1,13 @@
+// Optional fixture command: bounded held raw input, exact new-only output.
+import "../src/Lib.wang" as dmg;
+import binary;
+import fs;
+fn main()->int32{
+ const args=Os.Args();if(args.Len()!=3){return 2;}const reader=fs.open_byte_reader(args[0]);if(!Result.IsOk(reader)){return 3;}const handle=Result.UnwrapOr(reader,0 as int64);
+ const before=fs.byte_reader_size(handle);const size=Result.UnwrapOr(before,-1 as int64);if(!Result.IsOk(before)||size<512||size>8380416||size%512!=0){fs.close_byte_reader(handle);return 3;}
+ const raw=Bytes.New(size as int32);var offset:int64=0;
+ while(offset<size){var length=size-offset;if(length>1048576){length=1048576;}const part=fs.read_byte_reader_range(handle,offset,length);if(!Result.IsOk(part)){fs.close_byte_reader(handle);return 3;}const data=Result.UnwrapOr(part,Bytes.New(0));if((data.Len() as int64)!=length||!binary.copy(raw,offset as int32,data,0,length as int32)){fs.close_byte_reader(handle);return 3;}offset+=length;}
+ const after=fs.byte_reader_size(handle);const closed=fs.close_byte_reader(handle);if(!Result.IsOk(after)||Result.UnwrapOr(after,-1 as int64)!=size||!Result.IsOk(closed)||!Result.UnwrapOr(closed,false)){return 3;}
+ const result=dmg.BuildRawUdif(raw,args[2]);if(!result.Info.Ok){return 3;}const rawSha=result.Info.RawSha256;const imageSha=result.Info.ImageSha256;const written=fs.write_byte_buf_new_atomic_result(args[1],result.Data);
+ Io.Println(Json.Stringify(written));if(!Json.Has(written,"ok")||Json.Type(Json.Get(written,"ok"))!="bool"||!Json.AsBool(Json.Get(written,"ok"))){return 3;}Io.Println(rawSha+" "+imageSha);return 0;
+}

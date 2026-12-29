@@ -1,0 +1,5 @@
+[package]
+name = "wang-pc-installer-dmg"
+version = "0.1.0"
+entry = "src/Lib.wang"
+description = "Bounded pure Wang raw UDIF v4 disk image container"
