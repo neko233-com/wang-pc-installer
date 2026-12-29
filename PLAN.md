@@ -8,6 +8,7 @@
 - [x] Actual stock0 Mac arm64 cold native installer trust verifier (official bundled Ed provider, existing exact synthetic signature and negatives).
 - [x] Pure signed policy journal: independently protected expected anchor match, exact predecessor/revision/floor/revocation and old/new rotation signatures; actual stock0 Mac private new-only cache collision/readback, no protected commit.
 - [ ] Native Win64/macOS x64 installer trust acceptance and independently protected durable trust store/monotonic CAS (ProtectedCommitSupported=false); no actual apply.
+- [x] Pure signed immutable user-AOT generation dry-run: exact expected anchor/receipt, current signed candidate/floor, exclusive complete stage/verification/receipt CAS intent, no-op/repair/update/uninstall, no implicit rollback. Actual stock0 Mac pure cases only.
 - [ ] Safe held-source/staged-generation file transaction + durable rollback journal; no overwrite or deletion of user data, interrupted/occupied/modified/permission cases.
 - [x] Read-only CLI exact bounded input, JSON/exit status, explicit dry-run and optional CMD/PS1/sh wrappers; actual VM19/19 and Linux amd64 guest20/20 (sh); Win link-only and Windows wrappers static; actual scalable Apple stock Mac arm64 CLI20/20, capacity gap closed for this CLI. No apply.
 - [ ] Human interactive mode, actual Windows CLI and full native executable packaging once stock provider supports full program. No mandatory shell for binary.

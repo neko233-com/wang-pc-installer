@@ -176,6 +176,28 @@
         "summary": "相对于独立保护期望链头验证有界签名历史。",
         "details": "<=64条/512KiB，精确链与最终锚，拒绝重放/分叉/截断。不能抵御日志及期望锚同时被回滚。"
       }
+    },
+    {
+      "id": "wang-pc-installer-trust::class:GenerationPlan",
+      "en": {
+        "summary": "Pure immutable AOT generation dry-run receipt.",
+        "details": "Exact independently expected anchor/receipt, signature/root plan/next receipt hashes, deterministic generation ID/step intent, explicit no-op/refusal and rollback boundary. ExecutionSupported and ProtectedCommitSupported always false."
+      },
+      "zh-CN": {
+        "summary": "纯不可变AOT代次dry-run回执。",
+        "details": "精确独立期望锚/回执、签名/根计划/新回执摘要，确定性代次ID/步骤意图及no-op/拒绝和回滚边界。始终不支持执行/保护提交。"
+      }
+    },
+    {
+      "id": "wang-pc-installer-trust::function:PrepareGenerationPlan",
+      "en": {
+        "summary": "Prepare signed user-AOT immutable generation install/repair/update/deactivate intent only.",
+        "details": "Reparse expected protected anchor/receipt, real candidate signature (except explicit uninstall), exact root ownership observation plan. Changed activation requires current protected floor equal release; complete exclusive stage/verify, protected receipt CAS, retain prior. No filesystem/process/automatic rollback."
+      },
+      "zh-CN": {
+        "summary": "仅准备签名用户AOT不可变代次安装/修复/更新/停用意图。",
+        "details": "重解析期望保护锚/回执，真实候选签名（明确卸载例外），精确根所有权观察计划。变更激活要求当前保护下限等于发行版本；完整仅新建暂存/复验/保护CAS/保留旧代次。无文件系统/进程/自动回滚。"
+      }
     }
   ]
 }

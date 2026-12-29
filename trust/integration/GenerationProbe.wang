@@ -1,0 +1,2 @@
+import "GenerationChecks.wang" as c;
+fn main()->int32{c.PositiveGenerationChecks();c.NegativeGenerationChecks();Io.Println("signed immutable generation install/noop/repair/update/uninstall dry runs and fail-closed conflicts PASS; ProtectedCommitSupported=false; ExecutionSupported=false");return 0;}

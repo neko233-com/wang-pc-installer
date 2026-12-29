@@ -196,3 +196,74 @@ curated exact direct entries, deterministic Check. Inventory SHA
 No cold native/runtime repetition; actual direct-source cache proof above.
 ProtectedCommitSupported=false. See [proposed typed protected-anchor/cache
 provider design](docs/ProtectedAnchorProvider.md), not an implemented API.
+
+## Signed immutable generation lifecycle dry-run
+
+`PrepareGenerationPlan(operation,priorReceiptCanonical,expectedReceiptSha256,
+expectedReceiptRevision,protectedAnchorCanonical,expectedAnchorSha256,
+candidateCanonical,keyId,signatureHex,observations)` needs independently
+authorized/protected expected anchor and current installed receipt digest/
+revision, NOT computed from an untrusted candidate or filesystem cache.
+Reparses both exact canonical values; user-scope AOT only. Observation input
+is caller-owned dry-run information, not filesystem identity proof.
+For install/repair/update the candidate must pass actual current publisher
+signature, same audience, revision/floor/revocation policy and root
+`PlanInstaller` ownership/conflict/no-op rules. On a changed activation,
+the current independently protected minimum version must be **exactly** the
+candidate release. A newer signed release whose floor is not yet advanced
+returns `advance_protected_floor_first` (publisher must commit a signed
+monotonic floor transition separately). Below committed floor denied,
+including reinstall after uninstall. No activation predicated on a local
+file-only or guessed anchor.
+
+Returns a deterministic dry-run GenerationPlan with exact anchor digest/
+policy revision, expected prior receipt digest/revision, actual verification
+transcript hash, root plan digest, next canonical receipt/digest and monotonic
+receipt revision, deterministic new generation ID `generation-<revision>-<manifestSha>`.
+Changed install/repair/update intent is **exclusive complete new generation**
+staging and verification, not overwriting live generation paths; any
+required stop, protected active receipt CAS, required restart, retain prior
+generation. Root per-file plan is only ownership/admission evidence.
+No-op returns no steps and unchanged receipt, no stage/CAS.
+
+Explicit uninstall need not verify a newly installable candidate: it accepts
+no candidate or signature, uses independently expected prior receipt and
+matching policy audience, exact root ownership observations. Thus a previously
+installed release below the current floor can be deactivated, not reactivated.
+Stop as required, protected active receipt CAS to absent next revision,
+remove only exact owned files **after** known commit; preserve user data,
+modified/unowned conflict refuses all steps. Already absent is no-op.
+Rollback before CAS only discards exact owned staging, active receipt remains
+unchanged. After CAS, no implicit older generation activation or automatic
+rollback; only separate authorized signed generation transaction consistent
+with committed floor. Unknown CAS outcome requires authority reconciliation,
+not retry/delete. This is plan intent only: no external process stop/start,
+filesystem write, protected CAS, system scope, WBC activation, OS installation
+or publisher trust-store mutation. DryRun=true, ExecutionSupported=false,
+ProtectedCommitSupported=false always.
+
+Exact independent public synthetic signed release1/release2 and signed floor
+transition fixture; no real app/key, private test key deleted. Optional
+maintainer OpenSSL3 verified all three signatures and exact receipts.
+Stock0 VM/WBC2/2 each: initial install, deterministic repeat/no-op,
+repair new immutable generation, update after verified floor transition,
+uninstall and absent no-op, explicit deactivation below floor; stale anchor,
+wrong receipt digest/revision, uncommitted floor, below-floor reinstall/repair,
+wrong signature, owned-content conflict and uninstall candidate refusal.
+Exact root snapshot25d4b50 local source adapter, compiler core495e8e7f
+SHA `13d2b4c4cded37d5eb0b22e5f315c7496b8c3f7ef8d158d824357cf8a46dfec4`.
+Strict integration7 modules/152 functions/34 structs, zero diagnostics.
+Actual stock0 Mac arm64 pure native probe, empty PATH/clean HOME
+Mach-O SHA `3e7adb43903fec4b524a98c7fc21e5bbd60e2061f82fbdfa0ddb3daf13a71901`,
+all same positive/negative assertions, no actual file/process mutations.
+
+    CWANG=0 wang test tests/GenerationPlan.test.wang --strict -j1
+    CWANG=0 wang test tests/GenerationPlan.test.wang --strict --wbc -j1
+
+Optional public-only fixture verification:
+`python3 -B integration/GenerateGenerationGolden.py --openssl /explicit/openssl3 --fixture integration/GenerationGolden.json --wang-constants integration/GenerationGolden.wang`.
+Explicit --new-fixture only new synthetic keys/files, never replace existing
+or use real signing data. See proposed provider design; managed active
+receipt and protected anchor CAS remain unimplemented.
+
+Important ordering boundary: do not advance an irreversible floor while an older generation remains runnable without a verified staged candidate and atomic active-receipt transition, or an independently protected recoverable no-active state. This dry-run does not implement that combined authority/recovery. A crash between separate floor advance and active CAS can leave a below-floor active receipt; never infer permission to launch it. Managed apply stays disabled.

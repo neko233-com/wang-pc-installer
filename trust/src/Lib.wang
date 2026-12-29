@@ -145,3 +145,56 @@ pub fn VerifyTrustJournal(provisionedAnchor:string,records:List<string>,protecte
     if(digest!=expected.Sha256||current!=expected.Canonical){return journalError("protected_anchor_mismatch");}
     return new JournalVerification{Ok:true,Error:"",Count:records.Len(),AnchorSha256:digest,VerifiedRelativeToProtectedAnchor:true,ProtectedCommitSupported:false};
 }
+
+// Protected-authority-relative immutable generation dry-run; no filesystem
+// writes, process stop/start, receipt commit, OS install or privilege change.
+pub class GenerationPlan { readonly Ok:bool; readonly Error:string; readonly Status:string; readonly Operation:string; readonly ProductId:string; readonly Target:string; readonly AnchorSha256:string; readonly PolicyRevision:int64; readonly ExpectedReceiptSha256:string; readonly NextReceiptCanonical:string; readonly NextReceiptSha256:string; readonly ExpectedRevision:int64; readonly NextRevision:int64; readonly RootPlanSha256:string; readonly ManifestSha256:string; readonly VerificationTranscriptSha256:string; readonly GenerationId:string; readonly StageRequired:bool; readonly ActivationCasRequired:bool; readonly StopRequired:bool; readonly RestartRequired:bool; readonly RetainPriorGeneration:bool; readonly RollbackBeforeCas:string; readonly RollbackAfterCas:string; readonly Steps:List<string>; readonly Sha256:string; readonly DryRun:bool; readonly ExecutionSupported:bool; readonly ProtectedCommitSupported:bool; }
+fn generationError(code:string,op:string)->GenerationPlan{return new GenerationPlan{Ok:false,Error:code,Status:"refused",Operation:op,ProductId:"",Target:"",AnchorSha256:"",PolicyRevision:0,ExpectedReceiptSha256:"",NextReceiptCanonical:"",NextReceiptSha256:"",ExpectedRevision:0,NextRevision:0,RootPlanSha256:"",ManifestSha256:"",VerificationTranscriptSha256:"",GenerationId:"",StageRequired:false,ActivationCasRequired:false,StopRequired:false,RestartRequired:false,RetainPriorGeneration:false,RollbackBeforeCas:"none",RollbackAfterCas:"none",Steps:List.New(),Sha256:"",DryRun:true,ExecutionSupported:false,ProtectedCommitSupported:false};}
+// Both expected digests must be independently protected by the caller's
+// authority, never inferred from candidate/local mutable input. Scope is user
+// AOT only. For changed activation, the signed/protected minimum version MUST
+// already equal the candidate release so uninstall/reinstall cannot silently
+// go below the committed floor. No provider or filesystem mutation exists.
+pub fn PrepareGenerationPlan(operation:string,priorReceiptCanonical:string,expectedReceiptSha256:string,expectedReceiptRevision:int64,protectedAnchorCanonical:string,expectedAnchorSha256:string,candidateCanonical:string,keyId:string,signatureHex:string,observations:List<installer.FileObservation>)->GenerationPlan{
+    if(operation!="install"&&operation!="repair"&&operation!="update"&&operation!="uninstall"){return generationError("unsupported_operation",operation);}
+    if(priorReceiptCanonical.Len()>200000||!hex(expectedReceiptSha256,64)||Crypto.Sha256(priorReceiptCanonical)!=expectedReceiptSha256){return generationError("receipt_digest_mismatch",operation);}
+    const read=installer.ParseReceiptText(priorReceiptCanonical);const a=ParseTrustAnchor(protectedAnchorCanonical);
+    if(!read.Ok||read.Receipt.Revision!=expectedReceiptRevision){return generationError("receipt_revision_mismatch",operation);}
+    if(!a.Ok||!hex(expectedAnchorSha256,64)||a.Sha256!=expectedAnchorSha256){return generationError("protected_anchor_mismatch",operation);}
+    const policy=ParsePublisherTrustPolicy(a.PolicyCanonical);if(!policy.Ok||policy.Scope!="user"||policy.ArtifactKind!="AOT"){return generationError("generation_scope",operation);}
+    if(read.Receipt.Present){const old=read.Receipt.Package;if(old.ProductId!=policy.ProductId||old.Target!=policy.Target||old.Scope!=policy.Scope||old.ArtifactKind!=policy.ArtifactKind){return generationError("receipt_audience_mismatch",operation);}}
+    const uninstall=operation=="uninstall";var candidate=installer.NoCandidate();var manifestSha="";var transcript="";
+    if(uninstall){if(candidateCanonical!=""||keyId!=""||signatureHex!=""){return generationError("uninstall_has_candidate",operation);}}
+    else{
+        candidate=installer.ParseCanonicalManifest(candidateCanonical);if(!candidate.Ok){return generationError("candidate_manifest",operation);}
+        const verification=VerifyManifestSignature(candidate,policy,a.Revision,keyId,signatureHex);if(!verification.Verified){return generationError(verification.Error,operation);}manifestSha=verification.ManifestSha256;transcript=verification.TranscriptSha256;
+    }
+    const rootPlan=installer.PlanInstaller(operation,read.Receipt,candidate,expectedReceiptRevision,observations,false);
+    if(!rootPlan.Ok){return generationError(rootPlan.Error,operation);}
+    const changed=rootPlan.NextRevision!=expectedReceiptRevision;
+    if(changed&&!uninstall&&installer.CompareVersions(candidate.Version,policy.MinimumVersion)!=0){return generationError("advance_protected_floor_first",operation);}
+    var status="no_change";var receipt=priorReceiptCanonical;var generation="";var before="none";var after="none";
+    const steps:List<string> = List.New();var stage=false;var retain=false;
+    if(changed){
+        before="active_receipt_unchanged";after="separate_authorized_transaction_only";
+        if(uninstall){
+            status="deactivation_dry_run";const next=installer.EmptyReceipt(rootPlan.NextRevision);receipt=installer.ReceiptPreviewText(next);
+            if(rootPlan.StopRequired){steps.Push("StopOwnedInstance");}
+            steps.Push("CompareExchangeProtectedActiveReceipt");steps.Push("RemoveOnlyExactOwnedFilesAfterCommit");steps.Push("PreserveUserData");
+        }else{
+            status="generation_dry_run";stage=true;retain=read.Receipt.Present;
+            // Copy canonical candidate through parser, not a borrowed caller object.
+            const next=new installer.InstalledReceipt{Present:true,Revision:rootPlan.NextRevision,Package:candidate};
+            receipt=installer.ReceiptPreviewText(next);generation="generation-"+ToString(rootPlan.NextRevision)+"-"+manifestSha;
+            steps.Push("StageNewGenerationExclusive");steps.Push("VerifyCompleteStagedManifest");
+            if(rootPlan.StopRequired){steps.Push("StopOwnedInstance");}
+            steps.Push("CompareExchangeProtectedActiveReceipt");if(rootPlan.RestartRequired){steps.Push("RestartVerifiedGeneration");}
+            if(retain){steps.Push("RetainPriorGeneration");}
+            before="discard_exact_owned_staging_only_active_receipt_unchanged";
+        }
+        if(receipt==""){return generationError("next_receipt_shape",operation);}
+    }
+    const receiptSha=Crypto.Sha256(receipt);var stepText="";for i in 0..steps.Len(){stepText+=steps.Get(i)+"\n";}
+    const canonical="wang-pc-installer-generation-plan/1\n"+operation+"\n"+status+"\n"+a.Sha256+"\n"+expectedReceiptSha256+"\n"+ToString(expectedReceiptRevision)+"\n"+ToString(rootPlan.NextRevision)+"\n"+receiptSha+"\n"+rootPlan.PlanSha256+"\n"+manifestSha+"\n"+transcript+"\n"+generation+"\n"+before+"\n"+after+"\n"+stepText;
+    return new GenerationPlan{Ok:true,Error:"",Status:status,Operation:operation,ProductId:policy.ProductId,Target:policy.Target,AnchorSha256:a.Sha256,PolicyRevision:a.Revision,ExpectedReceiptSha256:expectedReceiptSha256,NextReceiptCanonical:receipt,NextReceiptSha256:receiptSha,ExpectedRevision:expectedReceiptRevision,NextRevision:rootPlan.NextRevision,RootPlanSha256:rootPlan.PlanSha256,ManifestSha256:manifestSha,VerificationTranscriptSha256:transcript,GenerationId:generation,StageRequired:stage,ActivationCasRequired:changed,StopRequired:rootPlan.StopRequired,RestartRequired:rootPlan.RestartRequired,RetainPriorGeneration:retain,RollbackBeforeCas:before,RollbackAfterCas:after,Steps:steps,Sha256:Crypto.Sha256(canonical),DryRun:true,ExecutionSupported:false,ProtectedCommitSupported:false};
+}

@@ -25,3 +25,5 @@ description: Build and inspect bounded Windows/macOS installer manifests and pur
 - Optional `dmg/signed/` combines exact independently provisioned root/dmg/trust dependencies, true Ed verification, canonical plist and arm64 AOT structure. Actual synthetic native package, signed hash-correct conflicting negatives and read-only mount/detach. No installation or execution.
 
 - Trust signed journal verifies exact predecessor, revision/floor and rotation old/new proofs, revocation superset, replay/fork/truncation relative independently protected anchor. Actual Mac stock0 new-only private cache, not protected store. ProtectedCommitSupported=false.
+
+- Signed generation dry-run inside trust: actual candidate signature, independently protected expected receipt/anchor, current floor exactly release for changed activation, immutable complete stage/verify/protected active CAS intent, exact ownership uninstall, no implicit rollback. No actual execution or protected CAS; require combined authority/recoverable inactive state before floor advance could leave old below-floor active receipt.

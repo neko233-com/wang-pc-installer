@@ -44,3 +44,5 @@ MSI子库见 [msi](msi/README.md)，真实安装生命周期尚未签收。
 独立 [signed DMG](dmg/signed/README.md) 子包绑定真实独立发布者签名、精确载荷及Mac arm64应用ID/版本/入口/架构，实际stock0原生构造真实合成AOT应用DMG并只读校验，不执行、不OS签名或安装。
 
 trust签名策略日志：独立提供/保护期望锚，真实签名版本/最低版本/轮换撤销，拒绝相对于期望锚重放/分叉/截断；Mac实际私有仅新建缓存碰撞/readback。ProtectedCommitSupported=false，无保护持久CAS或托管安装。
+
+trust新增签名不可变代次dry-run，真实候选签名和独立期望锚/回执，完整仅新建暂存/复验/保护CAS意图、显式卸载，保护下限等于发行版才允许变更激活，不隐式回滚。未实现组合激活权威/可恢复无活动状态、保护提交或实际安装。
