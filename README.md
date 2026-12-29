@@ -175,3 +175,5 @@ and mount verified four exact files/modes including empty and detached.
 No app execution. Managed install and broader filesystem remain pending.
 
 [Publisher trust child](trust/README.md): actual explicit externally provisioned Ed25519 policy and real verification, stock0 VM/WBC, Linux amd64 target and actual Mac arm64 cold positive/negative proof (native Mac x64/Windows installer trust acceptance separate). Root shape-only CLI remains no verification/apply. No trust store or transaction mutation.
+
+[Signed DMG optional child](dmg/signed/README.md): independently provisioned Ed25519 publisher policy and canonical macOS arm64 bundle identity, actual native stock0 signed-manifest package and read-only mount of a synthetic AOT executable. No app execution, OS signing or managed installation.

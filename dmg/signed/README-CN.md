@@ -1,0 +1,29 @@
+# wang-pc-installer-signed-dmg
+
+独立可选子包：绑定真实发布者签名清单的macOS arm64 AOT DMG构造，复用同仓根、
+dmg与trust精确锁定依赖。显式官方CWANG=0，无用户C工具链或外部库，不执行安装、
+Apple代码签名或公证。
+
+- CanonicalBundleInfo：根校验产品/数值版本/单一入口，精确五键XML
+  （ID、入口、APPL、CFBundleVersion及CFBundleShortVersionString均精确清单版本）。
+  不解释通用XML、实体/DTD、重复/额外键及不同格式。
+- IsMacArm64Executable：128..1MiB薄小端arm64 ALL MH_EXECUTE、有界128命令/64KiB、
+  不重叠文件段、精确macOS LC_BUILD_VERSION、唯一LC_MAIN位于可执行__TEXT,__text。
+  拒绝fat、x64/arm64e、其他平台及恶意长度，不是完整加载器、代码安全或OS签名证明。
+- CheckSignedBundle：调用方独立授权规范策略及期望最新策略版本，真实Ed签名、受众、
+  最低版本、撤销验证，私有字节副本精确清单顺序/路径/大小/SHA、规范Info身份与版本/入口、
+  arm64结构，单一.app/Contents、总数据1MiB与含目录32条。无调用者布尔信任。
+- BuildSignedManifestDmg：相同预检后精确HFSX/APM UDIF构造，返回清单/策略/正文/
+  原始/镜像摘要。publisher_manifest_verified仅是发布者清单及载荷验证，
+  不代表OS对应用/镜像签名。ExecutionSupported始终false，失败无部分字节，
+  调用者可变输出使用前复验摘要。无实际安装、trust持久化、回滚、系统登记、
+  启动、OS签名、公证或Mac x64/WBC支持。
+
+实际显式stock0 VM/WBC结构2/2，严格12模块376函数65结构，Mac arm64官方自带
+Ed提供者核心495e8e7f。真实合成AOT应用296752字节，可重复构造逐字节一致，
+从未执行。独立临时合成签名私钥已删除，六份公开签名均经独立验证；
+真实有效清单通过，签名正确但ID、版本、入口、额外XML或架构冲突分别拒绝，
+错误签名/载荷、撤销、低版本、过期策略均拒绝。实际Mac原生构造签名清单绑定镜像，
+独立OS三段CRC与master有效、只读挂载Writable=false，真实Mach-O逐字节一致，
+五键plist独立解析一致、唯一入口755、其他644；精确卸载，重复输出拒绝且哈希不变。
+未执行或安装。精确哈希、可选独立维护者工具（非默认依赖）与边界见英文。

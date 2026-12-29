@@ -1,0 +1,79 @@
+// Narrow opt-in signed macOS arm64 AOT bundle identity profile. No OS signing,
+// notarization, execution, trust-store mutation or installer apply.
+import installer;
+import dmg;
+import trust;
+import binary;
+pub class SignedBundleCheck { readonly Ok:bool; readonly Error:string; readonly Status:string; readonly ManifestSha256:string; readonly PolicySha256:string; readonly PolicyRevision:int64; readonly KeyId:string; readonly TranscriptSha256:string; readonly ExecutionSupported:bool; }
+pub class SignedDmg { readonly Check:SignedBundleCheck; readonly RawSha256:string; readonly ImageSha256:string; readonly Data:bytes; }
+class PreparedSigned { readonly Check:SignedBundleCheck; readonly Payloads:List<dmg.BundlePayload>; }
+class FileRange { readonly Start:int64; readonly Size:int64; }
+// The root manifest validator also validates the identity grammar. Canonical
+// XML emitted from these exact ASCII values; no general XML interpretation.
+pub fn CanonicalBundleInfo(productId:string,version:string,executable:string)->string{
+    const entry="Fixture.app/Contents/MacOS/"+executable;
+    const files:List<installer.PackageFile> = List.New();files.Push(new installer.PackageFile{Path:entry,Size:0,Sha256:"0000000000000000000000000000000000000000000000000000000000000000"});
+    const m=installer.BuildUserManifest(productId,version,"macos-arm64","AOT",entry,"","",files);if(!m.Ok){return "";}
+    return "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<plist version=\"1.0\"><dict>\n<key>CFBundleIdentifier</key><string>"+productId+"</string>\n<key>CFBundleExecutable</key><string>"+executable+"</string>\n<key>CFBundlePackageType</key><string>APPL</string>\n<key>CFBundleVersion</key><string>"+version+"</string>\n<key>CFBundleShortVersionString</key><string>"+version+"</string>\n</dict></plist>\n";
+}
+fn equalBytes(a:bytes,b:bytes)->bool{if(a.Len()!=b.Len()){return false;}for i in 0..a.Len(){if(a[i]!=b[i]){return false;}}return true;}
+fn fixedName(data:bytes,offset:int32,name:string)->bool{const n=name.AsBytes();for i in 0..16{var expected:int32=0;if(i<n.Len()){expected=n[i];}if(data[offset+i]!=expected){return false;}}return true;}
+// Bounded structural admission, not a full dyld loader or code-sign validator.
+// Thin little-endian arm64 ALL MH_EXECUTE, macOS LC_BUILD_VERSION, one LC_MAIN
+// targeting the executable __TEXT,__text file region after load commands.
+pub fn IsMacArm64Executable(data:bytes)->bool{
+    const size=data.Len();if(size<128||size>1048576||binary.read_le(data,0,4)!=4277009103||binary.read_le(data,4,4)!=16777228||binary.read_le(data,8,4)!=0||binary.read_le(data,12,4)!=2||binary.read_le(data,28,4)!=0){return false;}
+    const count=binary.read_le(data,16,4);const commandBytes=binary.read_le(data,20,4);if(count<1||count>128||commandBytes<8||commandBytes>65536||commandBytes>(size-32) as int64){return false;}
+    const end=32+(commandBytes as int32);var offset:int32=32;var mainOffset:int64=-1;var textStart:int64=-1;var textSize:int64=0;var platformSeen=false;var textSeen=false;
+    const ranges:List<FileRange> = List.New();
+    for i in 0..(count as int32){
+        if(offset>end-8){return false;}const cmd=binary.read_le(data,offset,4);const length=binary.read_le(data,offset+4,4);
+        if(length<8||length%8!=0||length>(end-offset) as int64){return false;}
+        if(cmd==25){
+            if(length<72||ranges.Len()>=32){return false;}const n=binary.read_le(data,offset+64,4);if(n<0||n>32||length!=72+n*80){return false;}
+            const fileStart=binary.read_signed_le(data,offset+40,8);const fileSize=binary.read_signed_le(data,offset+48,8);const vmSize=binary.read_signed_le(data,offset+32,8);
+            if(fileStart<0||fileSize<0||fileStart>size as int64||fileSize>(size as int64)-fileStart||vmSize<fileSize){return false;}
+            if(fileSize>0){for j in 0..ranges.Len(){const prior=ranges.Get(j);if(fileStart<prior.Start+prior.Size&&prior.Start<fileStart+fileSize){return false;}}ranges.Push(new FileRange{Start:fileStart,Size:fileSize});}
+            if(fixedName(data,offset+8,"__TEXT")){
+                if(textSeen||fileStart!=0||fileSize<end as int64||binary.read_le(data,offset+56,4)!=5||binary.read_le(data,offset+60,4)!=5){return false;}textSeen=true;
+                for j in 0..(n as int32){
+                    const section=offset+72+j*80;if(fixedName(data,section,"__text")&&fixedName(data,section+16,"__TEXT")){
+                        if(textStart>=0){return false;}const s=binary.read_le(data,section+48,4);const z=binary.read_signed_le(data,section+40,8);
+                        if(s<end as int64||s>fileSize||z<4||z>fileSize-s||s%4!=0){return false;}textStart=s;textSize=z;
+                    }
+                }
+            }
+        }else if(cmd==2147483688){
+            if(length!=24||mainOffset>=0){return false;}mainOffset=binary.read_signed_le(data,offset+8,8);if(mainOffset<end as int64||mainOffset%4!=0){return false;}
+        }else if(cmd==50){
+            if(platformSeen||length<24||binary.read_le(data,offset+8,4)!=1){return false;}const tools=binary.read_le(data,offset+20,4);if(tools<0||tools>16||length!=24+tools*8){return false;}platformSeen=true;
+        }else if(cmd==36||cmd==37||cmd==47||cmd==48||cmd==5){return false;}
+        offset+=length as int32;
+    }
+    return offset==end&&platformSeen&&textStart>=0&&mainOffset>=textStart&&mainOffset-textStart<=textSize-4;
+}
+fn reject(code:string)->SignedBundleCheck{return new SignedBundleCheck{Ok:false,Error:code,Status:"not_verified",ManifestSha256:"",PolicySha256:"",PolicyRevision:0,KeyId:"",TranscriptSha256:"",ExecutionSupported:false};}
+fn failed(code:string)->PreparedSigned{return new PreparedSigned{Check:reject(code),Payloads:List.New()};}
+fn signedPrepare(canonicalManifest:string,canonicalPolicy:string,expectedRevision:int64,keyId:string,signatureHex:string,payloads:List<dmg.BundlePayload>)->PreparedSigned{
+    const m=installer.ParseCanonicalManifest(canonicalManifest);const policy=trust.ParsePublisherTrustPolicy(canonicalPolicy);
+    if(!m.Ok||m.Target!="macos-arm64"||m.ArtifactKind!="AOT"||m.TotalBytes>1048576||m.Files.Len()>32||m.Files.Len()!=payloads.Len()||!policy.Ok){return failed("signed_bundle_scope");}
+    const verification=trust.VerifyManifestSignature(m,policy,expectedRevision,keyId,signatureHex);if(!verification.Verified){return failed(verification.Error);}
+    const copies:List<dmg.BundlePayload> = List.New();var total:int32=0;
+    for i in 0..payloads.Len(){const p=payloads.Get(i);if(p.Path!=m.Files.Get(i).Path||p.Data.Len()>1048576-total||p.Data.Len() as int64!=m.Files.Get(i).Size){return failed("payload_path_or_size");}const data=p.Data.Slice(0,p.Data.Len());total+=data.Len();copies.Push(new dmg.BundlePayload{Path:p.Path,Data:data});}
+    const preflight=dmg.CheckManifestBundle(canonicalManifest,copies);if(!preflight.Ok||preflight.ManifestSha256!=verification.ManifestSha256){return failed("payload_integrity");}
+    const parts=m.EntryPath.Split("/");const info=parts.Get(0)+"/Contents/Info.plist";const expected=CanonicalBundleInfo(policy.ProductId,m.Version,parts.Get(3));if(expected==""){return failed("bundle_identity");}
+    var sawInfo=false;var sawEntry=false;
+    for i in 0..copies.Len(){const p=copies.Get(i);if(p.Path==info){if(!equalBytes(p.Data,expected.AsBytes())){return failed("bundle_identity");}sawInfo=true;}if(p.Path==m.EntryPath){if(!IsMacArm64Executable(p.Data)){return failed("entry_architecture");}sawEntry=true;}}
+    if(!sawInfo||!sawEntry){return failed("bundle_identity");}
+    return new PreparedSigned{Check:new SignedBundleCheck{Ok:true,Error:"",Status:"publisher_manifest_verified",ManifestSha256:verification.ManifestSha256,PolicySha256:verification.PolicySha256,PolicyRevision:verification.PolicyRevision,KeyId:verification.KeyId,TranscriptSha256:verification.TranscriptSha256,ExecutionSupported:false},Payloads:copies};
+}
+pub fn CheckSignedBundle(canonicalManifest:string,canonicalPolicy:string,expectedRevision:int64,keyId:string,signatureHex:string,payloads:List<dmg.BundlePayload>)->SignedBundleCheck{
+    const p=signedPrepare(canonicalManifest,canonicalPolicy,expectedRevision,keyId,signatureHex,payloads);const v=p.Check;
+    return new SignedBundleCheck{Ok:v.Ok,Error:v.Error,Status:v.Status,ManifestSha256:v.ManifestSha256,PolicySha256:v.PolicySha256,PolicyRevision:v.PolicyRevision,KeyId:v.KeyId,TranscriptSha256:v.TranscriptSha256,ExecutionSupported:false};
+}
+pub fn BuildSignedManifestDmg(volumeName:string,canonicalManifest:string,canonicalPolicy:string,expectedRevision:int64,keyId:string,signatureHex:string,payloads:List<dmg.BundlePayload>)->SignedDmg{
+    const p=signedPrepare(canonicalManifest,canonicalPolicy,expectedRevision,keyId,signatureHex,payloads);if(!p.Check.Ok){return new SignedDmg{Check:reject(p.Check.Error),RawSha256:"",ImageSha256:"",Data:Bytes.New(0)};}
+    const image=dmg.BuildManifestDmg(volumeName,canonicalManifest,p.Payloads);if(!image.Ok||image.ManifestSha256!=p.Check.ManifestSha256){return new SignedDmg{Check:reject("image_build"),RawSha256:"",ImageSha256:"",Data:Bytes.New(0)};}
+    const v=p.Check;const check=new SignedBundleCheck{Ok:true,Error:"",Status:v.Status,ManifestSha256:v.ManifestSha256,PolicySha256:v.PolicySha256,PolicyRevision:v.PolicyRevision,KeyId:v.KeyId,TranscriptSha256:v.TranscriptSha256,ExecutionSupported:false};
+    return new SignedDmg{Check:check,RawSha256:image.RawSha256,ImageSha256:image.ImageSha256,Data:image.Data};
+}

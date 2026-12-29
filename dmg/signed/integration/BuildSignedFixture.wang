@@ -1,0 +1,42 @@
+import "../src/Lib.wang" as signed;
+import "Golden.wang" as golden;
+import installer;
+import dmg;
+import trust;
+import fs;
+fn readFixture(path:string)->bytes{
+ const opened=fs.open_byte_reader(path);if(!Result.IsOk(opened)){return Bytes.New(0);}const handle=Result.UnwrapOr(opened,0 as int64);
+ const before=fs.byte_reader_size(handle);const size=Result.UnwrapOr(before,-1 as int64);
+ if(!Result.IsOk(before)||size<128||size>1048576){fs.close_byte_reader(handle);return Bytes.New(0);}
+ const part=fs.read_byte_reader_range(handle,0,size);const after=fs.byte_reader_size(handle);const closed=fs.close_byte_reader(handle);
+ if(!Result.IsOk(part)||!Result.IsOk(after)||Result.UnwrapOr(after,-1 as int64)!=size||!Result.IsOk(closed)||!Result.UnwrapOr(closed,false)){return Bytes.New(0);}
+ return Result.UnwrapOr(part,Bytes.New(0));
+}
+fn packageBytes(plist:string,exe:bytes)->List<dmg.BundlePayload>{
+ const a:List<dmg.BundlePayload> = List.New();a.Push(new dmg.BundlePayload{Path:"Fixture.app/Contents/Info.plist",Data:plist.AsBytes()});a.Push(new dmg.BundlePayload{Path:"Fixture.app/Contents/MacOS/fixture",Data:exe.Slice(0,exe.Len())});a.Push(new dmg.BundlePayload{Path:"Fixture.app/Contents/Resources/marker.txt",Data:"signed-wang-fixture\n".AsBytes()});return a;
+}
+fn getPolicy(floor:string,revoked:List<string>)->trust.PublisherTrustPolicy{return trust.BuildPublisherTrustPolicy("org.example.fixture","macos-arm64","user","AOT",floor,7,golden.Key,revoked);}
+fn checkRejected(m:string,policy:string,sig:string,pl:string,exe:bytes,why:string)->void{
+ const r=signed.CheckSignedBundle(m,policy,7,golden.KeyId,sig,packageBytes(pl,exe));Assert(!r.Ok&&r.Error==why&&!r.ExecutionSupported);
+}
+fn main()->int32{
+ const args=Os.Args();if(args.Len()!=2){return 2;}
+ const exe=readFixture(args[0]);if(exe.Len()==0||Crypto.Sha256Hex(Crypto.HexEncode(exe))!=golden.BinarySha){return 3;}Assert(signed.IsMacArm64Executable(exe));
+ const none:List<string> = List.New();const policy=getPolicy("1.0.0",none);Assert(policy.Ok);
+ AssertEq(signed.CanonicalBundleInfo("org.example.fixture","1.0.0","fixture"),golden.Info);
+ const a=signed.CheckSignedBundle(golden.ValidManifest,policy.Canonical,7,golden.KeyId,golden.ValidSignature,packageBytes(golden.Info,exe));Assert(a.Ok&&a.Status=="publisher_manifest_verified"&&!a.ExecutionSupported&&a.ManifestSha256==golden.ValidManifestSha&&a.TranscriptSha256==golden.ValidTranscriptSha);
+ checkRejected(golden.WrongIdManifest,policy.Canonical,golden.WrongIdSignature,golden.Info.Replace("org.example.fixture","org.example.other"),exe,"bundle_identity");
+ checkRejected(golden.WrongVersionManifest,policy.Canonical,golden.WrongVersionSignature,golden.Info.Replace("1.0.0","9.0.0"),exe,"bundle_identity");
+ checkRejected(golden.WrongExecutableManifest,policy.Canonical,golden.WrongExecutableSignature,golden.Info.Replace("<string>fixture</string>","<string>other</string>"),exe,"bundle_identity");
+ checkRejected(golden.ExtraXmlManifest,policy.Canonical,golden.ExtraXmlSignature,golden.Info.Replace("</dict>","<key>Extra</key><string>no</string></dict>"),exe,"bundle_identity");
+ const other=exe.Slice(0,exe.Len());other[4]=7;other[5]=0;other[6]=0;other[7]=1;
+ checkRejected(golden.WrongArchitectureManifest,policy.Canonical,golden.WrongArchitectureSignature,golden.Info,other,"entry_architecture");
+ checkRejected(golden.ValidManifest,policy.Canonical,golden.WrongIdSignature,golden.Info,exe,"signature_mismatch");
+ checkRejected(golden.ValidManifest,policy.Canonical,golden.ValidSignature,golden.Info,other,"payload_integrity");
+ const revoked:List<string> = List.New();revoked.Push(golden.KeyId);const r=getPolicy("1.0.0",revoked);checkRejected(golden.ValidManifest,r.Canonical,golden.ValidSignature,golden.Info,exe,"revoked_key");
+ const floor=getPolicy("2.0.0",none);checkRejected(golden.ValidManifest,floor.Canonical,golden.ValidSignature,golden.Info,exe,"version_below_floor");
+ const stale=signed.CheckSignedBundle(golden.ValidManifest,policy.Canonical,6,golden.KeyId,golden.ValidSignature,packageBytes(golden.Info,exe));Assert(!stale.Ok&&stale.Error=="stale_policy_revision");
+ const image=signed.BuildSignedManifestDmg("SignedFixture",golden.ValidManifest,policy.Canonical,7,golden.KeyId,golden.ValidSignature,packageBytes(golden.Info,exe));Assert(image.Check.Ok&&!image.Check.ExecutionSupported&&image.Check.ManifestSha256==golden.ValidManifestSha);
+ const receipt=fs.write_byte_buf_new_atomic_result(args[1],image.Data);Io.Println(Json.Stringify(receipt));if(!Json.AsBool(Json.Get(receipt,"ok"))){return 3;}
+ Io.Println(image.Check.ManifestSha256+" "+image.Check.PolicySha256+" "+image.Check.TranscriptSha256+" "+image.RawSha256+" "+image.ImageSha256+" "+image.Check.Status);return 0;
+}

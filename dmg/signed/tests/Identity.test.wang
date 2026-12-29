@@ -1,0 +1,12 @@
+import "../src/Lib.wang" as signed;
+import binary;
+@Test
+fn CanonicalProfileAndInvalidIdentity(){
+ const p=signed.CanonicalBundleInfo("org.example.fixture","1.2.3","Fixture");Assert(p.Contains("<key>CFBundleIdentifier</key><string>org.example.fixture</string>")&&p.Contains("<key>CFBundleVersion</key><string>1.2.3</string>")&&p.Contains("<key>CFBundleExecutable</key><string>Fixture</string>"));
+ AssertEq(signed.CanonicalBundleInfo("bad<id","1.2.3","Fixture"),"");AssertEq(signed.CanonicalBundleInfo("org.example.fixture","01.2.3","Fixture"),"");AssertEq(signed.CanonicalBundleInfo("org.example.fixture","1.2.3","../bad"),"");
+}
+@Test
+fn MalformedMachOReturnsFalseWithoutPanic(){
+ const b=Bytes.New(256);binary.write_le(b,0,4,4277009103);binary.write_le(b,4,4,16777228);binary.write_le(b,12,4,2);binary.write_le(b,16,4,1);binary.write_le(b,20,4,72);binary.write_le(b,32,4,25);binary.write_le(b,36,4,72);b[32+47]=255; // sign/high bit of unsigned field, safely refused
+ Assert(!signed.IsMacArm64Executable(b));b[32+47]=0;Assert(!signed.IsMacArm64Executable(b));binary.write_le(b,36,4,65536);Assert(!signed.IsMacArm64Executable(b));Assert(!signed.IsMacArm64Executable(Bytes.New(0)));
+}

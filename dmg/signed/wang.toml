@@ -1,0 +1,9 @@
+[package]
+name = "wang-pc-installer-signed-dmg"
+version = "0.1.0"
+entry = "src/Lib.wang"
+description = "Opt-in publisher-verified manifest-bound macOS arm64 DMG authoring"
+[dependencies]
+installer = { git = "https://github.com/neko233-com/wang-pc-installer", branch = "main" }
+dmg = { git_package = { origin = "https://github.com/neko233-com/wang-pc-installer", branch = "main", subdir = "dmg" } }
+trust = { git_package = { origin = "https://github.com/neko233-com/wang-pc-installer", branch = "main", subdir = "trust" } }

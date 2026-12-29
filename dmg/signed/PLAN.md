@@ -1,0 +1,5 @@
+# Signed DMG plan
+- [x] Independent policy/signature plus exact manifest payload copy, same canonical product/version/executable plist and bounded real arm64 Mach-O admission.
+- [x] Actual native stock0 Mac arm64 signed-manifest app packaging with hash-correct conflicting signed negatives, public fixture, read-only mount and exact detach; no execution or install.
+- [ ] Durable protected trust policy/rollback floor and managed transactional generation, OS signing/notarization/stapling, actual install/repair/update/uninstall.
+- [ ] Broader plist/Mach-O profiles, macOS x64 and WBC packaging separately.

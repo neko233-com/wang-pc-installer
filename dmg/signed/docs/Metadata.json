@@ -1,0 +1,71 @@
+{
+  "format": "wang-api-metadata/1",
+  "entries": [
+    {
+      "id": "wang-pc-installer-signed-dmg::class:SignedBundleCheck",
+      "en": {
+        "summary": "Explicit signed manifest admission receipt.",
+        "details": "Manifest/policy/revision/key/transcript digests and publisher_manifest_verified only after actual Ed and payload/identity checks; ExecutionSupported always false."
+      },
+      "zh-CN": {
+        "summary": "显式签名清单准入回执。",
+        "details": "真实Ed验签及载荷/标识检查后才publisher_manifest_verified，清单/策略/版本/key/正文摘要，始终不可执行安装。"
+      }
+    },
+    {
+      "id": "wang-pc-installer-signed-dmg::class:SignedDmg",
+      "en": {
+        "summary": "Signed-manifest-bound deterministic DMG bytes.",
+        "details": "Check plus raw/image SHA256 and independent output bytes, empty on failure; caller reverify digest. Not Apple code signing or notarization."
+      },
+      "zh-CN": {
+        "summary": "绑定已验签清单的确定性DMG字节。",
+        "details": "Check加原始/镜像SHA及独立字节，失败为空，调用者复验摘要。非Apple代码签名或公证。"
+      }
+    },
+    {
+      "id": "wang-pc-installer-signed-dmg::function:CanonicalBundleInfo",
+      "en": {
+        "summary": "Generate exact narrow canonical macOS Info.plist identity bytes.",
+        "details": "Root-validated ASCII product/version/executable, exact five keys, build version and short release use exact numeric manifest version; no general XML parser. Invalid returns empty."
+      },
+      "zh-CN": {
+        "summary": "生成精确窄范围规范macOS Info.plist标识。",
+        "details": "根校验ASCII产品/版本/入口，精确五键，构建及展示版本均为数值清单版本，无通用XML解析；非法返回空。"
+      }
+    },
+    {
+      "id": "wang-pc-installer-signed-dmg::function:IsMacArm64Executable",
+      "en": {
+        "summary": "Bounded structural thin macOS arm64 AOT admission.",
+        "details": "<=1MiB little-endian ALL MH_EXECUTE, bounded nonoverlapping file segment ranges, exact macOS LC_BUILD_VERSION, unique LC_MAIN inside __TEXT,__text. Not full loader, signature or executable safety proof."
+      },
+      "zh-CN": {
+        "summary": "有界薄macOS arm64 AOT结构准入。",
+        "details": "<=1MiB小端ALL MH_EXECUTE，有限不重叠文件段，精确macOS LC_BUILD_VERSION，唯一LC_MAIN位于__TEXT,__text。非完整加载器/签名/执行安全证明。"
+      }
+    },
+    {
+      "id": "wang-pc-installer-signed-dmg::function:CheckSignedBundle",
+      "en": {
+        "summary": "Actual independent publisher-policy signature and exact bundle preflight.",
+        "details": "Canonical external policy and expected revision, exact manifest/payload SHA, canonical Info.plist and arm64 structure. No caller trust bool, no output image or apply."
+      },
+      "zh-CN": {
+        "summary": "真实独立发布者策略签名与精确应用预检。",
+        "details": "外部规范策略及预期版本，精确清单/载荷SHA、规范Info.plist、arm64结构。无调用者信任布尔量，无镜像或安装。"
+      }
+    },
+    {
+      "id": "wang-pc-installer-signed-dmg::function:BuildSignedManifestDmg",
+      "en": {
+        "summary": "Author a bounded macOS DMG only after actual signed manifest and identity admission.",
+        "details": "Same exact private byte-copy admission, then integrity-bound HFSX/APM UDIF; receipt publisher manifest verified, not image OS signature, protected trust store or install authority."
+      },
+      "zh-CN": {
+        "summary": "真实签名清单与标识准入后构造有界macOS DMG。",
+        "details": "相同私有字节副本准入后构造HFSX/APM UDIF，回执为发布者清单已验签，非OS镜像签名、受保护信任库或安装授权。"
+      }
+    }
+  ]
+}
