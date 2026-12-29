@@ -44,15 +44,49 @@ fn recoveryJson(p:trust.RecoveryAssessment)->PreviewResult{
     if(!p.Recognized){return refused(p.Error,"recovery-preview");}
     const j=base(true,"","recovery-preview");j.Put("status",Json.FromString(p.State));j.Put("nextIntent",Json.FromString(p.NextIntent));j.Put("activeReceiptBelowFloor",Json.FromBool(p.ActiveReceiptBelowFloor));j.Put("stageDigestMatches",Json.FromBool(p.StageDigestMatches));j.Put("reverifyStageRequired",Json.FromBool(p.ReverifyStageRequired));j.Put("proposedInactiveReceiptCanonical",Json.FromString(p.ProposedInactiveReceiptCanonical));j.Put("proposedInactiveReceiptSha256",Json.FromString(p.ProposedInactiveReceiptSha256));j.Put("replayAllowed",Json.FromBool(false));j.Put("intentSha256",Json.FromString(p.IntentSha256));return finish(j,0);
 }
+// Shared exact accepted-option table used by parser and machine schema.
+fn acceptedValueOption(command:string,key:string)->bool{
+    if(command=="recovery-preview"){return key=="--intent"||key=="--expected-intent-sha256"||key=="--observed-anchor"||key=="--expected-observed-anchor-sha256"||key=="--observed-receipt"||key=="--expected-observed-receipt-sha256"||key=="--observed-stage-manifest-sha256";}
+    if(command!="stage-preview"&&command!="generation-preview"&&command!="intent-preview"){return false;}
+    if(command=="intent-preview"&&(key=="--target-key-id"||key=="--target-signature-hex"||key=="--floor-record")){return true;}
+    return key=="--operation"||key=="--receipt"||key=="--expected-receipt-sha256"||key=="--expected-revision"||key=="--anchor"||key=="--expected-anchor-sha256"||key=="--observations"||key=="--candidate"||key=="--key-id"||key=="--signature-hex";
+}
+fn schemaOption(command:string,key:string)->json{
+    const j=Json.Object();j.Put("name",Json.FromString(key));var kind="path";var requiredWhen="always";
+    if(key=="--dry-run"){kind="flag";}else if(key=="--operation"){kind="operation";}else if(key=="--expected-revision"){kind="decimal-int64-nonnegative";}
+    else if(key=="--signature-hex"||key=="--target-signature-hex"){kind="ed25519-signature-hex";}else if(key.EndsWith("-sha256")||key=="--key-id"||key=="--target-key-id"){kind="sha256-lower-hex";}
+    if(command=="generation-preview"&&(key=="--candidate"||key=="--key-id"||key=="--signature-hex")){requiredWhen="operation_not_uninstall";}
+    if(key=="--floor-record"){requiredWhen="signed_floor_advance_required";}if(key=="--observed-stage-manifest-sha256"){requiredWhen="optional_diagnostic_only";}
+    j.Put("kind",Json.FromString(kind));j.Put("required",Json.FromBool(requiredWhen=="always"));j.Put("requiredWhen",Json.FromString(requiredWhen));
+    if(requiredWhen=="operation_not_uninstall"){j.Put("forbiddenWhen",Json.FromString("operation_uninstall"));}if(key=="--floor-record"){j.Put("forbiddenWhen",Json.FromString("signed_floor_advance_not_required"));}
+    if(kind=="sha256-lower-hex"){j.Put("hexChars",Json.FromI64(64));}else if(kind=="ed25519-signature-hex"){j.Put("hexChars",Json.FromI64(128));}
+    if(key=="--candidate"){j.Put("maxInputBytes",Json.FromI64(196608));}else if(key=="--receipt"||key=="--observed-receipt"){j.Put("maxInputBytes",Json.FromI64(196736));}else if(key=="--observations"){j.Put("maxInputBytes",Json.FromI64(524288));}else if(key=="--anchor"||key=="--observed-anchor"||key=="--floor-record"){j.Put("maxInputBytes",Json.FromI64(9000));}else if(key=="--intent"){j.Put("maxInputBytes",Json.FromI64(2048));}
+    return j;
+}
+fn schemaCommand(command:string)->json{
+    const j=Json.Object();j.Put("name",Json.FromString(command));const ops=Json.Array();
+    if(command!="recovery-preview"){Json.Push(ops,Json.FromString("install"));Json.Push(ops,Json.FromString("repair"));Json.Push(ops,Json.FromString("update"));if(command=="generation-preview"){Json.Push(ops,Json.FromString("uninstall"));}}
+    j.Put("operations",ops);const options=Json.Array();Json.Push(options,schemaOption(command,"--dry-run"));
+    const names=["--operation","--receipt","--expected-receipt-sha256","--expected-revision","--anchor","--expected-anchor-sha256","--observations","--candidate","--key-id","--signature-hex","--target-key-id","--target-signature-hex","--floor-record","--intent","--expected-intent-sha256","--observed-anchor","--expected-observed-anchor-sha256","--observed-receipt","--expected-observed-receipt-sha256","--observed-stage-manifest-sha256"];
+    for i in 0..names.Len(){const k=names.Get(i);if(acceptedValueOption(command,k)){Json.Push(options,schemaOption(command,k));}}j.Put("options",options);
+    var result="GenerationStage";if(command=="generation-preview"){result="GenerationPlan";}else if(command=="intent-preview"){result="ActivationIntent";}else if(command=="recovery-preview"){result="RecoveryAssessment";}j.Put("result",Json.FromString(result));return j;
+}
+fn schemaResult()->PreviewResult{
+    const j=base(true,"","schema");j.Put("status",Json.FromString("schema_only"));j.Put("contract",Json.FromString("wang-installer-preview/schema/1"));const cmds=Json.Array();
+    Json.Push(cmds,schemaCommand("stage-preview"));Json.Push(cmds,schemaCommand("generation-preview"));Json.Push(cmds,schemaCommand("intent-preview"));Json.Push(cmds,schemaCommand("recovery-preview"));j.Put("commands",cmds);
+    const caps=Json.Object();caps.Put("arguments",Json.FromI64(40));caps.Put("argumentChars",Json.FromI64(4096));caps.Put("jsonOutput",Json.FromI64(524288));caps.Put("candidate",Json.FromI64(196608));caps.Put("receipt",Json.FromI64(196736));caps.Put("observations",Json.FromI64(524288));caps.Put("anchorOrFloorRecord",Json.FromI64(9000));caps.Put("intent",Json.FromI64(2048));j.Put("limits",caps);
+    const exits=Json.Object();exits.Put("0",Json.FromString("preview_or_classification_only"));exits.Put("2",Json.FromString("usage"));exits.Put("3",Json.FromString("refused"));exits.Put("4",Json.FromString("execution_or_verifier_unavailable"));j.Put("exitCodes",exits);return finish(j,0);
+}
 // Read-only Agent entry, one bounded JSON response and stable exit code.
 // Expected digests MUST be independently supplied by protected authority;
 // this program verifies equality, not the protection or physical observations.
 pub fn PreviewCommand(args:[string])->PreviewResult{
     if(args.Len()<1||args.Len()>40){return error("usage",2,"");}for k in 0..args.Len(){if(args.Get(k).Len()>4096){return error("argument_limit",2,"");}}
     const command=args.Get(0);
+    if(command=="schema"||command=="--schema"){if(args.Len()!=1){return error("usage",2,"schema");}return schemaResult();}
     if(command=="help"||command=="--help"){
         if(args.Len()!=1){return error("usage",2,"help");}
-        const j=base(true,"","help");j.Put("usage",Json.FromString("stage-preview|generation-preview|intent-preview --dry-run --operation install|repair|update|uninstall --receipt PATH --expected-receipt-sha256 HEX --expected-revision N --anchor PATH --expected-anchor-sha256 HEX --observations PATH [--candidate PATH --key-id HEX --signature-hex HEX] [intent: --target-key-id HEX --target-signature-hex HEX [--floor-record PATH]] | recovery-preview --dry-run --intent PATH --expected-intent-sha256 HEX --observed-anchor PATH --expected-observed-anchor-sha256 HEX --observed-receipt PATH --expected-observed-receipt-sha256 HEX [--observed-stage-manifest-sha256 HEX]. No apply. Expected digests independently protected; no physical proof."));return finish(j,0);
+        const j=base(true,"","help");j.Put("usage",Json.FromString("stage-preview|generation-preview|intent-preview --dry-run --operation install|repair|update|uninstall --receipt PATH --expected-receipt-sha256 HEX --expected-revision N --anchor PATH --expected-anchor-sha256 HEX --observations PATH [--candidate PATH --key-id HEX --signature-hex HEX] [intent: --target-key-id HEX --target-signature-hex HEX [--floor-record PATH]] | recovery-preview --dry-run --intent PATH --expected-intent-sha256 HEX --observed-anchor PATH --expected-observed-anchor-sha256 HEX --observed-receipt PATH --expected-observed-receipt-sha256 HEX [--observed-stage-manifest-sha256 HEX]. No apply. schema/--schema emits machine contract. Expected digests independently protected; no physical proof."));return finish(j,0);
     }
     const recovery=command=="recovery-preview";const stage=command=="stage-preview";const intent=command=="intent-preview";const generation=command=="generation-preview";
     if(!recovery&&!stage&&!intent&&!generation){return error("unsupported_command",2,"");}
@@ -61,9 +95,7 @@ pub fn PreviewCommand(args:[string])->PreviewResult{
         const key=args.Get(i);if(seen.Has(key)){return error("duplicate_option",2,command);}seen.Set(key,true);
         if(key=="--dry-run"){i+=1;continue;}
         if(key=="--apply"||key=="--execute"||key=="--launch"){return error("execution_unavailable",4,command);}
-        var accepted=false;
-        if(recovery){accepted=key=="--intent"||key=="--expected-intent-sha256"||key=="--observed-anchor"||key=="--expected-observed-anchor-sha256"||key=="--observed-receipt"||key=="--expected-observed-receipt-sha256"||key=="--observed-stage-manifest-sha256";}
-        else{accepted=key=="--operation"||key=="--receipt"||key=="--expected-receipt-sha256"||key=="--expected-revision"||key=="--anchor"||key=="--expected-anchor-sha256"||key=="--observations"||key=="--candidate"||key=="--key-id"||key=="--signature-hex";if(intent&&(key=="--target-key-id"||key=="--target-signature-hex"||key=="--floor-record")){accepted=true;}}
+        const accepted=acceptedValueOption(command,key);
         if(!accepted||i+1>=args.Len()||args.Get(i+1)==""||args.Get(i+1).StartsWith("--")){return error("unexpected_or_missing_option",2,command);}i+=2;
     }
     if(!has(args,"--dry-run")){return error("explicit_dry_run_required",4,command);}

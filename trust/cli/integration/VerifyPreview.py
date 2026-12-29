@@ -39,6 +39,21 @@ with tempfile.TemporaryDirectory(prefix='wang-preview-fixture-') as td:
   a=args.copy();a[a.index(k)+1]=v;return a
  if a.wrapper_smoke:
   run(['help'],0);j=run(argument('stage-preview','update','receipt1','anchor1','manifest2','sig2','oldObs'),0);assert j['floorAdvanceRequired'] and j['status']=='stage_only_dry_run';print(f'sibling wrapper smoke {count}/{count}, exact input snapshots unchanged');raise SystemExit(0)
+ schema=run(['schema'],0);assert schema==run(['--schema'],0) and schema['contract']=='wang-installer-preview/schema/1'
+ assert schema['limits']=={'arguments':40,'argumentChars':4096,'jsonOutput':524288,'candidate':196608,'receipt':196736,'observations':524288,'anchorOrFloorRecord':9000,'intent':2048}
+ common={'--dry-run','--operation','--receipt','--expected-receipt-sha256','--expected-revision','--anchor','--expected-anchor-sha256','--observations','--candidate','--key-id','--signature-hex'}
+ expect={'stage-preview':common,'generation-preview':common,'intent-preview':common|{'--target-key-id','--target-signature-hex','--floor-record'},'recovery-preview':{'--dry-run','--intent','--expected-intent-sha256','--observed-anchor','--expected-observed-anchor-sha256','--observed-receipt','--expected-observed-receipt-sha256','--observed-stage-manifest-sha256'}}
+ assert len(schema['commands'])==4 and {c['name'] for c in schema['commands']}==set(expect)
+ for c in schema['commands']:
+  opts={o['name']:o for o in c['options']};assert set(opts)==expect[c['name']] and len(opts)==len(c['options']) and opts['--dry-run']['required']
+  if c['name']=='generation-preview':assert opts['--candidate']['forbiddenWhen']=='operation_uninstall' and opts['--signature-hex']['hexChars']==128 and 'uninstall' in c['operations']
+  if c['name']=='intent-preview':assert opts['--floor-record']['requiredWhen']=='signed_floor_advance_required' and opts['--floor-record']['maxInputBytes']==9000
+  if c['name']=='recovery-preview':assert opts['--observed-stage-manifest-sha256']['requiredWhen']=='optional_diagnostic_only' and not c['operations']
+  for other in {'--target-key-id','--floor-record','--observed-anchor','--candidate'}-set(opts):assert other not in opts
+ def raw_schema(arg):
+  r=subprocess.run([str(exe),arg],cwd=root,env={'CWANG':'0','PATH':'','HOME':str(home)},capture_output=True,timeout=10);assert r.returncode==0 and not r.stderr;return r.stdout
+ before=snapshot();assert raw_schema('schema')==raw_schema('--schema')==raw_schema('schema') and before==snapshot()
+ run(['schema','--dry-run'],2,'usage')
  run(['help'],0);run(['stage-preview'],4,'explicit_dry_run_required');run(['stage-preview','--apply'],4,'execution_unavailable');run(['install'],2,'unsupported_command')
  run(['stage-preview','--dry-run','--dry-run'],2,'duplicate_option');run(['stage-preview','--operation','--dry-run'],2,'unexpected_or_missing_option');run(['stage-preview','--unknown','bad','--dry-run'],2,'unexpected_or_missing_option')
  st=argument('stage-preview','update','receipt1','anchor1','manifest2','sig2','oldObs')

@@ -172,3 +172,36 @@ Existing Mac cold object text124036/const61291/data13383 bytes is a distinct
 ABI and not a Windows COFF sizing measurement. Windows preview remains
 unsupported at this exact build; Mac actual preview unchanged. No repeat
 identical build.
+
+### Machine-readable Agent command schema
+
+Executable command schema (or --schema) returns one deterministic JSON object
+with contract wang-installer-preview/schema/1, status schema_only and the same
+explicit no-action/authority flags, no inputs or signature required for pure
+discovery. Invoke alone; unexpected options refused. Preview commands still
+require explicit --dry-run. The four command objects list exact name,
+supported operation values (empty for recovery), result type and options
+derived from the **same accepted-option table used by the parser**. Each
+option has name, kind, required and requiredWhen, plus conditional
+forbiddenWhen, exact hexChars or maxInputBytes when applicable. Candidate/
+key/signature forbidden for generation-preview uninstall, floor-record
+required only for signed floor advance and forbidden otherwise, reported
+stage SHA optional diagnostic only. Target signature required on intent.
+Schema includes argument/input/JSON caps and exit code meanings. It is a
+machine-readable preview command contract, not a generic argv executor,
+provider or authority. GUI/Agent may generate args from it, but must
+independently supply expected digests, never run actions on a schema result.
+
+Actual affected final stock0 source strict7/266/49, pure VM/WBC3/3 each,
+native Mac arm64 SHA256
+510faa700ccb6320c6b3003457016c5d699f4c850293551bf0830109f680940b,
+same clean HOME/empty PATH verified compiler above. Independent external
+JSON harness41/41 including both schema aliases, byte-identical repeated
+schema output, exact operation/options/conditions/limits, unexpected schema
+flag refusal and all previous preview paths after parser table refactor.
+Every invocation leaves exact fixture tree unchanged. Previous typed cold
+and wrapper receipts are their exact prior binaries; no new cold or
+Windows runtime claim in this schema-only phase.
+
+    wang-pc-installer-preview schema
+    wang-pc-installer-preview --schema

@@ -52,3 +52,17 @@ stock Windows Ed25519 PE: fixed user slot capacity exceeded。未产生输出目
 各65536字节，RX预留16，容量拒绝早于17有限运行时导出验证。需可扩展PE段与重定位、
 实际支持FS/JSON等所需运行时，不能假设扩容即完整；Mac对象大小不同ABI非Windows实测。
 精确哈希见英文，不重复同构建。
+
+## 机器可读Agent命令schema
+
+独立调用schema或--schema返回确定性单JSON，contract wang-installer-preview/schema/1、
+status schema_only及相同权威/物理/动作/启动全false；纯查询不需要输入或签名，拒绝额外
+参数；实际预览仍强制--dry-run。四命令对象由解析器**同一参数准入表**生成，精确名称、
+操作列表(恢复为空)、结果类型及选项{name,kind,required,requiredWhen,条件forbiddenWhen,
+hexChars,maxInputBytes}；generation卸载禁止候选/签名/key，floor-record仅真实签名下限提升
+才要求否则禁止，恢复报告暂存摘要仅诊断，intent目标签名必填。含参数/输入/JSON上限及
+退出码含义，非任意argv执行器、提供者或权威。GUI/Agent可生成参数但仍需独立期望摘要。
+显式stock0严格7/266/49、VM/WBC各3/3、实际Mac arm64原生空PATH/干净HOME，独立JSON
+41/41包括两别名、多次输出逐字节一致、精确条件限制、非法额外参数，解析表重构后原预览
+全部通过，每次输入树不变。精确新二进制哈希见英文；旧冷/包装事实仍为其精确旧二进制，
+无新Windows或冷原生声明。

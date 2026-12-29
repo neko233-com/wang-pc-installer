@@ -16,3 +16,11 @@ fn StrictOptionAdmission(){
  result(["recovery-preview","--dry-run"],2,"required_expected_digests");
  result(["stage-preview","--dry-run","--operation","uninstall"],2,"operation_scope");
 }
+@Test
+fn MachineSchemaDeterministicAndReadOnly(){
+ const a=preview.PreviewCommand(["schema"]);const b=preview.PreviewCommand(["--schema"]);AssertEq(a.ExitCode,0);AssertEq(a.OutputJson,b.OutputJson);
+ const j=Json.Parse(a.OutputJson);AssertEq(Json.AsString(Json.Get(j,"contract")),"wang-installer-preview/schema/1");
+ Assert(a.OutputJson.Contains("stage-preview")&&a.OutputJson.Contains("generation-preview")&&a.OutputJson.Contains("intent-preview")&&a.OutputJson.Contains("recovery-preview")&&a.OutputJson.Contains("operation_not_uninstall")&&a.OutputJson.Contains("signed_floor_advance_required"));
+ Assert(Json.AsBool(Json.Get(j,"independentAuthorityRequired"))&&!Json.AsBool(Json.Get(j,"protectedCommitSupported")));
+ result(["schema","--dry-run"],2,"usage");result(["--schema","--apply"],2,"usage");
+}

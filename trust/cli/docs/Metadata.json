@@ -16,11 +16,11 @@
       "id": "wang-pc-installer-preview::function:PreviewCommand",
       "en": {
         "summary": "Read-only signed stage/generation/intent/recovery command preview.",
-        "details": "Strict named args/mandatory dry-run, bounded held canonical inputs and independently expected digests, real signature/current policy planning, no writes or protected authority claims. 40 args and 4096-char each, JSON output <=512KiB."
+        "details": "Strict named args/mandatory dry-run, bounded held canonical inputs and independently expected digests, real signature/current policy planning, no writes or protected authority claims. 40 args and 4096-char each, JSON output <=512KiB. schema/--schema returns deterministic command options/kinds/conditions/caps derived from accepted option table; no execution."
       },
       "zh-CN": {
         "summary": "只读签名暂存/代次/意图/恢复命令预览。",
-        "details": "严格参数/强制dry-run，有界受检规范输入与独立期望摘要，真实签名/当前策略计划，无写入或保护权威证明。最多40参数各4096，JSON<=512KiB。"
+        "details": "严格参数/强制dry-run，有界受检规范输入与独立期望摘要，真实签名/当前策略计划，无写入或保护权威证明。最多40参数各4096，JSON<=512KiB。 schema/--schema返回共享准入表生成的确定性命令选项/类型/条件/限制，无执行。"
       }
     }
   ]
