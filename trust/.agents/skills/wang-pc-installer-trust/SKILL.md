@@ -1,0 +1,16 @@
+---
+name: wang-pc-installer-trust
+description: Verify exact Wang installer manifests with independently provisioned publisher trust policy and actual Ed25519; no apply authority.
+---
+# Publisher trust
+- BuildPublisherTrustPolicy explicit expected product/target/scope/artifact, minimum version, policy revision, raw32 public key and sorted <=64 revoked IDs. Derived SHA256 key ID; canonical bounded policy and exact parser/revalidation. Caller independently provisions trusted policy and expected revision; no arbitrary key from manifest, no durable trust store yet.
+- VerifyManifestSignature revalidates exact manifest and policy, audience/floor/revision/claimed key/revocation, domain transcript, then actual Crypto.VerifyEd25519. Verified true only on crypto success, error/status distinguish refusal/unavailable; ExecutionSupported false always. No signing/private key, install, update activation or automatic key rotation.
+- Explicit stock0 `wang test tests/TrustedSignature.test.wang --strict -j1` and --wbc, independent public fixture check. Actual VM/WBC2/2 each + Linux amd64 native genuine signature and negative policy/crypto proof. Mac/Win native Ed provider pending current compiler; root CLI shape-only standalone. No external program dependency; optional maintainer OpenSSL verifies public synthetic fixture, private ephemeral key never retained.
+
+<!-- wang-cwang-policy:v2 -->
+## Native dependency policy
+
+- Default validation and final acceptance for every official Wang library/feature, including optional TLS, H2, H3 and QUIC, require explicit `CWANG=0` with compiler-shipped verified target providers. No user-installed external archive, native library or C toolchain for official features. Prefer only affected VM/WBC or supported stock native tests.
+- Never silently set `CWANG=1` or retry using a hosted toolchain after a stock failure. Unset transitional behavior or a link-only artifact is not proof of stock native execution. Report unsupported targets and actual gaps honestly.
+- `CWANG=1` is restricted to an explicitly selected user-supplied foreign C ABI, dynamic library or external provider. Current official adapters that still need a separately supplied archive may have explicitly selected `CWANG=1` transitional compatibility receipts only; this is not final/default acceptance. Keep exact pins and do not broaden runtime/platform claims.
+<!-- /wang-cwang-policy:v2 -->

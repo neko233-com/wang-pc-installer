@@ -1,0 +1,8 @@
+{
+  "kind": "synthetic-public-ed25519-signature/1",
+  "publicKeyHex": "47aad8708092677cf4ac664b959579ba7cb7c39d304430734a14d0acf04f5098",
+  "keyId": "b5d5417b755d43ebb90e1aa1de26a97dafdad1e750e3f4142c6cbcf08929a352",
+  "signatureHex": "7505f4029f0a4cbe18fbad9add04f8813d5c1b37a6880377cbf2cfc2cf592f2b993122aa9ea7547dc48c24ce1a5515212602bff0c27201351e8feedb96ec940f",
+  "manifestSha256": "be5c09e9036bf11bfb17fc37d7ae0b2471a1cb81dccc71863905ae346722537b",
+  "transcriptSha256": "b4c16acb7be79e38d583454df25df57c4d82b053a2d8bd539d7f7bf6191d44ca"
+}

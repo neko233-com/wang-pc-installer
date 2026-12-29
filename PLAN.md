@@ -4,7 +4,8 @@
 - [x] Exact Ed25519 envelope/transcript shape only; verifier explicitly unavailable, no apply or fake trust.
 - [x] Pure dry-run operation/revision/observable-state admission and deterministic JSON/digest with conditional rollback intent; no unowned-file adoption or implicit mutation.
 - [x] Stock explicit0 VM/WBC6/6 each and actual tiny Linux amd64 pure JSON guest; Linux installer unsupported.
-- [ ] Official compiler-shipped stock0 Ed25519 verification with real independent signed/tampered/wrong issuer/audience/revocation/version tests.
+- [x] Separate trust child official compiler-shipped stock0 Ed25519 verification with actual VM/WBC/Linux amd64 valid/tampered/wrong signer/audience/revocation/version tests. Root shape-only remains.
+- [ ] Native Win64/macOS Ed provider and protected durable trust store/rollback floor/rotation; no actual apply.
 - [ ] Safe held-source/staged-generation file transaction + durable rollback journal; no overwrite or deletion of user data, interrupted/occupied/modified/permission cases.
 - [x] Read-only CLI exact bounded input, JSON/exit status, explicit dry-run and optional CMD/PS1/sh wrappers; actual VM19/19 and Linux amd64 guest20/20 (sh); Win link-only and Windows wrappers static; actual scalable Apple stock Mac arm64 CLI20/20, capacity gap closed for this CLI. No apply.
 - [ ] Human interactive mode, actual Windows CLI and full native executable packaging once stock provider supports full program. No mandatory shell for binary.

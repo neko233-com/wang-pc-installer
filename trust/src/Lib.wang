@@ -1,0 +1,55 @@
+// Actual official Ed25519 primitive, independently provisioned publisher policy.
+// No filesystem trust store, durable rollback state, signer key or installer apply.
+import installer;
+const MaximumRevokedKeys:int32=64;
+const MaximumPolicyBytes:int32=8192;
+pub class PublisherTrustPolicy {
+    readonly Ok:bool; readonly Error:string; readonly ProductId:string; readonly Target:string; readonly Scope:string; readonly ArtifactKind:string;
+    readonly MinimumVersion:string; readonly Revision:int64; readonly PublicKeyHex:string; readonly KeyId:string; readonly RevokedKeyIds:List<string>;
+    readonly Canonical:string; readonly Sha256:string;
+}
+pub class ManifestVerification {
+    readonly Verified:bool; readonly Error:string; readonly Status:string; readonly ManifestSha256:string; readonly PolicySha256:string;
+    readonly PolicyRevision:int64; readonly KeyId:string; readonly TranscriptSha256:string; readonly ExecutionSupported:bool;
+}
+fn digit(b:int32)->bool{return b>=48&&b<=57;}
+fn lower(b:int32)->bool{return b>=97&&b<=122;}
+fn hex(s:string,length:int32)->bool{const b=s.AsBytes();if(b.Len()!=length){return false;}for i in 0..b.Len(){if(!digit(b[i])&&!(b[i]>=97&&b[i]<=102)){return false;}}return true;}
+fn product(s:string)->bool{if(s.Len()<3||s.Len()>96){return false;}const p=s.Split(".");if(p.Len()<2||p.Len()>8){return false;}for i in 0..p.Len(){const b=p.Get(i).AsBytes();if(b.Len()<1||b.Len()>32||!lower(b[0])||(!lower(b[b.Len()-1])&&!digit(b[b.Len()-1]))){return false;}for j in 0..b.Len(){if(!lower(b[j])&&!digit(b[j])&&b[j]!=45){return false;}}}return true;}
+fn less(a:string,b:string)->bool{const x=a.AsBytes();const y=b.AsBytes();for i in 0..x.Len(){if(x[i]<y[i]){return true;}if(x[i]>y[i]){return false;}}return false;}
+fn invalidPolicy(code:string)->PublisherTrustPolicy{return new PublisherTrustPolicy{Ok:false,Error:code,ProductId:"",Target:"",Scope:"",ArtifactKind:"",MinimumVersion:"",Revision:0,PublicKeyHex:"",KeyId:"",RevokedKeyIds:List.New(),Canonical:"",Sha256:""};}
+// Explicit trusted policy configuration, never derived from an untrusted manifest.
+pub fn BuildPublisherTrustPolicy(productId:string,target:string,scope:string,artifactKind:string,minimumVersion:string,revision:int64,publicKeyHex:string,revoked:List<string>)->PublisherTrustPolicy{
+    if(!product(productId)||(target!="windows-x64"&&target!="macos-arm64"&&target!="macos-x64")||(scope!="user"&&scope!="system")||(artifactKind!="AOT"&&artifactKind!="WBC")||installer.CompareVersions(minimumVersion,minimumVersion)!=0||revision<=0||!hex(publicKeyHex,64)||revoked.Len()>MaximumRevokedKeys){return invalidPolicy("invalid_policy_scope");}
+    const keyId=Crypto.Sha256Hex(publicKeyHex);const copied:List<string> = List.New();var prior="";
+    var canonical="wang-pc-installer-trust/1\n"+productId+"\n"+target+"\n"+scope+"\n"+artifactKind+"\n"+minimumVersion+"\n"+ToString(revision)+"\n"+publicKeyHex+"\n"+keyId+"\n"+ToString(revoked.Len())+"\n";
+    for i in 0..revoked.Len(){const key=revoked.Get(i);if(!hex(key,64)||(i>0&&!less(prior,key))){return invalidPolicy("revocation_order_or_key");}copied.Push(key);canonical+=key+"\n";prior=key;}
+    if(canonical.Len()>MaximumPolicyBytes){return invalidPolicy("policy_size");}
+    return new PublisherTrustPolicy{Ok:true,Error:"",ProductId:productId,Target:target,Scope:scope,ArtifactKind:artifactKind,MinimumVersion:minimumVersion,Revision:revision,PublicKeyHex:publicKeyHex,KeyId:keyId,RevokedKeyIds:copied,Canonical:canonical,Sha256:Crypto.Sha256(canonical)};
+}
+pub fn IsPublisherTrustPolicyShape(policy:PublisherTrustPolicy)->bool{
+    if(!policy.Ok||policy.Error!=""){return false;}const rebuilt=BuildPublisherTrustPolicy(policy.ProductId,policy.Target,policy.Scope,policy.ArtifactKind,policy.MinimumVersion,policy.Revision,policy.PublicKeyHex,policy.RevokedKeyIds);return rebuilt.Ok&&rebuilt.KeyId==policy.KeyId&&rebuilt.Canonical==policy.Canonical&&rebuilt.Sha256==policy.Sha256;
+}
+pub fn ParsePublisherTrustPolicy(canonical:string)->PublisherTrustPolicy{
+    if(canonical.Len()<1||canonical.Len()>MaximumPolicyBytes){return invalidPolicy("policy_size");}const lines=canonical.Split("\n");if(lines.Len()<11||lines.Get(0)!="wang-pc-installer-trust/1"||lines.Get(lines.Len()-1)!=""){return invalidPolicy("policy_header");}
+    const revision=installer.ParseReceiptRevision(lines.Get(6));const count=installer.ParseReceiptRevision(lines.Get(9));if(revision<1||count<0||count>MaximumRevokedKeys as int64||lines.Len()!=11+(count as int32)){return invalidPolicy("policy_revision_or_count");}
+    const revoked:List<string> = List.New();for i in 0..(count as int32){revoked.Push(lines.Get(10+i));}const rebuilt=BuildPublisherTrustPolicy(lines.Get(1),lines.Get(2),lines.Get(3),lines.Get(4),lines.Get(5),revision,lines.Get(7),revoked);if(!rebuilt.Ok||rebuilt.KeyId!=lines.Get(8)||rebuilt.Canonical!=canonical){return invalidPolicy("policy_noncanonical");}return rebuilt;
+}
+fn rejection(code:string,status:string,manifestSha:string,policySha:string,revision:int64,keyId:string,transcriptSha:string)->ManifestVerification{return new ManifestVerification{Verified:false,Error:code,Status:status,ManifestSha256:manifestSha,PolicySha256:policySha,PolicyRevision:revision,KeyId:keyId,TranscriptSha256:transcriptSha,ExecutionSupported:false};}
+// Exact audience, policy revision, version floor, active key and revocation
+// enforced before actual Ed25519. A positive verification is not apply authority.
+pub fn VerifyManifestSignature(manifest:installer.Manifest,policy:PublisherTrustPolicy,expectedPolicyRevision:int64,claimedKeyId:string,signatureHex:string)->ManifestVerification{
+    if(!installer.IsManifestShape(manifest)){return rejection("invalid_manifest_shape","rejected","","",0,"","");}
+    if(!IsPublisherTrustPolicyShape(policy)){return rejection("invalid_policy_shape","rejected",manifest.Sha256,"",0,"","");}
+    const m=manifest.Sha256;const p=policy.Sha256;const r=policy.Revision;const k=policy.KeyId;
+    if(expectedPolicyRevision!=r){return rejection("stale_policy_revision","rejected",m,p,r,k,"");}
+    if(manifest.ProductId!=policy.ProductId||manifest.Target!=policy.Target||manifest.Scope!=policy.Scope||manifest.ArtifactKind!=policy.ArtifactKind){return rejection("wrong_audience","rejected",m,p,r,k,"");}
+    if(installer.CompareVersions(manifest.Version,policy.MinimumVersion)<0){return rejection("version_below_floor","rejected",m,p,r,k,"");}
+    if(claimedKeyId!=k){return rejection("wrong_signer","rejected",m,p,r,k,"");}
+    for i in 0..policy.RevokedKeyIds.Len(){if(policy.RevokedKeyIds.Get(i)==k){return rejection("revoked_key","rejected",m,p,r,k,"");}}
+    const envelope=installer.PrepareEd25519Transcript(manifest,policy.PublicKeyHex,claimedKeyId,signatureHex);if(!envelope.ShapeOk){return rejection("invalid_signature_shape","rejected",m,p,r,k,"");}
+    const result=Crypto.VerifyEd25519(Crypto.HexDecodeBytes(policy.PublicKeyHex),envelope.Transcript.AsBytes(),Crypto.HexDecodeBytes(signatureHex));
+    if(!Result.IsOk(result)){return rejection("verifier_error","unavailable",m,p,r,k,envelope.TranscriptSha256);}
+    if(!Result.UnwrapOr(result,false)){return rejection("signature_mismatch","rejected",m,p,r,k,envelope.TranscriptSha256);}
+    return new ManifestVerification{Verified:true,Error:"",Status:"verified",ManifestSha256:m,PolicySha256:p,PolicyRevision:r,KeyId:k,TranscriptSha256:envelope.TranscriptSha256,ExecutionSupported:false};
+}

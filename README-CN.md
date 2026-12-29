@@ -39,3 +39,4 @@ Win64 PE仅链接，CMD/PS1未实际执行；macOS arm64完整CLI stock链接固
 MSI子库见 [msi](msi/README.md)，真实安装生命周期尚未签收。
 目录前缀大小写一致性：清单或新旧并集内 Data/A 与 data/B 现在明确拒绝，不静默合并。当前受影响纯VM/WBC各8/8、CLI VM19/19；此前原生20/20为历史精确阶段。
 可扩容Apple stock编译器已解决此前本CLI固定槽容量缺口：精确root e56a8b5实际Mac arm64只读CLI20/20（含空格sh包装路径），无安装。DMG子库 [dmg](dmg/README.md) 纯Wang原始APM UDIF容器经真实OS校验并只读挂载自有测试.app后卸载；原始HFS仅可选维护者OS工具测试输入，纯文件系统与托管安装未实现。
+独立 [trust](trust/README.md) 子包已实现独立提供信任策略和真实Ed25519验签，stock0 VM/WBC/Linux amd64实际正反验证；根CLI仍仅形状，Mac/Win原生提供者待完成。无需签名私钥在运行时，不实际安装。

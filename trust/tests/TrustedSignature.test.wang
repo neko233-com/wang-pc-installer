@@ -1,0 +1,26 @@
+// Generated public-only independent Ed25519 fixture.
+import installer;
+import "../src/Lib.wang" as trust;
+const Key:string="47aad8708092677cf4ac664b959579ba7cb7c39d304430734a14d0acf04f5098";const KeyId:string="b5d5417b755d43ebb90e1aa1de26a97dafdad1e750e3f4142c6cbcf08929a352";const Signature:string="7505f4029f0a4cbe18fbad9add04f8813d5c1b37a6880377cbf2cfc2cf592f2b993122aa9ea7547dc48c24ce1a5515212602bff0c27201351e8feedb96ec940f";
+const BadSignature:string="7405f4029f0a4cbe18fbad9add04f8813d5c1b37a6880377cbf2cfc2cf592f2b993122aa9ea7547dc48c24ce1a5515212602bff0c27201351e8feedb96ec940f";const WrongKey:string="d75a980182b10ab7d54bfed3c964073a0ee172f3daa62325af021a68f707511a";const WrongKeyId:string="21fe31dfa154a261626bf854046fd2271b7bed4b6abe45aa58877ef47f9721b9";
+fn manifest(digest:string)->installer.Manifest{const files:List<installer.PackageFile> = List.New();files.Push(new installer.PackageFile{Path:"App.exe",Size:4,Sha256:digest});files.Push(new installer.PackageFile{Path:"Data/Readme.txt",Size:0,Sha256:"bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"});return installer.BuildUserManifest("com.example.fixture","1.0.0","windows-x64","AOT","App.exe","","",files);}
+fn policy(key:string,floor:string,target:string,revoked:List<string>)->trust.PublisherTrustPolicy{return trust.BuildPublisherTrustPolicy("com.example.fixture",target,"user","AOT",floor,7,key,revoked);}
+fn empty()->List<string>{return List.New();}
+fn exactPositive(){const m=manifest("aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa");const p=policy(Key,"1.0.0","windows-x64",empty());Assert(m.Ok&&p.Ok);AssertEq(m.Sha256,"be5c09e9036bf11bfb17fc37d7ae0b2471a1cb81dccc71863905ae346722537b");AssertEq(p.Sha256,"aa8769c395b9b22e7ae9a547bfb874e1bff60a3191374b5fefa284ef24e6e04e");const parsed=trust.ParsePublisherTrustPolicy(p.Canonical);Assert(parsed.Ok&&parsed.Sha256==p.Sha256);const v=trust.VerifyManifestSignature(m,p,7,KeyId,Signature);Assert(v.Verified&&v.Status=="verified"&&!v.ExecutionSupported);AssertEq(v.TranscriptSha256,"b4c16acb7be79e38d583454df25df57c4d82b053a2d8bd539d7f7bf6191d44ca");AssertEq(v.PolicySha256,p.Sha256);}
+fn exactNegative(){const m=manifest("aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa");const p=policy(Key,"1.0.0","windows-x64",empty());
+ const tamper=trust.VerifyManifestSignature(m,p,7,KeyId,BadSignature);Assert(!tamper.Verified&&tamper.Error=="signature_mismatch"&&!tamper.ExecutionSupported);
+ const modified=trust.VerifyManifestSignature(manifest("cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc"),p,7,KeyId,Signature);Assert(!modified.Verified&&modified.Error=="signature_mismatch");
+ const wrongIssuer=trust.VerifyManifestSignature(m,policy(WrongKey,"1.0.0","windows-x64",empty()),7,WrongKeyId,Signature);Assert(!wrongIssuer.Verified&&wrongIssuer.Error=="signature_mismatch");
+ const claimed=trust.VerifyManifestSignature(m,p,7,WrongKeyId,Signature);Assert(!claimed.Verified&&claimed.Error=="wrong_signer");
+ const wrongAudience=trust.VerifyManifestSignature(m,policy(Key,"1.0.0","macos-arm64",empty()),7,KeyId,Signature);Assert(!wrongAudience.Verified&&wrongAudience.Error=="wrong_audience");
+ const below=trust.VerifyManifestSignature(m,policy(Key,"2.0.0","windows-x64",empty()),7,KeyId,Signature);Assert(!below.Verified&&below.Error=="version_below_floor");
+ const revoked:List<string> = List.New();revoked.Push(KeyId);const revokedResult=trust.VerifyManifestSignature(m,policy(Key,"1.0.0","windows-x64",revoked),7,KeyId,Signature);Assert(!revokedResult.Verified&&revokedResult.Error=="revoked_key");
+ const stale=trust.VerifyManifestSignature(m,p,6,KeyId,Signature);Assert(!stale.Verified&&stale.Error=="stale_policy_revision");
+ const short=trust.VerifyManifestSignature(m,p,7,KeyId,"00");Assert(!short.Verified&&short.Error=="invalid_signature_shape");
+ Assert(!trust.ParsePublisherTrustPolicy(p.Canonical.Replace("\n7\n","\n07\n")).Ok);
+ const mutable=policy(Key,"1.0.0","windows-x64",empty());mutable.RevokedKeyIds.Push(KeyId);const forged=trust.VerifyManifestSignature(m,mutable,7,KeyId,Signature);Assert(!forged.Verified&&forged.Error=="invalid_policy_shape");
+}
+@Test
+fn ActualPublisherSignature(){exactPositive();}
+@Test
+fn PublisherPolicyAndSignatureRefusals(){exactNegative();}

@@ -1,0 +1,73 @@
+# wang-pc-installer-trust
+
+Separate explicit stock Wang publisher-policy and actual Ed25519 manifest
+verification child. Root installer planner/CLI stays shape-only and buildable
+on supported Apple/Windows lanes independently of current native Ed provider.
+This child verifies **against explicitly provisioned caller policy**, not
+against a key supplied by the untrusted package. It does not apply a package,
+write trust/rollback state, sign a package, fetch updates or activate WBC/AOT.
+
+- `BuildPublisherTrustPolicy` requires separately provisioned product ID,
+  exact target, scope, artifact kind, strict numeric minimum release version,
+  positive policy revision, raw 32-byte active Ed25519 public key lowercase hex
+  and <=64 sorted unique revoked SHA256 key IDs. Key ID derived from raw public
+  key. Canonical UTF-8/ASCII LF `wang-pc-installer-trust/1` policy + SHA256;
+  bounded <=8192 bytes. Policy may include active key in revocation set, in
+  which case every verification using it refuses. No network trust discovery,
+  arbitrary manifest key trust, channel assertion or hidden automatic rotation.
+- `ParsePublisherTrustPolicy` accepts only byte-exact canonical shape, checks
+  revision/count, exact derived key ID and sorted revocations.
+  `IsPublisherTrustPolicyShape` revalidates all scalars/list and hash. Caller
+  must provision trustworthy policy and expected revision independently;
+  these are not yet a protected durable trust store/monotonic floor.
+- `VerifyManifestSignature(manifest,policy,expectedPolicyRevision,claimedKeyId,signatureHex)`:
+  revalidate canonical manifest and policy; exact current revision, product/
+  target/scope/artifact, version >= trusted floor, exact active key ID and no
+  revocation. Bind domain transcript via root `PrepareEd25519Transcript` and
+  actual `Crypto.VerifyEd25519(raw32, transcript bytes, raw64)`. `Verified=true`
+  only on real positive signature result. Wrong key ID rejects before verify;
+  wrong actual signer, valid-shape altered signature or altered exact manifest
+  return signature mismatch from crypto, no partial trust. No caller boolean
+  used to establish trust. `ExecutionSupported=false` on every result, including
+  verified; plan still requires independently authenticated durable history,
+  held exact staged files and transactional executor before any application.
+- No key generation/signing/private-key API. No native code patch or WBC
+  activation. External trust provisioning/revocation/rollback history and
+  OS package signing/notarization separate acceptance gates. Numeric minimum
+  version is explicit floor, not a persisted cross-process anti-rollback store.
+
+Current exact Wang-mig core42ef2d5a0a879b1f59199368fc54334f3d29a289,
+compiler1.0.10 SHA256 `afc6a807544132929773d7fa833d85f7eeda60d5c6c9f2a47e264657f1d12e8b`.
+Explicit CWANG=0 actual VM/WBC2/2 each with independent public-only signature
+fixture: optional maintainer OpenSSL generated synthetic key in temporary
+private directory, signed exact manifest transcript, independently verified;
+private key removed, only public key/signature/hashes tracked. No private user
+material or signer runtime dependency. Actual Linux amd64 target native probe
+(clean PATH/HOME build; child only CWANG=0/PATH empty) PASS valid signature,
+modified manifest/signature, wrong actual signer, wrong claimed key, wrong
+audience, minimum version, revoked key, stale revision, invalid signature
+shape and mutated policy. Exact ELF SHA256
+`e5c1aeca1affafb05ed419916af3048ea334a6e623432b43f28413a638c6364b`,
+UID65534 cap-drop ALL, Kiri ARM64 Linux host amd64 target execution (no
+physical x64 throughput). Strict5/134/28. Manifest SHA256
+`be5c09e9036bf11bfb17fc37d7ae0b2471a1cb81dccc71863905ae346722537b`;
+transcript SHA256 `b4c16acb7be79e38d583454df25df57c4d82b053a2d8bd539d7f7bf6191d44ca`;
+policy SHA256 `aa8769c395b9b22e7ae9a547bfb874e1bff60a3191374b5fefa284ef24e6e04e`.
+Linux is development/provider test only, no Linux installer target. Native
+Mac/Win64 official Ed provider not yet supported at current compiler; no
+hosted fallback, don't couple root CLI to missing native provider.
+
+    CWANG=0 wang check .
+    CWANG=0 wang test tests/TrustedSignature.test.wang --strict -j1
+    CWANG=0 wang test tests/TrustedSignature.test.wang --strict --wbc -j1
+
+Use reviewed exact same-repo root+trust installed graph for external consumer;
+this direct child test used exact root source snapshot with isolated path adapter.
+Optional independent maintainer `python3 -B integration/GenerateSignatureGolden.py --check`
+and `--check --verify-openssl` (public-only verification), not default Wang
+build/runtime dependency. `--generate-public-fixture` only for a deliberately
+new synthetic test key, refuses overwriting existing fixture; no repository
+private signing key or user credentials. No actual installation or signature
+verification from the root shape-only command.
+
+[中文](README-CN.md) | [English API](docs/api/en/index.html) | [中文 API](docs/api/zh-CN/index.html)

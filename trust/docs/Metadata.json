@@ -1,0 +1,71 @@
+{
+  "format": "wang-api-metadata/1",
+  "entries": [
+    {
+      "id": "wang-pc-installer-trust::class:PublisherTrustPolicy",
+      "en": {
+        "summary": "Explicit canonical publisher policy.",
+        "details": "Separately provisioned product/target/scope/kind, minimum release, revision, active raw32 public key and bounded revocation; no durable store."
+      },
+      "zh-CN": {
+        "summary": "明确规范发布者策略。",
+        "details": "独立配置产品目标范围类型、最低版本、策略版本、活动32字节公钥和有界撤销；无持久信任库。"
+      }
+    },
+    {
+      "id": "wang-pc-installer-trust::class:ManifestVerification",
+      "en": {
+        "summary": "Exact signature verification result.",
+        "details": "Verified only actual Ed25519 acceptance with matching policy; executionSupported false always."
+      },
+      "zh-CN": {
+        "summary": "精确验签结果。",
+        "details": "仅真实Ed25519及策略通过才Verified；始终不支持执行。"
+      }
+    },
+    {
+      "id": "wang-pc-installer-trust::function:BuildPublisherTrustPolicy",
+      "en": {
+        "summary": "Build exact explicitly provisioned policy.",
+        "details": "8192-byte cap, active key ID SHA256 raw key, <=64 sorted unique revoked IDs; no manifest key trust."
+      },
+      "zh-CN": {
+        "summary": "构造明确配置的精确策略。",
+        "details": "8192字节、活动公钥SHA256 key ID、<=64排序撤销；不从清单取得信任。"
+      }
+    },
+    {
+      "id": "wang-pc-installer-trust::function:IsPublisherTrustPolicyShape",
+      "en": {
+        "summary": "Revalidate canonical policy shape and digest.",
+        "details": "Detect mutable list changes, not a durable trust root."
+      },
+      "zh-CN": {
+        "summary": "复验规范策略形状和哈希。",
+        "details": "检测列表变更，不是持久信任根。"
+      }
+    },
+    {
+      "id": "wang-pc-installer-trust::function:ParsePublisherTrustPolicy",
+      "en": {
+        "summary": "Parse only exact canonical policy bytes.",
+        "details": "Bounded strict revision/count/key ID and exact canonical reconstruction; caller must independently authorize policy."
+      },
+      "zh-CN": {
+        "summary": "仅解析精确规范策略正文。",
+        "details": "有界严格版本、计数、key ID与规范复建；调用方须独立授权。"
+      }
+    },
+    {
+      "id": "wang-pc-installer-trust::function:VerifyManifestSignature",
+      "en": {
+        "summary": "Verify manifest with actual Ed25519 and explicit audience policy.",
+        "details": "Check shape/revision/identity/minimum version/active key/revocation, raw signature and exact domain transcript. No apply or automatic key trust."
+      },
+      "zh-CN": {
+        "summary": "真实Ed25519与明确受众策略验签。",
+        "details": "形状、版本、身份、下限、活动key、撤销、签名与精确领域正文；不执行、不自动信任。"
+      }
+    }
+  ]
+}
