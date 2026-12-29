@@ -115,3 +115,20 @@ launch mounted executable; mount tests only separately approved exact owned
 image at disposable mountpoint and exact detach.
 
 [中文](README-CN.md) | [English API](docs/api/en/index.html) | [中文 API](docs/api/zh-CN/index.html)
+
+### Exact cold signed-package consumer
+
+At public source `8bc789c7e7400430929e6e70ec7f529a6f19cfcb`, fresh named
+acquisition selected all four typed rows (installer root, dmg, trust,
+dmg/signed), same repository/commit. Lock unchanged SHA256
+`ccbb823bf240beae024cba46948f76223424b56fbe1209a6f76deedc2a38fbfa`.
+Explicit stock0 strict12/376/65, clean HOME/Git-only PATH for acquisition
+custody, actual Mac arm64 cold Mach-O SHA256
+`4a4ca7d5e26fd3c5e31318e0683c911ae8167d62e0a2295de3eed583b70bb85f`.
+Actual cold native runtime empty PATH passed same positive and all rejection
+assertions and produced a byte-identical image
+`0bc17f5600383d5f027425fd6b91c603d762e8a3c17159a3044b07b1ce49d788`
+to already independently mounted direct-source image; no duplicate mount,
+no app execution or install. Deterministic locked API Check 8 entries/6
+curated exact direct-source entries, provenance inventory SHA256
+`6155f7ecfcf5edba84756957099fdd043ea5c8ce2e11f11981a3d1cca82488fe`.

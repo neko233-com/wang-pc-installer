@@ -15,3 +15,5 @@ description: Create bounded macOS arm64 AOT DMG from exact independently signed 
 - Never silently set `CWANG=1` or retry using a hosted toolchain after a stock failure. Unset transitional behavior or a link-only artifact is not proof of stock native execution. Report unsupported targets and actual gaps honestly.
 - `CWANG=1` is restricted to an explicitly selected user-supplied foreign C ABI, dynamic library or external provider. Current official adapters that still need a separately supplied archive may have explicitly selected `CWANG=1` transitional compatibility receipts only; this is not final/default acceptance. Keep exact pins and do not broaden runtime/platform claims.
 <!-- /wang-cwang-policy:v2 -->
+
+- Exact cold source8bc789c7: four same-repo typed v3 rows, unchanged lock `ccbb823bf240beae024cba46948f76223424b56fbe1209a6f76deedc2a38fbfa`, strict12/376/65, actual Mac arm64 empty PATH cold native all positive/negative and byte-identical image to independently mounted direct-source receipt, API8/6 exact deterministic locked projection. No duplicate mount/execution/install.
