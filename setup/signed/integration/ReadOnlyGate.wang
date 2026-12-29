@@ -1,0 +1,2 @@
+import "Probe.wang" as probe;
+@Test fn SignedFixtureStream() { AssertEq(probe.Run("fixtures"),0); }

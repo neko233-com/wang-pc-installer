@@ -11,6 +11,8 @@ return 1, including double-click and legacy ARP. No mutation or launch is dispat
 The old implementation is retained dormant; a valid-looking v1 receipt is not ownership authority.
 This is not an MSI replacement or a verified lifecycle at this revision.
 
+独立的双签名原始容器只读审验与 StageOnly 计划见 [signed](signed/README-CN.md) / [English](signed/README.md)，仍不提供安装或激活。
+
 ## 构建
 
 需要 Wang 1.0.10：

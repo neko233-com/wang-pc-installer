@@ -1,0 +1,8 @@
+[package]
+name = "wang-pc-installer-signed-setup"
+version = "0.1.0"
+entry = "src/Lib.wang"
+description = "Read-only publisher-verified raw WPCI setup stage preview"
+[dependencies]
+installer = { git = "https://github.com/neko233-com/wang-pc-installer", branch = "main" }
+trust = { git_package = { origin = "https://github.com/neko233-com/wang-pc-installer", branch = "main", subdir = "trust" } }

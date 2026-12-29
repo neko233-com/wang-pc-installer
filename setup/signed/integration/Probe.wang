@@ -1,0 +1,33 @@
+import "../src/Lib.wang" as setup;
+import "Golden.wang" as g;
+import installer;
+fn verify(path:string,container:string,csha:string,csig:string,candidate:string,msha:string,msig:string,anchorSha:string,revision:int64,occupied:bool,floor:bool)->setup.SetupCheck{
+    const observations:List<installer.FileObservation> = List.New();
+    var kind="missing";if(occupied){kind="file";}
+    observations.Push(new installer.FileObservation{Path:"App.exe",Kind:kind,Size:0,Sha256:""});
+    observations.Push(new installer.FileObservation{Path:"Data/empty.bin",Kind:"missing",Size:0,Sha256:""});
+    observations.Push(new installer.FileObservation{Path:"Data/window.bin",Kind:"missing",Size:0,Sha256:""});
+    const receipt=installer.ReceiptPreviewText(installer.EmptyReceipt(0));
+    var anchor=g.Anchor;if(floor){anchor=g.FloorAnchor;}
+    return setup.VerifyRawSetupStage(path,container,csha,csig,candidate,msha,msig,anchor,anchorSha,revision,g.KeyId,receipt,Crypto.Sha256(receipt),0,observations);
+}
+fn check(r:setup.SetupCheck,error:string)->bool{return !r.Ok&&r.Error==error&&!r.WholePayloadVerified&&!r.OwnershipVerified&&!r.ExecutionSupported&&!r.ProtectedCommitSupported;}
+pub fn Run(dir:string)->int32{
+    const p=dir+"/valid.bin";
+    if(setup.CanonicalRawSetupRecipe(g.Candidate)!=g.Recipe){Io.Println("recipe");return 1;}
+    const valid=verify(p,g.ValidManifest,g.ValidSha,g.ValidSignature,g.Candidate,g.CandidateSha,g.CandidateSignature,g.AnchorSha,7,false,false);
+    if(!valid.Ok||!valid.WholePayloadVerified||valid.OwnershipVerified||valid.ExecutionSupported||valid.ProtectedCommitSupported||valid.PayloadSha256!=g.ValidPayloadSha||valid.StageSteps.Len()!=3){Io.Println("valid "+valid.Error+" "+valid.Status+" "+valid.PayloadSha256);return 2;}
+    if(!check(verify(dir+"/tamper.bin",g.ValidManifest,g.ValidSha,g.ValidSignature,g.Candidate,g.CandidateSha,g.CandidateSignature,g.AnchorSha,7,false,false),"container_digest")){return 3;}
+    if(!check(verify(dir+"/table.bin",g.TableManifest,g.TableSha,g.TableSignature,g.Candidate,g.CandidateSha,g.CandidateSignature,g.AnchorSha,7,false,false),"table_path")){return 4;}
+    if(!check(verify(dir+"/identity.bin",g.IdentityManifest,g.IdentitySha,g.IdentitySignature,g.Candidate,g.CandidateSha,g.CandidateSignature,g.AnchorSha,7,false,false),"metadata_identity")){return 5;}
+    if(!check(verify(dir+"/legacy.bin",g.LegacyManifest,g.LegacySha,g.LegacySignature,g.Candidate,g.CandidateSha,g.CandidateSignature,g.AnchorSha,7,false,false),"file_digest")){return 6;}
+    if(!check(verify(dir+"/compressed.bin",g.CompressedManifest,g.CompressedSha,g.CompressedSignature,g.Candidate,g.CandidateSha,g.CandidateSignature,g.AnchorSha,7,false,false),"compression_unsupported")){return 7;}
+    if(!check(verify(p,g.ValidManifest,g.ValidSha,g.ValidSignature,g.WrongCandidate,g.WrongCandidateSha,g.WrongCandidateSignature,g.AnchorSha,7,false,false),"file_digest")){return 8;}
+    if(!check(verify(p,g.ValidManifest,g.ValidSha,g.ValidSignature,g.Candidate,g.CandidateSha,g.CandidateSignature,g.AnchorSha,8,false,false),"expected_scope")){return 9;}
+    if(!check(verify(p,g.ValidManifest,g.ValidSha,g.ValidSignature,g.Candidate,g.CandidateSha,g.CandidateSignature,g.AnchorSha,7,true,false),"occupied_observation")){return 10;}
+    if(!check(verify(p,g.ValidManifest,g.ValidSha,g.ValidSignature,g.Candidate,g.CandidateSha,g.CandidateSignature,g.FloorAnchorSha,7,false,true),"version_below_floor")){return 11;}
+    if(!check(verify(p,g.ValidManifest,g.ValidSha,g.CandidateSignature,g.Candidate,g.CandidateSha,g.CandidateSignature,g.AnchorSha,7,false,false),"signature_mismatch")){return 12;}
+    if(!check(verify(p,g.ValidManifest,g.ValidSha,g.ValidSignature,g.Candidate,g.CandidateSha,g.ValidSignature,g.AnchorSha,7,false,false),"stage_signature_mismatch")){return 13;}
+    Io.Println("Verified raw setup stage read-only "+valid.ContainerSha256+" "+valid.PayloadSha256+" "+valid.StagePlanSha256+" cases=12");
+    return 0;
+}

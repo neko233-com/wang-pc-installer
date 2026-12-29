@@ -1,0 +1,2 @@
+import "Probe.wang" as probe;
+fn main()->int32{return probe.Run(Os.Args().Get(0));}

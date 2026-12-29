@@ -1,0 +1,142 @@
+// Raw-only WPCI v1 verification and read-only stage preview. No execution.
+import installer;
+import trust;
+import fs;
+import binary;
+const MaximumContainer:int64=16777216;
+const Window:int32=262144;
+pub class SetupCheck {
+    readonly Ok:bool; readonly Error:string; readonly Status:string;
+    readonly ContainerManifestSha256:string; readonly CandidateManifestSha256:string;
+    readonly AnchorSha256:string; readonly ContainerSha256:string;
+    readonly PayloadSha256:string; readonly StagePlanSha256:string;
+    readonly StageSteps:List<string>; readonly ContainerBytes:int64;
+    readonly WholePayloadVerified:bool; readonly OwnershipVerified:bool;
+    readonly ExecutionSupported:bool; readonly ProtectedCommitSupported:bool;
+}
+fn reject(code:string)->SetupCheck {
+    return new SetupCheck{Ok:false,Error:code,Status:"refused",ContainerManifestSha256:"",CandidateManifestSha256:"",AnchorSha256:"",ContainerSha256:"",PayloadSha256:"",StagePlanSha256:"",StageSteps:List.New(),ContainerBytes:0,WholePayloadVerified:false,OwnershipVerified:false,ExecutionSupported:false,ProtectedCommitSupported:false};
+}
+// Exact minimal metadata profile. The whole container signature authenticates
+// every metadata byte; this subset deliberately has no legacy migrations or
+// independently chosen registry/shortcut identities. Never applied here.
+pub fn CanonicalRawSetupRecipe(candidateCanonical:string)->string{
+    const m=installer.ParseCanonicalManifest(candidateCanonical);
+    if(!m.Ok||m.Target!="windows-x64"||m.Scope!="user"||m.ArtifactKind!="AOT"||m.EntryPath.Contains("/")||m.TotalBytes>MaximumContainer||m.Files.Len()>128){return "";}
+    const id=m.ProductId;
+    var text="wang-pc-setup-recipe/1\nproduct\t"+id+"\nname\t"+id+"\nversion\t"+m.Version+"\npublisher\t"+id+"\ndescription\t\nexe\t"+m.EntryPath+"\nicon\t\ninstall_dir\t"+id+"\nshortcut\t"+id+"\nreg_root\tSoftware\\"+id+"\\"+id+"\ncapability_name\t"+id+"\nprog_id\tcom."+id+".file\next\t.dat\nassoc_desc\t"+id+"\nlegacy_prog_id\t\nlegacy_uninstall_key\t\nlegacy_ext\t\n";
+    for i in 0..m.Files.Len(){
+        const path=m.Files.Get(i).Path;const parts=path.Split("/");
+        if(path.ToLower()=="container/setup.exe"){return "";}
+        for j in 0..parts.Len(){const lower=parts.Get(j).ToLower();if(lower=="uninstall.exe"||lower=="uninstall.wpc"){return "";}}
+        text+="file\t"+path+"\n";
+    }
+    if(text.Len()>65536){return "";}
+    return text;
+}
+class RawFile {
+    readonly Size:int64; readonly LegacySha256:string;
+}
+fn start(size:int64)->int64{const r=Crypto.Sha256Begin(size);return Result.UnwrapOr(r,0 as int64);}
+fn append(handle:int64,offset:int64,data:bytes)->bool {
+    const r=Crypto.Sha256Append(handle,offset,data);
+    return Result.IsOk(r)&&Result.UnwrapOr(r,-1 as int64)==offset+(data.Len() as int64);
+}
+fn digest(handle:int64)->string{return Result.UnwrapOr(Crypto.Sha256Finish(handle),"");}
+class Reader {
+    private readonly input:int64;private readonly size:int64;private readonly expectedContainer:string;
+    private readonly candidate:installer.Manifest;private readonly recipe:string;
+    private whole:int64;private legacyPayload:int64;private payloadRaw:int64;private rawFile:int64;private legacyFile:int64;
+    private offset:int64;private legacyOffset:int64;private payloadOffset:int64;private payloadEnd:int64;
+    fn cleanup(){
+        if(self.whole>0){Crypto.Sha256Abort(self.whole);self.whole=0;}
+        if(self.legacyPayload>0){Crypto.Sha256Abort(self.legacyPayload);self.legacyPayload=0;}
+        if(self.payloadRaw>0){Crypto.Sha256Abort(self.payloadRaw);self.payloadRaw=0;}
+        if(self.rawFile>0){Crypto.Sha256Abort(self.rawFile);self.rawFile=0;}
+        if(self.legacyFile>0){Crypto.Sha256Abort(self.legacyFile);self.legacyFile=0;}
+    }
+    fn read(at:int64,n:int32)->bytes{
+        if(n<1||n>Window||at<0||at>self.size||n as int64>self.size-at){return Bytes.New(0);}
+        const r=fs.read_byte_reader_range(self.input,at,n as int64);if(!Result.IsOk(r)){return Bytes.New(0);}
+        const b=Result.UnwrapOr(r,Bytes.New(0));if(b.Len()!=n){return Bytes.New(0);}return b;
+    }
+    fn take(n:int32,payload:bool)->bytes{
+        if(payload&&(self.offset<self.payloadOffset||self.offset>self.payloadEnd||n as int64>self.payloadEnd-self.offset)){return Bytes.New(0);}
+        const b=self.read(self.offset,n);if(b.Len()!=n||!append(self.whole,self.offset,b)){return Bytes.New(0);}
+        if(payload){
+            const h=Crypto.HexEncode(b).AsBytes();
+            if(!append(self.legacyPayload,self.legacyOffset,h)||!append(self.payloadRaw,self.offset-self.payloadOffset,b)){return Bytes.New(0);}
+            self.legacyOffset+=h.Len() as int64;
+        }
+        self.offset+=n as int64;return b;
+    }
+    fn run()->string{
+        const tail=self.read(self.size-56,56);if(tail.Len()!=56||tail.Slice(0,8).AsString()!="WPCISET1"){return "footer";}
+        const payloadAt=binary.read_signed_le(tail,8,8);const payloadSize=binary.read_signed_le(tail,16,8);
+        if(payloadAt<64||payloadSize<24||payloadAt>self.size-56||payloadSize!=self.size-56-payloadAt){return "footer_bounds";}
+        self.payloadOffset=payloadAt;self.payloadEnd=payloadAt+payloadSize;
+        self.whole=start(self.size);self.legacyPayload=start(payloadSize*2);self.payloadRaw=start(payloadSize);
+        if(self.whole==0||self.legacyPayload==0||self.payloadRaw==0){return "digest_open";}
+        while(self.offset<payloadAt){
+            var n=Window;if(payloadAt-self.offset<n as int64){n=(payloadAt-self.offset) as int32;}
+            if(self.take(n,false).Len()!=n){return "stub_read";}
+        }
+        const head=self.take(16,true);if(head.Len()!=16||head.Slice(0,8).AsString()!="WPCIPAY1"||binary.read_le(head,8,4)!=1){return "payload_header";}
+        const metaLen=binary.read_le(head,12,4);if(metaLen!=self.recipe.AsBytes().Len() as int64||metaLen>65536){return "metadata_size";}
+        const meta=self.take(metaLen as int32,true);if(meta.Len()!=metaLen as int32||Crypto.HexEncode(meta)!=Crypto.HexEncode(self.recipe.AsBytes())){return "metadata_identity";}
+        const count=self.take(4,true);if(count.Len()!=4||binary.read_le(count,0,4)!=self.candidate.Files.Len() as int64){return "table_count";}
+        const files:List<RawFile> = List.New();
+        for i in 0..self.candidate.Files.Len(){
+            const f=self.candidate.Files.Get(i);const nameLength=self.take(4,true);if(nameLength.Len()!=4){return "table_length";}
+            const n=binary.read_le(nameLength,0,4);if(n<1||n>240||n!=f.Path.AsBytes().Len() as int64){return "table_path";}
+            const name=self.take(n as int32,true);if(name.Len()!=n as int32||Crypto.HexEncode(name)!=Crypto.HexEncode(f.Path.AsBytes())){return "table_path";}
+            const row=self.take(52,true);if(row.Len()!=52){return "table_row";}
+            const raw=binary.read_signed_le(row,0,8);const stored=binary.read_signed_le(row,8,8);
+            if(binary.read_le(row,16,4)!=0){return "compression_unsupported";}
+            if(raw!=f.Size||stored!=raw||raw<0||raw>MaximumContainer){return "table_size";}
+            files.Push(new RawFile{Size:raw,LegacySha256:Crypto.HexEncode(row.Slice(20,52))});
+        }
+        for i in 0..files.Len(){
+            const f=files.Get(i);self.rawFile=start(f.Size);self.legacyFile=start(f.Size*2);if(self.rawFile==0||self.legacyFile==0){return "file_digest_open";}
+            var at:int64=0;
+            while(at<f.Size){
+                var n=Window;if(f.Size-at<n as int64){n=(f.Size-at) as int32;}
+                const b=self.take(n,true);if(b.Len()!=n||!append(self.rawFile,at,b)||!append(self.legacyFile,at*2,Crypto.HexEncode(b).AsBytes())){return "file_read";}
+                at+=n as int64;
+            }
+            const rawSha=digest(self.rawFile);self.rawFile=0;const legacySha=digest(self.legacyFile);self.legacyFile=0;
+            if(rawSha!=self.candidate.Files.Get(i).Sha256||legacySha!=f.LegacySha256){return "file_digest";}
+        }
+        if(self.offset!=self.payloadEnd){return "payload_extent";}
+        const legacy=digest(self.legacyPayload);self.legacyPayload=0;
+        if(legacy!=Crypto.HexEncode(tail.Slice(24,56))){return "payload_legacy_digest";}
+        const raw=digest(self.payloadRaw);self.payloadRaw=0;if(raw.Len()!=64){return "payload_digest";}
+        const final=self.take(56,false);if(final.Len()!=56||Crypto.HexEncode(final)!=Crypto.HexEncode(tail)||self.offset!=self.size){return "footer_changed";}
+        const container=digest(self.whole);self.whole=0;
+        if(container!=self.expectedContainer){return "container_digest";}
+        return raw;
+    }
+}
+// Read-only verifier. Inputs (anchor and expected SHA values, absent receipt,
+// observations) come from independent authority; this function cannot attest
+// filesystem ownership or protect them. It only prepares the exact stage plan.
+pub fn VerifyRawSetupStage(path:string,containerCanonical:string,expectedContainerManifestSha256:string,containerSignature:string,candidateCanonical:string,expectedCandidateManifestSha256:string,candidateSignature:string,anchorCanonical:string,expectedAnchorSha256:string,expectedRevision:int64,keyId:string,receiptCanonical:string,expectedReceiptSha256:string,expectedReceiptRevision:int64,observations:List<installer.FileObservation>)->SetupCheck{
+    const c=installer.ParseCanonicalManifest(containerCanonical);const m=installer.ParseCanonicalManifest(candidateCanonical);const a=trust.ParseTrustAnchor(anchorCanonical);
+    if(!a.Ok||a.Sha256!=expectedAnchorSha256||a.Revision!=expectedRevision||!c.Ok||!m.Ok||c.Sha256!=expectedContainerManifestSha256||m.Sha256!=expectedCandidateManifestSha256){return reject("expected_scope");}
+    if(c.Files.Len()!=1||c.EntryPath!="Container/Setup.exe"||c.Files.Get(0).Path!=c.EntryPath||c.TotalBytes<120||c.TotalBytes>MaximumContainer||c.ProductId!=m.ProductId||c.Version!=m.Version||c.Target!="windows-x64"||c.Scope!="user"||c.ArtifactKind!="AOT"){return reject("container_scope");}
+    const recipe=CanonicalRawSetupRecipe(candidateCanonical);if(recipe==""){return reject("candidate_scope");}
+    const policy=trust.ParsePublisherTrustPolicy(a.PolicyCanonical);
+    const cv=trust.VerifyManifestSignature(c,policy,expectedRevision,keyId,containerSignature);if(!cv.Verified){return reject(cv.Error);}
+    const read=installer.ParseReceiptText(receiptCanonical);if(!read.Ok||read.Receipt.Present){return reject("new_install_only");}
+    for i in 0..observations.Len(){if(observations.Get(i).Kind!="missing"){return reject("occupied_observation");}}
+    const plan=trust.PrepareGenerationStage("install",receiptCanonical,expectedReceiptSha256,expectedReceiptRevision,anchorCanonical,expectedAnchorSha256,candidateCanonical,keyId,candidateSignature,observations);
+    if(!plan.Ok||!plan.StageRequired||plan.ExecutionSupported||plan.ProtectedCommitSupported){return reject("stage_"+plan.Error);}
+    const opened=fs.open_byte_reader(path);if(!Result.IsOk(opened)){return reject("reader_open");}
+    const handle=Result.UnwrapOr(opened,0 as int64);const before=fs.byte_reader_size(handle);
+    if(!Result.IsOk(before)||Result.UnwrapOr(before,-1 as int64)!=c.TotalBytes){fs.close_byte_reader(handle);return reject("container_size");}
+    const reader=new Reader{input:handle,size:c.TotalBytes,expectedContainer:c.Files.Get(0).Sha256,candidate:m,recipe:recipe,whole:0,legacyPayload:0,payloadRaw:0,rawFile:0,legacyFile:0,offset:0,legacyOffset:0,payloadOffset:0,payloadEnd:0};
+    const result=reader.run();reader.cleanup();const after=fs.byte_reader_size(handle);const closed=fs.close_byte_reader(handle);
+    if(!Result.IsOk(after)||Result.UnwrapOr(after,-1 as int64)!=c.TotalBytes||!Result.IsOk(closed)){return reject("reader_close_or_size");}
+    if(result.Len()!=64){return reject(result);}
+    return new SetupCheck{Ok:true,Error:"",Status:"verified_raw_setup_stage_dry_run",ContainerManifestSha256:c.Sha256,CandidateManifestSha256:m.Sha256,AnchorSha256:a.Sha256,ContainerSha256:c.Files.Get(0).Sha256,PayloadSha256:result,StagePlanSha256:plan.Sha256,StageSteps:plan.Steps,ContainerBytes:c.TotalBytes,WholePayloadVerified:true,OwnershipVerified:false,ExecutionSupported:false,ProtectedCommitSupported:false};
+}
