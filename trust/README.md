@@ -54,7 +54,7 @@ physical x64 throughput). Strict5/134/28. Manifest SHA256
 transcript SHA256 `b4c16acb7be79e38d583454df25df57c4d82b053a2d8bd539d7f7bf6191d44ca`;
 policy SHA256 `aa8769c395b9b22e7ae9a547bfb874e1bff60a3191374b5fefa284ef24e6e04e`.
 Linux is development/provider test only, no Linux installer target. Native
-Mac/Win64 official Ed provider not yet supported at current compiler; no
+Mac/Win64 official Ed provider was not supported by that historical compiler; no
 hosted fallback, don't couple root CLI to missing native provider.
 
     CWANG=0 wang check .
@@ -89,3 +89,20 @@ above. No native cold execution or installation was performed.
 The locked child projection passed deterministic `--check`; all six
 bilingual public entries exactly match the direct-source inventory (locked
 inventory SHA-256 `d0e5af2e25430ef542c9a3664d1fadbe14c3f746d6bd7667994cd70a22317986`).
+
+### Actual stock macOS arm64 trust follow-up
+
+The exact locked source fixture above (root+trust 922d638647533e0baa2ac96aa297a2954d64e647,
+unchanged lock `c5f21498b29189edc1eabe40b3c7ec8562887feb0ed14c5ef94be3b0a9c110dd`)
+now builds and runs natively on Mac arm64, using compiler-owned official
+Ed25519 provider from public Wang core `495e8e7f`, frozen compiler SHA256
+`13d2b4c4cded37d5eb0b22e5f315c7496b8c3f7ef8d158d824357cf8a46dfec4`.
+Explicit stock0, strict 5/134/28, clean HOME/Git-only PATH for custody,
+no external native compiler/library; Mach-O SHA256
+`c24cdba2727eceb9273ebcc5cf2d341447bc5a79ebef81c732f4f94420072b57`.
+Actual runtime with empty PATH verified the same independent public
+signature and all existing negative crypto/policy cases, ExecutionSupported=false.
+This fixture's manifest audience is Windows x64; host is Mac arm64,
+not Windows execution or macOS installation. Native macOS x64/Windows
+installer trust acceptance separate, no protected trust store mutation,
+signing or installer apply.

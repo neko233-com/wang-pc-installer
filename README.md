@@ -174,4 +174,4 @@ filesystem generator; actual stock0 Mac native, independent read-only fsck
 and mount verified four exact files/modes including empty and detached.
 No app execution. Managed install and broader filesystem remain pending.
 
-[Publisher trust child](trust/README.md): actual explicit externally provisioned Ed25519 policy and real verification, stock0 VM/WBC and Linux amd64 target positive/negative proof. Root shape-only CLI remains no verification/apply (native Mac/Win official provider pending). No trust store or transaction mutation.
+[Publisher trust child](trust/README.md): actual explicit externally provisioned Ed25519 policy and real verification, stock0 VM/WBC, Linux amd64 target and actual Mac arm64 cold positive/negative proof (native Mac x64/Windows installer trust acceptance separate). Root shape-only CLI remains no verification/apply. No trust store or transaction mutation.
