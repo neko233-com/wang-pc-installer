@@ -1,6 +1,6 @@
 # wang-pc-installer-msi
 
-Pure typed MSI plan and real CAB bytes only. No MSI/database authoring or install/reboot yet. Tests synthetic, no production identities, no user filesystem or registry changes. Use explicit stock0; independent Python/libarchive are maintainers’ fixture tools, not dependencies. Preserve root signed custody and separate owners; do not alter root files without coordination.
+Read `.agents/skills/wang-pc-installer-msi/SKILL.md` for exact typed plan, CAB, WMSI1/2 and separate maintainer proof boundaries. Pure authoring plan and CAB are not executable MSI; physical Windows COM/NTFS reference is not Wang-native provider acceptance. Never install synthetic fixtures, use production identities, change user files/registry or reboot. Use explicit stock0; independent maintainer Python/libarchive/COM/PInvoke are not user build/runtime dependencies. Preserve root signed custody and separate owners; do not alter root files without coordination.
 
 <!-- wang-cwang-policy:v2 -->
 ## Native dependency policy
