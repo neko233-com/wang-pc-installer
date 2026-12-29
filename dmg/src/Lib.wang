@@ -49,8 +49,17 @@ fn makeMetadata(raw:bytes,variant:string)->UdifMetadata{
     const sectors=(size/SectorBytes) as int64;const rawSha=Crypto.Sha256Hex(Crypto.HexEncode(raw));const crc=checksum.crc32(raw);
     const regions:List<RawRegion> = List.New();if(apm){const parsed=apmRegions(raw);if(parsed.Len()<2){return badMetadata();}for i in 0..parsed.Len(){const item=parsed.Get(i);regions.Push(new RawRegion{Start:item.Start,Count:item.Count,Descriptor:item.Descriptor,Name:item.Name});}}
     else{regions.Push(new RawRegion{Start:0,Count:sectors as int32,Descriptor:4294967294,Name:"whole disk (unknown partition : 0)"});}
+    const values:List<int64> = List.New();
+    for i in 0..regions.Len(){const region=regions.Get(i);var regionCrc=crc;if(apm){const state=checksum.new_crc32();if(!state.write_window(raw,region.Start*512,region.Count*512)){return badMetadata();}regionCrc=state.sum();}values.Push(regionCrc);}
+    return emitMetadata(size,variant,rawSha,crc,regions,values);
+}
+// Format exact canonical tail from already supplied region/data residues and
+// raw hash. Callers distinguish formatting from actual byte verification.
+fn emitMetadata(size:int32,variant:string,rawSha:string,crc:int64,regions:List<RawRegion>,values:List<int64>)->UdifMetadata{
+    const variantId=variantCode(variant);if(variantId==0||size<512||size%512!=0||regions.Len()!=values.Len()){return badMetadata();}
+    const sectors=(size/SectorBytes) as int64;const apm=variant=="apm-device";
     const crcBytes=Bytes.New(regions.Len()*4);var resources="";
-    for i in 0..regions.Len(){const region=regions.Get(i);var regionCrc=crc;if(apm){const state=checksum.new_crc32();if(!state.write_window(raw,region.Start*512,region.Count*512)){return badMetadata();}regionCrc=state.sum();}binary.write_be(crcBytes,i*4,4,regionCrc);
+    for i in 0..regions.Len(){const region=regions.Get(i);const regionCrc=values.Get(i);binary.write_be(crcBytes,i*4,4,regionCrc);
         const map=writeMap(region,regionCrc,apm);const encoded=baseenc.base64(true).encode(map);var id="0";if(apm){id=ToString(region.Descriptor);}
         resources+="<dict><key>Attributes</key><string>0x0050</string><key>CFName</key><string>"+region.Name+"</string><key>Data</key><data>"+encoded+"</data><key>ID</key><string>"+id+"</string><key>Name</key><string>"+region.Name+"</string></dict>";
     }
@@ -223,4 +232,106 @@ pub fn BuildManifestDmg(volumeName:string,canonicalManifest:string,payloads:List
     const raw=BuildHfsxRaw(volumeName,p.Entries);if(!raw.Ok){return bundleFail(raw.Error);}
     const image=BuildRawUdif(raw.Raw,"apm-device");if(!image.Info.Ok){return bundleFail(image.Info.Error);}
     return new BundleImage{Ok:true,Error:"",ManifestSha256:p.ManifestSha256,RawSha256:image.Info.RawSha256,ImageSha256:image.Info.ImageSha256,VerificationStatus:"payload_integrity_only",Data:image.Data};
+}
+
+// Large bounded HFSX recipe, no payload/image allocation and no publication.
+// Fixed 16MiB volume plus 64-sector APM; existing tiny writer unchanged.
+const StreamVolumeBlocks:int32=4096;
+const StreamPayloadLimit:int64=12582912;
+const StreamWindowBytes:int32=262144;
+class StreamNode { readonly Parent:int32; readonly Name:string; readonly Directory:bool; readonly Executable:bool; readonly Path:string; readonly Size:int32; readonly Sha256:string; }
+pub class HfsStreamFile { readonly Path:string; readonly RawOffset:int64; readonly Size:int64; readonly AllocatedBytes:int64; readonly ExpectedSha256:string; readonly Executable:bool; }
+pub class HfsStreamWindow { readonly Ok:bool; readonly Error:string; readonly Complete:bool; readonly FileOffset:int64; readonly RawOffset:int64; readonly Length:int32; }
+pub class HfsStreamPlan { readonly Ok:bool; readonly Error:string; readonly ManifestSha256:string; readonly LayoutSha256:string; readonly VolumeBytes:int64; readonly RawBytes:int64; readonly ImageBytes:int64; readonly UdifTailBytes:int32; readonly PayloadBytes:int64; readonly WindowBytes:int32; readonly MetadataPrefix:bytes; readonly MetadataPrefixSha256:string; readonly UsedDataEnd:int64; readonly AlternateHeaderOffset:int64; readonly AlternateHeader:bytes; readonly AlternateHeaderSha256:string; readonly Files:List<HfsStreamFile>; readonly WholePayloadVerified:bool; readonly PublicationSupported:bool; }
+fn streamFail(code:string)->HfsStreamPlan{return new HfsStreamPlan{Ok:false,Error:code,ManifestSha256:"",LayoutSha256:"",VolumeBytes:0,RawBytes:0,ImageBytes:0,UdifTailBytes:0,PayloadBytes:0,WindowBytes:0,MetadataPrefix:Bytes.New(0),MetadataPrefixSha256:"",UsedDataEnd:0,AlternateHeaderOffset:0,AlternateHeader:Bytes.New(0),AlternateHeaderSha256:"",Files:List.New(),WholePayloadVerified:false,PublicationSupported:false};}
+fn streamWindowFail(code:string)->HfsStreamWindow{return new HfsStreamWindow{Ok:false,Error:code,Complete:false,FileOffset:0,RawOffset:0,Length:0};}
+fn streamDigest(s:string)->bool{if(s.Len()!=64){return false;}const b=s.AsBytes();for i in 0..b.Len(){if(!((b[i]>=48&&b[i]<=57)||(b[i]>=97&&b[i]<=102))){return false;}}return true;}
+// Deterministic next payload window over one rederived recipe. Empty file
+// has no raw extent; no read, digest verification or writer side effect.
+pub fn NextHfsStreamWindow(file:HfsStreamFile,offset:int64)->HfsStreamWindow{
+    const end=(HfsStart+HfsBlock*StreamVolumeBlocks-1024) as int64;const minimum=(HfsStart+19*HfsBlock) as int64;
+    if(!installer.IsPortablePackagePath(file.Path)||!streamDigest(file.ExpectedSha256)||file.Size<0||file.Size>StreamPayloadLimit||offset<0||offset>file.Size){return streamWindowFail("file_scope");}
+    const allocated=((file.Size+4095)/4096)*4096;if(file.AllocatedBytes!=allocated){return streamWindowFail("extent_shape");}
+    if(file.Size==0){if(file.RawOffset!=0){return streamWindowFail("empty_extent");}return new HfsStreamWindow{Ok:true,Error:"",Complete:true,FileOffset:0,RawOffset:0,Length:0};}
+    if(file.RawOffset<minimum||file.RawOffset%4096!=0||file.RawOffset>end||allocated>end-file.RawOffset){return streamWindowFail("extent_scope");}
+    var length=file.Size-offset;if(length>StreamWindowBytes as int64){length=StreamWindowBytes as int64;}
+    return new HfsStreamWindow{Ok:true,Error:"",Complete:offset==file.Size,FileOffset:offset,RawOffset:file.RawOffset+offset,Length:length as int32};
+}
+// Canonical root manifest scope only, NOT publisher verification or payload
+// validation. Metadata prefix covers APM and all metadata blocks. Caller
+// emits file extents sequentially, zeros for block padding/free space, exact
+// alternate header at its offset and final reserved zeros. No 16MiB buffer.
+pub fn PlanManifestHfsx16(volumeName:string,canonicalManifest:string)->HfsStreamPlan{
+    const m=installer.ParseCanonicalManifest(canonicalManifest);
+    if(!m.Ok||!m.Target.StartsWith("macos-")||m.ArtifactKind!="AOT"||m.TotalBytes>StreamPayloadLimit||m.Files.Len()>32||!hfsName(volumeName)||volumeName.Len()>31){return streamFail("manifest_scope");}
+    const bundle=m.EntryPath.Split("/").Get(0);const prefix=bundle+"/Contents/";const infoPath=prefix+"Info.plist";
+    const tree:List<StreamNode> = List.New();const directories:Map<string,int32> = Map.New();var sawInfo=false;var sawEntry=false;var fileCount:int32=0;var folderCount:int32=0;
+    for i in 0..m.Files.Len(){
+        const f=m.Files.Get(i);if(!f.Path.StartsWith(prefix)||f.Size<0||f.Size>StreamPayloadLimit){return streamFail("bundle_path_or_size");}
+        const parts=f.Path.Split("/");if(parts.Len()<3){return streamFail("bundle_path");}
+        var parent:int32=-1;var current="";
+        for j in 0..parts.Len()-1{
+            const name=parts.Get(j);if(!hfsName(name)){return streamFail("invalid_name");}if(j>0){current+="/";}current+=name;
+            if(directories.Has(current)){parent=directories.Get(current);}
+            else{if(tree.Len()>=32){return streamFail("entry_limit");}const next=tree.Len();tree.Push(new StreamNode{Parent:parent,Name:name,Directory:true,Executable:false,Path:current,Size:0,Sha256:""});directories.Set(current,next);parent=next;folderCount+=1;}
+        }
+        const leaf=parts.Get(parts.Len()-1);if(tree.Len()>=32||!hfsName(leaf)){return streamFail("entry_limit_or_name");}
+        const executable=f.Path==m.EntryPath;if(executable){if(f.Size==0){return streamFail("empty_entry");}sawEntry=true;}if(f.Path==infoPath){if(f.Size==0){return streamFail("empty_info");}sawInfo=true;}
+        tree.Push(new StreamNode{Parent:parent,Name:leaf,Directory:false,Executable:executable,Path:f.Path,Size:f.Size as int32,Sha256:f.Sha256});fileCount+=1;
+    }
+    if(!sawInfo||!sawEntry){return streamFail("missing_bundle_entry_or_info");}
+    const volume=StreamVolumeBlocks*HfsBlock;const rawBytes=HfsStart+volume;const raw=Bytes.New(HfsStart+19*HfsBlock);
+    binary.write_be(raw,0,2,17746);binary.write_be(raw,2,2,512);binary.write_be(raw,4,4,(rawBytes/512) as int64);
+    hfsPartition(raw,1,1,63,"Apple","Apple_partition_map",3);hfsPartition(raw,2,64,StreamVolumeBlocks*8,volumeName,"Apple_HFSX",55);
+    const records:List<CatalogItem> = List.New();const files:List<HfsStreamFile> = List.New();var next:int32=19;
+    for i in -1..tree.Len(){
+        var parent:int32=1;var name=volumeName;var dir=true;var executable=false;var size:int32=0;var start:int32=0;var blocks:int32=0;
+        if(i>=0){const e=tree.Get(i);parent=hfsId(e.Parent);name=e.Name;dir=e.Directory;executable=e.Executable;size=e.Size;if(size>0){blocks=(size+HfsBlock-1)/HfsBlock;start=next;next+=blocks;if(next>=StreamVolumeBlocks-1){return streamFail("volume_capacity");}}
+            if(!dir){var offset:int64=0;if(blocks>0){offset=(HfsStart+start*HfsBlock) as int64;}files.Push(new HfsStreamFile{Path:e.Path,RawOffset:offset,Size:size as int64,AllocatedBytes:(blocks*HfsBlock) as int64,ExpectedSha256:e.Sha256,Executable:e.Executable});}
+        }
+        var children:int32=0;var subdirs:int32=0;if(dir){for j in 0..tree.Len(){const child=tree.Get(j);if(child.Parent==i){children+=1;if(child.Directory){subdirs+=1;}}}}
+        const id=hfsId(i);records.Push(new CatalogItem{ParentId:parent,Name:name,Record:hfsCatalogRecord(id,dir,executable,children,subdirs,size,start,blocks)});records.Push(new CatalogItem{ParentId:id,Name:"",Record:hfsThread(parent,name,dir)});
+    }
+    const used:List<bool> = List.New();for i in 0..records.Len(){used.Push(false);}
+    const v=HfsStart;const catalog=v+3*HfsBlock;hfsNodeHead(raw,v+2*HfsBlock,HfsBlock,0,10,0,2);hfsNodeHead(raw,catalog,HfsCatalogNode,records.Len(),516,188,6);
+    const leaf=catalog+HfsCatalogNode;raw[leaf+8]=255;raw[leaf+9]=1;binary.write_be(raw,leaf+10,2,records.Len() as int64);var offset:int32=14;
+    for i in 0..records.Len(){
+        var chosen:int32=-1;for j in 0..records.Len(){if(!used.Get(j)){if(chosen<0){chosen=j;}else{const a=records.Get(j);const b=records.Get(chosen);if(hfsCompare(a.ParentId,a.Name,b.ParentId,b.Name)<0){chosen=j;}}}}
+        if(chosen<0){return streamFail("catalog_order");}used.Set(chosen,true);const item=records.Get(chosen);const key=hfsKey(item.ParentId,item.Name);
+        if(offset+key.Len()+item.Record.Len()>HfsCatalogNode-2*(records.Len()+1)){return streamFail("catalog_capacity");}
+        binary.write_be(raw,leaf+HfsCatalogNode-2*(i+1),2,offset as int64);if(!binary.copy(raw,leaf+offset,key,0,key.Len())||!binary.copy(raw,leaf+offset+key.Len(),item.Record,0,item.Record.Len())){return streamFail("copy_failure");}offset+=key.Len()+item.Record.Len();
+    }
+    binary.write_be(raw,leaf+HfsCatalogNode-2*(records.Len()+1),2,offset as int64);
+    const bitmap=v+HfsBlock;for i in 0..next{const p=bitmap+i/8;var bit:int32=128;for j in 0..i%8{bit/=2;}raw[p]+=bit;}raw[bitmap+(StreamVolumeBlocks-1)/8]+=1;
+    const h=v+1024;binary.write_be(raw,h,2,18520);binary.write_be(raw,h+2,2,5);binary.write_be(raw,h+4,4,256);binary.write_be(raw,h+8,4,825241136);
+    binary.write_be(raw,h+16,4,HfsDate);binary.write_be(raw,h+20,4,HfsDate);binary.write_be(raw,h+28,4,HfsDate);binary.write_be(raw,h+32,4,fileCount as int64);binary.write_be(raw,h+36,4,folderCount as int64);
+    binary.write_be(raw,h+40,4,HfsBlock as int64);binary.write_be(raw,h+44,4,StreamVolumeBlocks as int64);binary.write_be(raw,h+48,4,(StreamVolumeBlocks-next-1) as int64);binary.write_be(raw,h+52,4,next as int64);
+    binary.write_be(raw,h+56,4,HfsBlock as int64);binary.write_be(raw,h+60,4,HfsBlock as int64);binary.write_be(raw,h+64,4,(16+tree.Len()) as int64);binary.write_be(raw,h+68,4,1);binary.write_be(raw,h+72,8,1);
+    hfsFork(raw,h+112,HfsBlock,1,1,HfsBlock);hfsFork(raw,h+192,HfsBlock,2,1,HfsBlock);hfsFork(raw,h+272,HfsCatalogNode*2,3,16,HfsCatalogNode*2);
+    const alternate=raw.Slice(h,h+512);const primarySha=Crypto.Sha256Hex(Crypto.HexEncode(raw));const alternateSha=Crypto.Sha256Hex(Crypto.HexEncode(alternate));
+    const usedEnd=(HfsStart+next*HfsBlock) as int64;const alternateOffset=(rawBytes-1024) as int64;
+    const placeholders:List<int64> = List.New();placeholders.Push(0);placeholders.Push(0);placeholders.Push(0);
+    const tailShape=emitMetadata(rawBytes,"apm-device","0000000000000000000000000000000000000000000000000000000000000000",0,streamApmRegions(),placeholders);
+    if(!tailShape.Ok||tailShape.Tail.Len()>8192){return streamFail("tail_shape");}const imageBytes=rawBytes+tailShape.Tail.Len();
+
+    var transcript="wang-pc-installer-hfsx16-recipe/1\n"+m.Sha256+"\n"+volumeName+"\n"+ToString(rawBytes)+"\n"+ToString(imageBytes)+"\n"+primarySha+"\n"+ToString(usedEnd)+"\n"+ToString(alternateOffset)+"\n"+alternateSha+"\n";
+    for i in 0..files.Len(){const f=files.Get(i);transcript+=f.Path+"\t"+ToString(f.RawOffset)+"\t"+ToString(f.Size)+"\t"+ToString(f.AllocatedBytes)+"\t"+f.ExpectedSha256+"\t"+ToString(f.Executable)+"\n";}
+    return new HfsStreamPlan{Ok:true,Error:"",ManifestSha256:m.Sha256,LayoutSha256:Crypto.Sha256(transcript),VolumeBytes:volume as int64,RawBytes:rawBytes as int64,ImageBytes:imageBytes as int64,UdifTailBytes:tailShape.Tail.Len(),PayloadBytes:m.TotalBytes,WindowBytes:StreamWindowBytes,MetadataPrefix:raw,MetadataPrefixSha256:primarySha,UsedDataEnd:usedEnd,AlternateHeaderOffset:alternateOffset,AlternateHeader:alternate,AlternateHeaderSha256:alternateSha,Files:files,WholePayloadVerified:false,PublicationSupported:false};
+}
+
+// Exact three narrow APM region descriptors for the fixed large recipe.
+fn streamApmRegions()->List<RawRegion>{const rows:List<RawRegion> = List.New();rows.Push(new RawRegion{Start:0,Count:1,Descriptor:-1,Name:"Driver Descriptor Map (DDM : 0)"});rows.Push(new RawRegion{Start:1,Count:63,Descriptor:0,Name:"Apple (Apple_partition_map : 1)"});rows.Push(new RawRegion{Start:64,Count:StreamVolumeBlocks*8,Descriptor:1,Name:"WangVolume (Apple_HFSX : 2)"});return rows;}
+pub class HfsStreamTailPlan { readonly Ok:bool; readonly Error:string; readonly LayoutSha256:string; readonly RawShaDeclared:string; readonly RawCrc32:int64; readonly VolumeCrc32:int64; readonly MasterCrc32:int64; readonly ImageBytes:int64; readonly Tail:bytes; readonly TailSha256:string; readonly DigestVerified:bool; readonly PublicationSupported:bool; }
+fn tailFail(code:string)->HfsStreamTailPlan{return new HfsStreamTailPlan{Ok:false,Error:code,LayoutSha256:"",RawShaDeclared:"",RawCrc32:0,VolumeCrc32:0,MasterCrc32:0,ImageBytes:0,Tail:Bytes.New(0),TailSha256:"",DigestVerified:false,PublicationSupported:false};}
+// Format exact bounded UDIF trailer using declared stream-computed residues.
+// Recompute the two metadata APM CRCs and require raw CRC combination agrees.
+// Cannot establish real raw SHA/volume CRC without the future streamed bytes.
+pub fn PrepareHfsx16UdifTail(volumeName:string,canonicalManifest:string,rawSha:string,rawCrc:int64,volumeCrc:int64)->HfsStreamTailPlan{
+    const plan=PlanManifestHfsx16(volumeName,canonicalManifest);if(!plan.Ok||!streamDigest(rawSha)||rawCrc<0||rawCrc>4294967295||volumeCrc<0||volumeCrc>4294967295){return tailFail("tail_scope");}
+    const prefixCrc=checksum.new_crc32();if(!prefixCrc.write_window(plan.MetadataPrefix,0,HfsStart)||prefixCrc.combine(volumeCrc,plan.VolumeBytes)!=rawCrc){return tailFail("combined_crc_mismatch");}
+    const ddm=checksum.new_crc32();const map=checksum.new_crc32();if(!ddm.write_window(plan.MetadataPrefix,0,512)||!map.write_window(plan.MetadataPrefix,512,HfsStart-512)){return tailFail("metadata_crc");}
+    const values:List<int64> = List.New();values.Push(ddm.sum());values.Push(map.sum());values.Push(volumeCrc);
+    const m=emitMetadata(plan.RawBytes as int32,"apm-device",rawSha,rawCrc,streamApmRegions(),values);
+    if(!m.Ok||m.Tail.Len()!=plan.UdifTailBytes){return tailFail("tail_length");}
+    return new HfsStreamTailPlan{Ok:true,Error:"",LayoutSha256:plan.LayoutSha256,RawShaDeclared:rawSha,RawCrc32:rawCrc,VolumeCrc32:volumeCrc,MasterCrc32:m.MasterCrc32,ImageBytes:plan.ImageBytes,Tail:m.Tail,TailSha256:Crypto.Sha256Hex(Crypto.HexEncode(m.Tail)),DigestVerified:false,PublicationSupported:false};
 }

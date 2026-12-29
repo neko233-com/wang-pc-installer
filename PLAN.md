@@ -23,3 +23,6 @@
 - [ ] Managed app copy lifecycle with receipt; actual native macOS repair/remove/update; broader filesystem and no hidden host tool dependency.
 - [ ] Publisher signature, OS code-signing/notarization/stapling and signed secure update acquisition separate; AOT immutable restart and compatible WBC activation through protected runtime with actual verified ABI/schema/signature.
 - [ ] Full frozen Windows and Mac acceptance from exact compiler/dependencies, transaction fault injection and scoped disposable samples. No Linux installer, real user migration or unsupported target claim.
+
+- [x] Realistic GUI-sized fixed 16MiB HFSX/APM streaming recipe and bounded UDIF tail, actual existing font/OFL held-window verification; no large image/output or managed install.
+- [ ] Generic incremental SHA and held streaming new-only publishing for large signed GUI DMG/MSI.

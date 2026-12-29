@@ -52,3 +52,5 @@ trust新增签名StageOnly下限提升前暂存意图、真实签名前/目标�
 独立明确授权的精确签名合成开发fixture：复验公开签名及只读挂载，精确复制声明文件到自有临时目录、卸载后直接运行无害marker一次，exit0/精确输出/清理，无LaunchServices、登记、OS签名或托管安装。
 
 独立 [Agent preview CLI](trust/cli/README.md) 子包实际签名暂存/代次/意图/恢复只读JSON，严格参数/独立期望摘要版本/强制dry-run、权威/物理/动作/启动全false，Mac stock0原生外部38/38输入不变及可选同目录sh/PS1/CMD（Mac sh实际2/2），根CLI仍形状，无保护CAS或托管安装。
+
+[有界GUI分发配方](dmg/README-CN.md) 支持固定16MiB HFSX、声明载荷<=12MiB及256KiB窗口；实际已有固定字体/OFL验证，未生成/发布大镜像，无信任/安装证明，增量SHA与持有写入器待完成.

@@ -20,3 +20,5 @@ description: Write and inspect bounded pure Wang raw UDIF v4 DMG containers, dis
 <!-- /wang-cwang-policy:v2 -->
 
 - Exact cold public adapter source5530a605: two typed v3 rows same-commit root and child, lock `13fdb3b1328ed25cfc4dc24b50d4eda83d47b9a09c6f67eaf73ca01216f9063a` unchanged, strict9/353/59, actual native Mac cold image byte-identical to previously mounted direct-source output; locked API17/13 same entries deterministic Check. No duplicate mount/install.
+
+- Large GUI profile: PlanManifestHfsx16 + NextHfsStreamWindow + PrepareHfsx16UdifTail. Fixed 16MiB HFSX/APM, <=12MiB declared payload, <=32 entries, 256KiB windows, raw SHA/volume CRC only declared; no whole-payload proof, image output/publication or apply. Actual existing pinned font and OFL verified 41 held windows on stock0 Mac; no copy or large image. Incremental SHA and held writer pending.

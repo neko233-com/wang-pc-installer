@@ -1,0 +1,16 @@
+// Public existing OFL font identity and exact prior synthetic AOT fixture.
+import installer;
+pub const FontSize:int64=10559284;
+pub const FontSha:string="d45f67f0a7c0ca3f256950777ce6a61cc7ce5f9696d02900cbbaac25f8aa7d16";
+pub const LicenseSize:int64=4388;
+pub const LicenseSha:string="2053744949540e32c4bc1e2cea901edf80102d694fe52b424f2769aa8fe8bec2";
+pub const AppSize:int64=296752;
+pub const AppSha:string="b477180f8324d6e0dbbcd3a4b3b4a661cfc171560e090aa7cd87a2d890e54562";
+pub const Info:string="<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<plist version=\"1.0\"><dict>\n<key>CFBundleIdentifier</key><string>org.example.fixture</string>\n<key>CFBundleExecutable</key><string>fixture</string>\n<key>CFBundlePackageType</key><string>APPL</string>\n<key>CFBundleVersion</key><string>1.0.0</string>\n<key>CFBundleShortVersionString</key><string>1.0.0</string>\n</dict></plist>\n";
+pub fn Manifest()->installer.Manifest{
+ const files:List<installer.PackageFile> = List.New();files.Push(new installer.PackageFile{Path:"Fixture.app/Contents/Info.plist",Size:Info.AsBytes().Len() as int64,Sha256:Crypto.Sha256(Info)});
+ files.Push(new installer.PackageFile{Path:"Fixture.app/Contents/MacOS/fixture",Size:AppSize,Sha256:AppSha});
+ files.Push(new installer.PackageFile{Path:"Fixture.app/Contents/Resources/fonts/NotoSansSC-Regular.ttf",Size:FontSize,Sha256:FontSha});
+ files.Push(new installer.PackageFile{Path:"Fixture.app/Contents/Resources/fonts/OFL-NotoSansSC.txt",Size:LicenseSize,Sha256:LicenseSha});
+ return installer.BuildUserManifest("org.example.fixture","1.0.0","macos-arm64","AOT","Fixture.app/Contents/MacOS/fixture","","",files);
+}

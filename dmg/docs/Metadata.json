@@ -143,6 +143,83 @@
         "summary": "从验证后小型清单字节构造纯HFSX/APM UDIF。",
         "details": "相同精确预检，另验卷名/几何；声明入口755、其余普通文件644、目录755。无发布者验证、宿主文件系统访问、签名或安装执行。"
       }
+    },
+    {
+      "id": "wang-pc-installer-dmg::class:HfsStreamFile",
+      "en": {
+        "summary": "Declared immutable file extent",
+        "details": "Canonical relative path, allocated extent, expected SHA256 and executable flag; not proof of payload."
+      },
+      "zh-CN": {
+        "summary": "声明的不可变文件区段",
+        "details": "规范相对路径、分配区段、期望SHA256及可执行标记；不是载荷证明。"
+      }
+    },
+    {
+      "id": "wang-pc-installer-dmg::class:HfsStreamWindow",
+      "en": {
+        "summary": "Bounded next file window",
+        "details": "At most 256KiB, exact relative and raw offset; completion explicit, no I/O."
+      },
+      "zh-CN": {
+        "summary": "有界下一文件窗口",
+        "details": "最多256KiB，精确相对及原始偏移；明确完成标记，不执行I/O。"
+      }
+    },
+    {
+      "id": "wang-pc-installer-dmg::class:HfsStreamPlan",
+      "en": {
+        "summary": "Bounded HFSX16 streaming recipe",
+        "details": "16MiB volume plus APM, metadata prefix and alternate header, ordered declared extents, exact output sizes; WholePayloadVerified and PublicationSupported false."
+      },
+      "zh-CN": {
+        "summary": "有界HFSX16流式配方",
+        "details": "16MiB卷及APM、元数据前缀和备用头、有序声明区段、精确输出大小；完整载荷验证及发布支持均false。"
+      }
+    },
+    {
+      "id": "wang-pc-installer-dmg::class:HfsStreamTailPlan",
+      "en": {
+        "summary": "Declared-residue UDIF tail",
+        "details": "Canonical XML and koly tail, exact CRC composition and layout identity; DigestVerified and PublicationSupported false."
+      },
+      "zh-CN": {
+        "summary": "声明校验值UDIF尾部",
+        "details": "规范XML及koly尾部、精确CRC组合及布局标识；摘要验证及发布支持均false。"
+      }
+    },
+    {
+      "id": "wang-pc-installer-dmg::function:NextHfsStreamWindow",
+      "en": {
+        "summary": "Compute one checked extent window",
+        "details": "Reject forged extent, invalid portable path/hash, bad offset, oversized or out-of-volume range; no read or mutation."
+      },
+      "zh-CN": {
+        "summary": "计算一个受检查区段窗口",
+        "details": "拒绝伪造区段、无效便携路径/摘要、错误偏移、超限或越卷；不读写。"
+      }
+    },
+    {
+      "id": "wang-pc-installer-dmg::function:PlanManifestHfsx16",
+      "en": {
+        "summary": "Plan fixed 16MiB HFSX from canonical AOT manifest",
+        "details": "Mac AOT single .app/Contents, <=12MiB total declared bytes and 32 projected entries, exact prefix and alternate sector, no payload allocation, trust or publication."
+      },
+      "zh-CN": {
+        "summary": "按规范AOT清单规划固定16MiB HFSX",
+        "details": "Mac AOT单.app/Contents，声明总载荷<=12MiB及32投影条目，精确前缀与备用扇区，不分配整载荷，不验证信任或发布。"
+      }
+    },
+    {
+      "id": "wang-pc-installer-dmg::function:PrepareHfsx16UdifTail",
+      "en": {
+        "summary": "Format bounded tail from declared stream residues",
+        "details": "Rechecks recipe and combines exact APM CRC with supplied volume CRC; raw SHA is declared, not verified; mismatched CRC rejects without partial tail."
+      },
+      "zh-CN": {
+        "summary": "由声明的流校验值格式化有界尾部",
+        "details": "重算配方、精确APM CRC与给定卷CRC组合；原始SHA仅声明未验证；不匹配无部分尾部。"
+      }
     }
   ]
 }

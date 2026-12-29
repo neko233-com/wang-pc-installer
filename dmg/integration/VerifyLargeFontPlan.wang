@@ -1,0 +1,32 @@
+// Read exact reviewed public font/license/block-pin source through held reader.
+// No whole-font allocation, copied font, image writer or app execution.
+import "../src/Lib.wang" as dmg;
+import "LargeFixture.wang" as fixture;
+import fs;
+fn readSmall(path:string,cap:int64)->bytes{
+ const opened=fs.open_byte_reader(path);if(!Result.IsOk(opened)){return Bytes.New(0);}const handle=Result.UnwrapOr(opened,0 as int64);
+ const before=fs.byte_reader_size(handle);const size=Result.UnwrapOr(before,-1 as int64);if(!Result.IsOk(before)||size<1||size>cap){fs.close_byte_reader(handle);return Bytes.New(0);}
+ const part=fs.read_byte_reader_range(handle,0,size);const after=fs.byte_reader_size(handle);const close=fs.close_byte_reader(handle);if(!Result.IsOk(part)||!Result.IsOk(after)||Result.UnwrapOr(after,-1 as int64)!=size||!Result.IsOk(close)||!Result.UnwrapOr(close,false)){return Bytes.New(0);}
+ return Result.UnwrapOr(part,Bytes.New(0));
+}
+fn main()->int32{
+ const args=Os.Args();if(args.Len()!=3){return 2;}
+ const pinsSource=readSmall(args[2],8192);if(pinsSource.Len()!=3679||Crypto.Sha256Hex(Crypto.HexEncode(pinsSource))!="6f90012382dc6f6e332e34ac57ae21d8850b1457c9502cdcec93b02210fdbcd1"){return 3;}
+ const pins:List<string> = List.New();const lines=pinsSource.AsString().Split("\n");const prefix="    hashes.Push(\"";
+ for i in 0..lines.Len(){const line=lines.Get(i);if(line.StartsWith(prefix)){if(!line.EndsWith("\");")||line.Len()!=prefix.Len()+64+3){return 3;}pins.Push(line.Substr(prefix.Len(),64));}}
+ if(pins.Len()!=41){return 3;}
+ const license=readSmall(args[1],8192);if(license.Len()!=(fixture.LicenseSize as int32)||Crypto.Sha256Hex(Crypto.HexEncode(license))!=fixture.LicenseSha){return 3;}
+ const m=fixture.Manifest();const plan=dmg.PlanManifestHfsx16("GuiFixture",m.Canonical);if(!plan.Ok||plan.WholePayloadVerified||plan.PublicationSupported){return 3;}
+ const font=plan.Files.Get(2);const opened=fs.open_byte_reader(args[0]);if(!Result.IsOk(opened)){return 3;}const handle=Result.UnwrapOr(opened,0 as int64);
+ const before=fs.byte_reader_size(handle);if(!Result.IsOk(before)||Result.UnwrapOr(before,-1 as int64)!=fixture.FontSize){fs.close_byte_reader(handle);return 3;}
+ var at:int64=0;var count:int32=0;
+ while(at<font.Size){
+  const w=dmg.NextHfsStreamWindow(font,at);if(!w.Ok||w.Complete||count>=pins.Len()){fs.close_byte_reader(handle);return 3;}
+  const r=fs.read_byte_reader_range(handle,w.FileOffset,w.Length as int64);if(!Result.IsOk(r)){fs.close_byte_reader(handle);return 3;}
+  const bytes=Result.UnwrapOr(r,Bytes.New(0));if(bytes.Len()!=w.Length||Crypto.Sha256Hex(Crypto.HexEncode(bytes))!=pins.Get(count)){fs.close_byte_reader(handle);return 3;}
+  at+=w.Length as int64;count+=1;
+ }
+ const after=fs.byte_reader_size(handle);const closed=fs.close_byte_reader(handle);if(!Result.IsOk(after)||Result.UnwrapOr(after,-1 as int64)!=fixture.FontSize||!Result.IsOk(closed)||!Result.UnwrapOr(closed,false)||count!=41||!dmg.NextHfsStreamWindow(font,at).Complete){return 3;}
+ Io.Println("exact OFL font 41 pinned held windows and license verified; recipe only, WholePayloadVerified=false PublicationSupported=false");
+ Io.Println(m.Sha256+" "+plan.LayoutSha256+" "+plan.MetadataPrefixSha256+" "+ToString(plan.RawBytes)+" "+ToString(plan.PayloadBytes)+" "+ToString(plan.UsedDataEnd)+" "+ToString(plan.ImageBytes)+" "+ToString(plan.UdifTailBytes));return 0;
+}

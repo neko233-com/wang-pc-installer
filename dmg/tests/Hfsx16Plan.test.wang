@@ -1,0 +1,36 @@
+import "../src/Lib.wang" as dmg;
+import "../integration/LargeFixture.wang" as fixture;
+import installer;
+import binary;
+import checksum;
+@Test
+fn RealisticFontRecipeBoundedAndDeterministic(){
+ const m=fixture.Manifest();Assert(m.Ok&&m.TotalBytes>10485760);const a=dmg.PlanManifestHfsx16("GuiFixture",m.Canonical);
+ Assert(a.Ok&&a.VolumeBytes==16777216&&a.RawBytes==16809984&&a.ImageBytes==a.RawBytes+(a.UdifTailBytes as int64)&&a.UdifTailBytes>512&&a.UdifTailBytes<=8192&&a.PayloadBytes==m.TotalBytes&&a.MetadataPrefix.Len()==110592&&a.AlternateHeader.Len()==512&&a.WindowBytes==262144&&a.Files.Len()==4&&!a.WholePayloadVerified&&!a.PublicationSupported);
+ AssertEq(binary.read_be(a.MetadataPrefix,32768+1024+44,4),4096 as int64);AssertEq(binary.read_be(a.AlternateHeader,0,2),18520 as int64);
+ AssertEq(Crypto.HexEncode(a.MetadataPrefix.Slice(32768+1024,32768+1536)),Crypto.HexEncode(a.AlternateHeader));
+ var end:int64=a.MetadataPrefix.Len() as int64;for i in 0..a.Files.Len(){const f=a.Files.Get(i);Assert(f.RawOffset==end&&f.AllocatedBytes>=f.Size&&f.AllocatedBytes-f.Size<4096&&f.Executable==(i==1));end+=f.AllocatedBytes;}Assert(end==a.UsedDataEnd&&end<a.AlternateHeaderOffset&&a.AlternateHeaderOffset==a.RawBytes-1024);
+ const font=a.Files.Get(2);Assert(font.Size==fixture.FontSize&&font.ExpectedSha256==fixture.FontSha);var at:int64=0;var count:int32=0;
+ while(at<font.Size){const w=dmg.NextHfsStreamWindow(font,at);Assert(w.Ok&&!w.Complete&&w.Length>0&&w.Length<=262144&&w.RawOffset==font.RawOffset+at);at+=w.Length as int64;count+=1;}
+ Assert(count==41&&at==font.Size&&dmg.NextHfsStreamWindow(font,at).Complete&&!dmg.NextHfsStreamWindow(font,at+1).Ok);
+ const b=dmg.PlanManifestHfsx16("GuiFixture",m.Canonical);Assert(b.Ok&&b.LayoutSha256==a.LayoutSha256&&b.MetadataPrefixSha256==a.MetadataPrefixSha256);
+}
+@Test
+fn RejectOversizedWrongScopeAndForgedWindow(){
+ const input=fixture.Manifest();const files:List<installer.PackageFile> = List.New();
+ for i in 0..input.Files.Len(){const f=input.Files.Get(i);var size=f.Size;if(i==2){size=12582913;}files.Push(new installer.PackageFile{Path:f.Path,Size:size,Sha256:f.Sha256});}
+ const m=installer.BuildUserManifest(input.ProductId,input.Version,input.Target,input.ArtifactKind,input.EntryPath,"","",files);Assert(m.Ok);const failed=dmg.PlanManifestHfsx16("GuiFixture",m.Canonical);Assert(!failed.Ok&&failed.MetadataPrefix.Len()==0&&failed.Files.Len()==0&&!failed.PublicationSupported);
+ Assert(!dmg.PlanManifestHfsx16("../bad",input.Canonical).Ok);Assert(!dmg.PlanManifestHfsx16("GuiFixture",input.Canonical.Replace("macos-arm64","windows-x64")).Ok);
+ const forged=new dmg.HfsStreamFile{Path:"Fixture.app/Contents/thing",RawOffset:110592,Size:4097,AllocatedBytes:4096,ExpectedSha256:fixture.FontSha,Executable:false};Assert(!dmg.NextHfsStreamWindow(forged,0).Ok);
+}
+
+@Test
+fn BoundedUdifTailFromDeclaredStreamResidues(){
+ const m=fixture.Manifest();const plan=dmg.PlanManifestHfsx16("GuiFixture",m.Canonical);Assert(plan.Ok);
+ const crc=checksum.new_crc32();Assert(crc.write_window(plan.MetadataPrefix,0,32768));const volumeCrc:int64=123456789;const rawCrc=crc.combine(volumeCrc,plan.VolumeBytes);
+ // Deliberately declared test residue/hash, NOT actual full raw stream.
+ const tail=dmg.PrepareHfsx16UdifTail("GuiFixture",m.Canonical,fixture.FontSha,rawCrc,volumeCrc);
+ Assert(tail.Ok&&tail.RawShaDeclared==fixture.FontSha&&tail.LayoutSha256==plan.LayoutSha256&&tail.ImageBytes==plan.ImageBytes&&tail.Tail.Len()==plan.UdifTailBytes&&!tail.DigestVerified&&!tail.PublicationSupported);
+ const end=tail.Tail.Len()-512;AssertEq(binary.read_be(tail.Tail,end,4),1802464377 as int64);AssertEq(binary.read_be(tail.Tail,end+32,8),plan.RawBytes);AssertEq(binary.read_be(tail.Tail,end+88,4),rawCrc);
+ var wrong=rawCrc+1;if(wrong>4294967295){wrong=0;}const failed=dmg.PrepareHfsx16UdifTail("GuiFixture",m.Canonical,fixture.FontSha,wrong,volumeCrc);Assert(!failed.Ok&&failed.Error=="combined_crc_mismatch"&&failed.Tail.Len()==0);
+}

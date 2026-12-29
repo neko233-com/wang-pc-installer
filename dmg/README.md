@@ -181,3 +181,39 @@ already independently mounted image; no duplicate mount or real install.
 Exact locked API projection deterministic Check 17 entries/13 curated,
 all entries identical to checked direct-source inventory; provenance inventory
 SHA256 `a11437c51b376ad24a7360464b2dcbcc69ac0c5c192fe7a5728a9acdc8bcb9f5`.
+
+### Realistic bounded GUI distribution recipe (plan only)
+
+`PlanManifestHfsx16` produces a fixed 16MiB HFSX v5 volume with a 64-sector
+APM and exact UDIF image length from a canonical macOS AOT manifest. At
+most 12MiB of declared aggregate payload and 32 projected directories/files;
+no allocation of the complete payload or image. Emit the metadata prefix,
+ordered nonempty file extents using `NextHfsStreamWindow` (<=256KiB), zeros
+for block padding/free space, the 512-byte alternate volume header at its
+exact offset, and reserved zeros. Empty files have no raw extent. Revalidate
+each file extent and digest in the future writer; the recipe itself is not
+authority. `PrepareHfsx16UdifTail` rebuilds the recipe, checks declared raw
+CRC by composition with the exact DDM/APM CRC and declared volume CRC,
+then formats the bounded three-region UDIF XML/koly tail. A valid combination
+does not establish real volume bytes or raw SHA. No full image is built or
+published; `WholePayloadVerified=false`, `DigestVerified=false`, and
+`PublicationSupported=false`. Incremental SHA256 and held new-only writer,
+actual streamed output, independent image verification and signed app
+identity are separate pending gates.
+
+Actual stock0 Mac arm64 strict integration 10 modules/363 functions/64
+structs, compiler SHA256 `13d2b4c4cded37d5eb0b22e5f315c7496b8c3f7ef8d158d824357cf8a46dfec4`,
+Mach-O `2250d22b9ff1ff3592376df862712481729aaa4159830bcc3267a45982644c19`.
+Clean HOME/empty PATH, one held 10,559,284-byte pinned NotoSansSC font read
+in 41 exact <=256KiB windows and OFL license; independent SHA256 before/after
+unchanged (font `d45f67f0a7c0ca3f256950777ce6a61cc7ce5f9696d02900cbbaac25f8aa7d16`,
+license `2053744949540e32c4bc1e2cea901edf80102d694fe52b424f2769aa8fe8bec2`).
+Manifest `b2d6e007382835a6eedde23bdfa11cf5d7dbfa5c43fad5aeb0519a7ee6668ed5`;
+layout `168f4a23e9f9ec1a567656843b996ce36370ac9c7f86b59ec104d18aef819e09`;
+prefix `1a01ef21ef466451495f77601e7f0aa3134b25e1b965e381117acff92cb3265b`.
+Declared payload 10,860,788 bytes includes prior synthetic app + Info
+metadata (not reread in this gate); raw 16,809,984 bytes, used-data-end
+10,981,376, image 16,814,167, tail 4,183. Font/license not copied, no
+mount or launch. Targeted VM/WBC 3/3 each, old RawUdif and ApmUdif goldens
+2/2 each per lane. Whole-font host SHA is independent read-only fixture
+verification, not an implemented incremental Wang image hash or publisher proof.

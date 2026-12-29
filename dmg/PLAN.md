@@ -6,3 +6,6 @@
 - [ ] Broader filesystem/partition features and large bounded streaming.
 - [ ] Managed per-user .app copy/update/repair/uninstall with trusted package signature, immutable verified payload and no-overwrite/ownership/rollback journal.
 - [ ] Actual signing/notarization/stapling and native macOS install lifecycle/fault injection; no Linux installer.
+
+- [x] Fixed HFSX16 manifest-only bounded stream layout and declared-residue UDIF tail; actual pinned public font 41 held windows/OFL, no full image or writer.
+- [ ] Incremental SHA256 + held no-replace writer, actual full signed 16MiB image verification and lifecycle.
