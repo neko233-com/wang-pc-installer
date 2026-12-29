@@ -2,9 +2,9 @@
 """Optional maintainer generation using exact Wang checked source, no native build."""
 import argparse,pathlib,subprocess,sys
 root=pathlib.Path(__file__).resolve().parent.parent
-p=argparse.ArgumentParser();p.add_argument('--wang-root',required=True,type=pathlib.Path);p.add_argument('--wang',required=True,type=pathlib.Path);p.add_argument('--check',action='store_true');a=p.parse_args()
+p=argparse.ArgumentParser();p.add_argument('--wang-root',required=True,type=pathlib.Path);p.add_argument('--wang',required=True,type=pathlib.Path);p.add_argument('--project',type=pathlib.Path,default=root);p.add_argument('--check',action='store_true');a=p.parse_args()
 wangroot=a.wang_root.resolve(strict=True)
-cmd=[sys.executable,'-B',str(wangroot/'scripts/build-external-api-reference.py'),'--wang',str(a.wang.resolve(strict=True)),'--project',str(root),'--metadata',str(root/'docs/Metadata.json'),'--profile','wang-pc-installer-dmg-api']
+cmd=[sys.executable,'-B',str(wangroot/'scripts/build-external-api-reference.py'),'--wang',str(a.wang.resolve(strict=True)),'--project',str(a.project.resolve(strict=True)),'--metadata',str(root/'docs/Metadata.json'),'--profile','wang-pc-installer-dmg-api']
 if a.check:cmd.append('--check')
 subprocess.run(cmd,check=True,cwd=wangroot,timeout=60)
 for name in ('inventory.json','search.json','en/index.html','zh-CN/index.html'):

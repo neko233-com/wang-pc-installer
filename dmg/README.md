@@ -121,3 +121,48 @@ lifecycle remain separate.
 
     CWANG=0 wang test tests/Hfsx.test.wang --strict -j1
     CWANG=0 wang test tests/Hfsx.test.wang --strict --wbc -j1
+
+## Manifest-bound small macOS app packaging
+
+`CheckManifestBundle(canonicalManifest,List<BundlePayload>)` and
+`BuildManifestDmg(volumeName,canonicalManifest,payloads)` consume the existing
+installer root manifest API (same repository; use an exact locked root+DMG
+child graph). Reparse canonical manifest: macOS AOT only, exactly one
+`.app/Contents/` tree, exact ordered paths/count, byte size and SHA256 for
+every copied payload, <=1MiB aggregate, <=32 projected entries including
+directories. Require nonempty exact `Info.plist` and declared executable.
+The initial manifest has no arbitrary executable-mode field: the sole
+declared entry is 0755, other regular files 0644, directories 0755. No implicit
+filesystem traversals or extra payloads; invalid selection returns empty
+result. `CheckManifestBundle` performs cheap integrity-only validation
+without volume allocation; `BuildManifestDmg` performs the same admission and
+volume name/geometry checks, returns independent image bytes and SHA256
+manifest/raw/image receipt. Caller-owned bytes may subsequently be mutated;
+recheck the digest before use. Both success statuses
+`payload_integrity_only` explicitly do **not** establish publisher trust.
+No Mach-O architecture, Info.plist semantics, codesign or notarization
+validation. The separate trust child performs Ed25519 verification; this
+adapter never accepts caller boolean authority, installs files or executes
+anything. WBC packaging, other executable mode declarations and larger
+streaming are separate.
+
+Exact source development used a committed root snapshot at
+`527b4cf72a43f1f0e14e100208edc4c06ccb3d17`, isolated local path adapter,
+same compiler SHA above. Strict integration 9 modules/353 functions/59
+structs, zero diagnostics. Pure preflight and negative VM/WBC 2/2 each
+(missing/extra, size/hash/path/traversal/audience, wrong bundle/Info). Initial
+full image checksum under interpreted test exceeded a bounded time budget;
+preflight test does not claim full VM/WBC image generation. Actual final
+stock0 Mac arm64 native integration `BuildManifestDmg.wang` with clean
+HOME/empty PATH, Mach-O SHA256
+`6699ea7f077dcfa4c9a34539760f2eb054e09f5507eb7d1d9038ec2a488f1781`.
+Manifest SHA256
+`02730957ddc21d864359ca6ec55f7cf18f0167cfa7509c9f431f7eee24a42cb8`,
+raw `ad30444db95a036ab6b7ff9b451f8def361bc5f6300a96564a33fee1233a35ce`,
+image `f8001ca07b0d9fde24cb32b5f59f4514102d7998e17ee33b7189420e96a2b8c7`.
+Two native runs with final/preceding equivalent implementation produced
+byte-identical images. Independent hdiutil verify all three region/master
+CRC `AED4328E` valid, actual new image owned read-only mount, four exact
+payload bytes including empty file, executable-only 0755, other files 0644,
+directories0755. Detached exact returned disk; no app execution. Repeated
+new-only output refused AlreadyExists, SHA unchanged. No real user install.

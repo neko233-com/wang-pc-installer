@@ -4,6 +4,7 @@
 import binary;
 import checksum;
 import baseenc;
+import installer;
 const SectorBytes:int32=512;
 const MaximumRawBytes:int32=8380416; // leave 8192 bytes for metadata under 8MiB publication cap
 const MaximumImageBytes:int32=8388608;
@@ -172,4 +173,54 @@ pub fn BuildHfsxRaw(volumeName:string,entries:List<HfsEntry>)->HfsResult{
     hfsFork(raw,h+112,HfsBlock,1,1,HfsBlock);hfsFork(raw,h+192,HfsBlock,2,1,HfsBlock);hfsFork(raw,h+272,HfsCatalogNode*2,3,16,HfsCatalogNode*2);
     if(!binary.copy(raw,v+HfsBlock*HfsBlocks-1024,raw,h,512)){return hfsFail("copy_failure");}
     return new HfsResult{Ok:true,Error:"",Raw:raw};
+}
+
+// Exact package-integrity adapter. Canonical manifest shape is reconstructed;
+// payloads are copied before SHA/size verification. No publisher authority.
+pub class BundlePayload { readonly Path:string; readonly Data:bytes; }
+pub class BundleImage { readonly Ok:bool; readonly Error:string; readonly ManifestSha256:string; readonly RawSha256:string; readonly ImageSha256:string; readonly VerificationStatus:string; readonly Data:bytes; }
+fn bundleFail(code:string)->BundleImage{return new BundleImage{Ok:false,Error:code,ManifestSha256:"",RawSha256:"",ImageSha256:"",VerificationStatus:"not_verified",Data:Bytes.New(0)};}
+// Same manifest file order, exact one app/Contents tree and entry executable.
+// The manifest does not encode arbitrary executable modes, so only its
+// declared AOT entry gets 0755; all other regular files are 0644.
+class PreparedBundle { readonly Ok:bool; readonly Error:string; readonly ManifestSha256:string; readonly Files:int32; readonly Entries:List<HfsEntry>; }
+pub class BundleCheck { readonly Ok:bool; readonly Error:string; readonly ManifestSha256:string; readonly FileCount:int32; readonly EntryCount:int32; readonly VerificationStatus:string; }
+fn prepareFail(code:string)->PreparedBundle{return new PreparedBundle{Ok:false,Error:code,ManifestSha256:"",Files:0,Entries:List.New()};}
+fn prepareBundle(canonicalManifest:string,payloads:List<BundlePayload>)->PreparedBundle{
+    const m=installer.ParseCanonicalManifest(canonicalManifest);
+    if(!m.Ok||!m.Target.StartsWith("macos-")||m.ArtifactKind!="AOT"||m.TotalBytes>1048576||m.Files.Len()>32||payloads.Len()!=m.Files.Len()){return prepareFail("manifest_scope");}
+    const bundle=m.EntryPath.Split("/").Get(0);const prefix=bundle+"/Contents/";const infoPath=prefix+"Info.plist";
+    const tree:List<HfsEntry> = List.New();const directories:Map<string,int32> = Map.New();var sawInfo=false;var sawEntry=false;
+    for i in 0..m.Files.Len(){
+        const f=m.Files.Get(i);const p=payloads.Get(i);
+        if(p.Path!=f.Path||!f.Path.StartsWith(prefix)||p.Data.Len()>1048576||f.Size!=(p.Data.Len() as int64)){return prepareFail("payload_path_or_size");}
+        const parts=f.Path.Split("/");if(parts.Len()<3){return prepareFail("bundle_path");}
+        var parent:int32=-1;var current="";
+        for j in 0..parts.Len()-1{
+            const name=parts.Get(j);if(j>0){current+="/";}current+=name;
+            if(directories.Has(current)){parent=directories.Get(current);}
+            else{
+                if(tree.Len()>=32){return prepareFail("entry_limit");}
+                const next=tree.Len();tree.Push(new HfsEntry{Parent:parent,Name:name,Directory:true,Executable:false,Data:Bytes.New(0)});directories.Set(current,next);parent=next;
+            }
+        }
+        if(tree.Len()>=32){return prepareFail("entry_limit");}
+        const bytesCopy=p.Data.Slice(0,p.Data.Len());if(!installer.MatchSmallPayload(f,bytesCopy)){return prepareFail("payload_digest");}
+        const executable=f.Path==m.EntryPath;if(executable){if(bytesCopy.Len()==0){return prepareFail("empty_entry");}sawEntry=true;}
+        if(f.Path==infoPath){if(bytesCopy.Len()==0){return prepareFail("empty_info");}sawInfo=true;}
+        tree.Push(new HfsEntry{Parent:parent,Name:parts.Get(parts.Len()-1),Directory:false,Executable:executable,Data:bytesCopy});
+    }
+    if(!sawInfo||!sawEntry){return prepareFail("missing_bundle_entry_or_info");}
+    return new PreparedBundle{Ok:true,Error:"",ManifestSha256:m.Sha256,Files:m.Files.Len(),Entries:tree};
+}
+// Cheap pure integrity preflight; no filesystem allocation or publisher trust.
+pub fn CheckManifestBundle(canonicalManifest:string,payloads:List<BundlePayload>)->BundleCheck{
+    const p=prepareBundle(canonicalManifest,payloads);var status="not_verified";if(p.Ok){status="payload_integrity_only";}
+    return new BundleCheck{Ok:p.Ok,Error:p.Error,ManifestSha256:p.ManifestSha256,FileCount:p.Files,EntryCount:p.Entries.Len(),VerificationStatus:status};
+}
+pub fn BuildManifestDmg(volumeName:string,canonicalManifest:string,payloads:List<BundlePayload>)->BundleImage{
+    const p=prepareBundle(canonicalManifest,payloads);if(!p.Ok){return bundleFail(p.Error);}
+    const raw=BuildHfsxRaw(volumeName,p.Entries);if(!raw.Ok){return bundleFail(raw.Error);}
+    const image=BuildRawUdif(raw.Raw,"apm-device");if(!image.Info.Ok){return bundleFail(image.Info.Error);}
+    return new BundleImage{Ok:true,Error:"",ManifestSha256:p.ManifestSha256,RawSha256:image.Info.RawSha256,ImageSha256:image.Info.ImageSha256,VerificationStatus:"payload_integrity_only",Data:image.Data};
 }

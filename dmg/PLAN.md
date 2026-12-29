@@ -2,6 +2,7 @@
 - [x] Bounded pure raw UDIF v4 metadata/CRC/SHA exact self-format verification; generic raw device/partition and strict APM regional variant.
 - [x] Independent golden and actual macOS stock0 writer, OS imageinfo/checksum verify/read-only mounted tiny .app bytes and permissions, no overwrite/detach; raw HFS test fixture created by optional maintainer OS tool only.
 - [x] Pure bounded HFSX v5/APM and synthetic .app authoring: actual stock0 Mac native, independent fsck/readonly mount/byte+mode verification; no OS filesystem generator.
+- [x] Exact canonical root manifest and ordered payload byte/size/SHA integrity, cheap pure preflight and native macOS manifest-bound HFSX/UDIF, independently mounted exact files/sole executable mode. No trust/apply.
 - [ ] Broader filesystem/partition features and large bounded streaming.
 - [ ] Managed per-user .app copy/update/repair/uninstall with trusted package signature, immutable verified payload and no-overwrite/ownership/rollback journal.
 - [ ] Actual signing/notarization/stapling and native macOS install lifecycle/fault injection; no Linux installer.

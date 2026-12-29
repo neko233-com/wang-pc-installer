@@ -88,6 +88,61 @@
         "summary": "构造确定性小型区分大小写的HFSX v5 APM卷。",
         "details": "2MiB HFSX卷及64扇区APM；1..32显式父级优先条目，总数据1MiB，ASCII名称<=64字节（卷<=31），拒绝大小写别名。无任意文件系统读取、扩展属性、链接、日志或签名。原始结果交给apm-device类型BuildRawUdif。"
       }
+    },
+    {
+      "id": "wang-pc-installer-dmg::class:BundlePayload",
+      "en": {
+        "summary": "Ordered explicit package file bytes.",
+        "details": "Exact declared path and caller bytes; copied before size/SHA verification. No file reads."
+      },
+      "zh-CN": {
+        "summary": "有序显式软件包文件字节。",
+        "details": "精确声明路径与调用者字节，复制后验证大小/SHA，不读取文件。"
+      }
+    },
+    {
+      "id": "wang-pc-installer-dmg::class:BundleCheck",
+      "en": {
+        "summary": "Cheap bounded package integrity preflight receipt.",
+        "details": "Manifest hash, file/entry counts, payload_integrity_only or not_verified, no image or trust authority."
+      },
+      "zh-CN": {
+        "summary": "轻量有界软件包完整性预检回执。",
+        "details": "清单哈希、文件/条目计数、仅载荷完整性或未验证，无镜像或信任授权。"
+      }
+    },
+    {
+      "id": "wang-pc-installer-dmg::class:BundleImage",
+      "en": {
+        "summary": "Manifest-bound raw HFSX/UDIF integrity receipt.",
+        "details": "Manifest/raw/image SHA256 and owned output bytes; empty on failure. Output bytes are caller-mutable; recheck digest before use. No publisher trust."
+      },
+      "zh-CN": {
+        "summary": "绑定清单的HFSX/UDIF完整性回执。",
+        "details": "清单/原始/镜像SHA256和独立输出，失败为空；调用者可变字节，使用前复验摘要，无发布者信任。"
+      }
+    },
+    {
+      "id": "wang-pc-installer-dmg::function:CheckManifestBundle",
+      "en": {
+        "summary": "Verify exact ordered small macOS AOT payload set without image allocation.",
+        "details": "Reparse canonical root manifest, exact path/size/SHA, one .app/Contents tree, nonempty declared entry and Info.plist, <=1MiB total/32 projected entries. No executable or plist semantics validation or trust."
+      },
+      "zh-CN": {
+        "summary": "验证有序小型macOS AOT载荷集合，不分配镜像。",
+        "details": "重新解析根规范清单、精确路径/大小/SHA、单一.app/Contents、非空声明入口与Info.plist、总数据<=1MiB/投影条目<=32。无Mach-O或plist语义验证/信任。"
+      }
+    },
+    {
+      "id": "wang-pc-installer-dmg::function:BuildManifestDmg",
+      "en": {
+        "summary": "Author a new pure HFSX/APM UDIF from verified small manifest payload bytes.",
+        "details": "Same exact preflight; volume naming/geometry validated separately. Declared entry mode0755, other regular files0644, directories0755. No publisher verification, host filesystem access, signing or installer apply."
+      },
+      "zh-CN": {
+        "summary": "从验证后小型清单字节构造纯HFSX/APM UDIF。",
+        "details": "相同精确预检，另验卷名/几何；声明入口755、其余普通文件644、目录755。无发布者验证、宿主文件系统访问、签名或安装执行。"
+      }
     }
   ]
 }

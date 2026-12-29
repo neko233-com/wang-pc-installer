@@ -2,4 +2,7 @@
 name = "wang-pc-installer-dmg"
 version = "0.1.0"
 entry = "src/Lib.wang"
-description = "Bounded pure Wang raw UDIF v4 disk image container"
+description = "Bounded pure Wang raw UDIF v4 and HFSX app bundle authoring"
+
+[dependencies]
+installer = { git = "https://github.com/neko233-com/wang-pc-installer", branch = "main" }

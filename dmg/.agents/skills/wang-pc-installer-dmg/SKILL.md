@@ -9,6 +9,8 @@ description: Write and inspect bounded pure Wang raw UDIF v4 DMG containers, dis
 
 - `BuildHfsxRaw(volumeName,List<HfsEntry>)` independently creates case-sensitive HFSX v5/APM per TN1150, fixed 2MiB volume, <=32 parent-first entries and <=1MiB combined bytes, explicit ASCII paths/modes, regular files and directories only, fail-empty. Compose with apm-device raw UDIF. Actual stock0 pure VM/WBC2/2 and Mac native, independent exact readonly slice fsck and mount four owned synthetic files/modes including empty, detached, no overwrite or execute; see README hashes. No general HFS parser, signature trust, links, xattrs, journal, install or actual user app. Independent OS validation optional maintainer only.
 
+- `CheckManifestBundle(canonicalManifest,payloads)` and `BuildManifestDmg(volumeName,canonicalManifest,payloads)`: exact same-repo canonical root manifest, macOS AOT one .app/Contents, ordered path/count/size/SHA, nonempty Info and declared executable, <=1MiB and 32 projected entries, only entry0755. Pure cheap preflight VM/WBC2/2, actual Mac arm64 full new image read-only mounted four payloads/modes and detached. Full interpreted checksum timed out, not claimed. Owned output caller-mutable; recheck exact digest, status payload_integrity_only never publisher trust. No host traversal/signing/install.
+
 <!-- wang-cwang-policy:v2 -->
 ## Native dependency policy
 
