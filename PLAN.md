@@ -12,6 +12,7 @@
 - [x] Signed StageOnly before floor and pure combined activation intent/recovery classifier for prior/staged/split/inactive/target states; new intent after inactive, no below-floor launch/replay. Actual stock0 Mac pure tests, no actual crash/store.
 - [ ] Safe held-source/staged-generation file transaction + durable rollback journal; no overwrite or deletion of user data, interrupted/occupied/modified/permission cases.
 - [x] Read-only CLI exact bounded input, JSON/exit status, explicit dry-run and optional CMD/PS1/sh wrappers; actual VM19/19 and Linux amd64 guest20/20 (sh); Win link-only and Windows wrappers static; actual scalable Apple stock Mac arm64 CLI20/20, capacity gap closed for this CLI. No apply.
+- [x] Optional signed Agent preview CLI stage/generation/intent/recovery, strict dry-run JSON/exit and explicit false authority/action flags; actual Mac stock0 38/38 unchanged inputs, optional sh/PS1/CMD.
 - [ ] Human interactive mode, actual Windows CLI and full native executable packaging once stock provider supports full program. No mandatory shell for binary.
 - [x] MSI child bounded CAB and typed MSI table planning, separately scoped pure/native fixture proofs and actual Windows Installer COM database authoring/readback (not install).
 - [ ] Windows MSI actual database + embedded cabinet, reviewed disposable fixture IDs and per-user/system context; no WiX. Actual standard-user native Win64 install, repair, upgrade, downgrade denial, uninstall preserves data; no auto reboot.

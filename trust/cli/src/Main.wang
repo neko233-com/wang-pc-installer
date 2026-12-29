@@ -1,0 +1,5 @@
+// Native Agent command wrapper; preview module contains the read-only logic.
+import "Preview.wang" as preview;
+pub class PreviewResult { readonly ExitCode:int32; readonly OutputJson:string; }
+pub fn PreviewCommand(args:[string])->PreviewResult{const r=preview.PreviewCommand(args);return new PreviewResult{ExitCode:r.ExitCode,OutputJson:r.OutputJson};}
+fn main()->int32{const r=PreviewCommand(Os.Args());Io.Println(r.OutputJson);return r.ExitCode;}

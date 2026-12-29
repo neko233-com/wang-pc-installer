@@ -1,0 +1,18 @@
+import "../src/Preview.wang" as preview;
+fn result(args:[string],code:int32,err:string)->void{
+ const r=preview.PreviewCommand(args);AssertEq(r.ExitCode,code);const j=Json.Parse(r.OutputJson);
+ AssertEq(Json.AsString(Json.Get(j,"schema")),"wang-installer-preview/1");AssertEq(Json.AsString(Json.Get(j,"error")),err);
+ Assert(Json.AsBool(Json.Get(j,"dryRun"))&&!Json.AsBool(Json.Get(j,"executionSupported"))&&!Json.AsBool(Json.Get(j,"protectedCommitSupported"))&&!Json.AsBool(Json.Get(j,"actionsPerformed"))&&!Json.AsBool(Json.Get(j,"launchAllowed")));
+}
+@Test
+fn HelpAndNoExecution(){
+ result(["help"],0,"");result(["stage-preview"],4,"explicit_dry_run_required");result(["stage-preview","--apply"],4,"execution_unavailable");result(["launch"],2,"unsupported_command");
+}
+@Test
+fn StrictOptionAdmission(){
+ result(["stage-preview","--dry-run","--dry-run"],2,"duplicate_option");
+ result(["stage-preview","--operation","--dry-run"],2,"unexpected_or_missing_option");
+ result(["stage-preview","--unknown","oops","--dry-run"],2,"unexpected_or_missing_option");
+ result(["recovery-preview","--dry-run"],2,"required_expected_digests");
+ result(["stage-preview","--dry-run","--operation","uninstall"],2,"operation_scope");
+}

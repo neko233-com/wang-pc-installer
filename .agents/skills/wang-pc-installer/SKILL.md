@@ -31,3 +31,5 @@ description: Build and inspect bounded Windows/macOS installer manifests and pur
 - StageOnly verifies current signed candidate before irreversible floor, PrepareActivationIntent rechecks prior/target signatures and exact proposal, AssessActivationRecovery pure independently protected state classification, explicit inactive new intent, never replay/launch; physical stage always reverify. No actual protected store/commit.
 
 - Separate marker-only signed DMG maintainer developer launch exact known synthetic hashes, readonly mount/verify/copy/detach then direct benign marker once, actual exit0/cleanup. No arbitrary app, registration or managed install. Explicit authorization required.
+
+- Optional trust/cli signed Agent preview (stage/generation/intent/recovery) strict bounded canonical inputs and independently expected hashes/revision, mandatory dry-run JSON/exit, all physical/authority/actions/launch flags false. Actual Mac stock0 external38/38 no writes, optional sh/PS1/CMD. Root shape-only remains.
