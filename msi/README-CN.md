@@ -19,3 +19,5 @@ Windows 真机维护者独立可行性验证：`integration/WindowsComAuthoringP
 物理 Windows 独立维护者收据：`LocalizedCabinet.wang` 从本地化合成计划生成精确 117B CAB；`WindowsComLocalizedProof.ps1` 用系统 Installer COM 导入并重新导出数据库 _ForceCodepage936、语言2052，独立读回中文产品/厂商/文件/两快捷方式和摘要、精确长 EXE/目录、Vital+压缩16896、3 文件/5 组件/5 HKCU 标记/2 快捷方式、长名约束、仅自己的开始菜单目录移除、无 ALLUSERS、CAB117 字节完全一致。真实 OLE MSI 20,480B，SHA256 `3d5327f7367d04b6b0051824f16b2c819d80969b5d99eb34e8e087730b875050`，自有临时文件清理。
 
 另一个物理 NTFS 维护者测试 `WindowsNtfsCustodyProof.ps1` 使用当前令牌、受保护单一可继承 ACE，目录 flags3/protected，子文件 flags16/inherited，mask1F01FF；实际句柄身份/路径/卷/ACL 一致，重新验证后仅用句柄删除并确认不存在。无按路径盲删、全局权限变更或安装。两项是独立 OS 原语佐证，不是 Wang 原生 stock0 MSI 端到端成功；Wine ACL 拒绝仍如实保留，物理 stock PE 读回和生命周期仍待验证。维护者 PowerShell/C# 不属于用户 Wang 编译/运行依赖。
+
+`BuildLocalizedProviderRequest` 新增纯 WMSI0002 版本：24 字节头（magic8、总长u32、文件数/快捷方式flags/语言/代码页u16、保留u32零），固定计数 UTF8 产品/升级/包 GUID、版本、产品/厂商、短长目录、精确长入口；启用的开始菜单/桌面记录固定顺序（GUID/短名/长名），文件顺序短长名/GUID/大小u32，加 CAB 长度u32 和精确 CAB，无尾随，最大4,250,000字节。重新校验构造，不接受可改计划、任意 SQL/路径/动作；失败空字节、散列不是签名。实际 stock0 VM/WBC/Mac native 各2/2，独立 Python 两份金样本精确往返且1297负例拒绝，CN699B/EN553B，同一 CAB117；当前 WMSI1 C 解析器明确拒绝两份 WMSI2，原 WMSI1 正例仍通过。未启用本地化原生写入。

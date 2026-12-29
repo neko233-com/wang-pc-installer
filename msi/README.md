@@ -192,3 +192,29 @@ These two positive, different Windows OS primitives do not establish
 end-to-end Wang stock MSI authoring; Wine candidate ACL red remains in the
 compiler receipt and physical stock PE actual generation/readback remains
 open. No installer execution, signing, standard sequence, ICE or lifecycle.
+
+### WMSI0002 localized request (pure, separate version)
+
+`BuildLocalizedProviderRequest(spec,files)` rebuilds the checked localized
+plan, emits exact UTF8 binary framing and original uncompressed CAB; max
+4,250,000 bytes, no arbitrary SQL/action/path, no mutable plan authority.
+Header (little endian) magic8 WMSI0002, total:u32, fileCount:u16, shortcut
+flags:u16 (Menu=1, Desktop=2), ProductLanguage:u16, Codepage:u16, reserved:u32
+zero. Nine counted u16-length UTF8 fields: Product/Upgrade/Package GUID,
+version, product/vendor, short/long folder, exact long entry. Enabled records
+in Menu then Desktop order each contain GUID, short alias, long label.
+File records preserve order: short alias, long name, GUID, size:u32.
+Then CAB length:u32 and exact CAB bytes; no trailing data, no implied default.
+Failure returns no wire bytes. The payload digest is not a signature.
+
+Actual stock0 VM/WBC/Mac native 2/2 each, strict ownership. Independent
+`integration/VerifyLocalizedEnvelope.py` decoded both exact golden wires,
+canonical byte-repacked and rejected 1297 malformed/framing/repertoire,
+collision, cap and CAB-shape variants; a valid opaque payload mutation
+changes SHA but is not rejected as authentication. CN 699 B SHA256
+`6a790ff6ff27dab076fc9a72171b345975e9415eba366d30ac2561792c40f391`;
+EN 553 B SHA256
+`8af1a564f0618bdef2e8e38b0b333abcb6548ce927c9b2b2324663b3857d565d`.
+Both embed the exact 117-byte CAB. Current native WMSI1 C parser was
+independently verified to reject both WMSI2 wires; its original known
+WMSI1 positive still passed. No native localized path is enabled.

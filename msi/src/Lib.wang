@@ -218,3 +218,25 @@ pub fn BuildLocalizedPlan(spec:LocalizedProductSpec,files:List<LocalizedFileSour
  const plan=new MsiPlan{Ok:true,Error:"",DatabaseSupported:false,Summary:new InstallerSummary{Template:"x64;"+ToString(spec.ProductLanguage),PackageCode:base.Summary.PackageCode,PageCount:base.Summary.PageCount,WordCount:base.Summary.WordCount},Properties:properties,Directories:directories,Components:components,Files:rows,Registry:registry,Shortcuts:shortcuts,RemoveFolders:removeFolders,LaunchConditions:launch,Features:features,FeatureComponents:featureParts,Media:base.Media,Upgrades:base.Upgrades,Cabinet:base.Cabinet,CabinetSha256:base.CabinetSha256};
  return new LocalizedMsiPlan{Ok:true,Error:"",Codepage:codepage,ProductLanguage:spec.ProductLanguage,Plan:plan};
 }
+
+// WMSI0002 is a separate bounded canonical localized request, not accepted
+// by the current WMSI0001 native candidate. No arbitrary SQL or paths.
+pub fn BuildLocalizedProviderRequest(spec:LocalizedProductSpec,files:List<LocalizedFileSource>)->ProviderRequest{
+ const checked=BuildLocalizedPlan(spec,files);if(!checked.Ok){return requestFailure(checked.Error);}
+ const fields:List<string> = List.New();fields.Push(spec.ProductCode);fields.Push(spec.UpgradeCode);fields.Push(spec.PackageCode);fields.Push(spec.ProductVersion);fields.Push(spec.ProductName);fields.Push(spec.Manufacturer);fields.Push(spec.InstallFolderShortName);fields.Push(spec.InstallFolderLongName);fields.Push(spec.EntryFileLongName);
+ var flags:int32=0;
+ if(spec.StartMenuShortcut.Enabled){flags+=1;const s=spec.StartMenuShortcut;fields.Push(s.ComponentCode);fields.Push(s.ShortName);fields.Push(s.LongName);}
+ if(spec.DesktopShortcut.Enabled){flags+=2;const s=spec.DesktopShortcut;fields.Push(s.ComponentCode);fields.Push(s.ShortName);fields.Push(s.LongName);}
+ const cab=checked.Plan.Cabinet;var size:int32=24+4+cab.Len();
+ for i in 0..fields.Len(){size+=2+fields.Get(i).AsBytes().Len();}
+ for i in 0..files.Len(){const row=files.Get(i);size+=2+row.ShortName.AsBytes().Len()+2+row.LongName.AsBytes().Len()+2+row.ComponentCode.AsBytes().Len()+4;}
+ if(size>4250000){return requestFailure("localized_request_cap");}
+ const writer=new cabinetWriter{data:Bytes.New(size)};if(!writer.copy(0,"WMSI0002".AsBytes(),0,8)){return requestFailure("localized_request_encoding");}
+ writer.put32(8,size);writer.put16(12,files.Len());writer.put16(14,flags);writer.put16(16,checked.ProductLanguage);writer.put16(18,checked.Codepage); // reserved20..23 zero
+ var at:int32=24;for i in 0..fields.Len(){at=appendField(writer,at,fields.Get(i));if(at<0){return requestFailure("localized_request_encoding");}}
+ for i in 0..files.Len(){const row=files.Get(i);at=appendField(writer,at,row.ShortName);if(at<0){return requestFailure("localized_request_encoding");}at=appendField(writer,at,row.LongName);if(at<0){return requestFailure("localized_request_encoding");}at=appendField(writer,at,row.ComponentCode);if(at<0){return requestFailure("localized_request_encoding");}writer.put32(at,row.Data.Len());at+=4;}
+ writer.put32(at,cab.Len());at+=4;
+ if(!writer.copy(at,cab,0,cab.Len())||at+cab.Len()!=size){return requestFailure("localized_request_encoding");}
+ const wire=writer.snapshot();if(wire.Len()!=size){return requestFailure("localized_request_encoding");}
+ return new ProviderRequest{Ok:true,Error:"",Wire:wire,Sha256:Crypto.Sha256Hex(Crypto.HexEncode(wire))};
+}

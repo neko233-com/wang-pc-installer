@@ -286,6 +286,17 @@
         "summary": "校验长短名、保守语言、独立快捷方式及有界共用 CAB；无原生安装。",
         "details": "拒绝名称与 GUID 冲突，固定长名约束，独立 HKCU keypath，不删除桌面目录。"
       }
+    },
+    {
+      "id": "wang-pc-installer-msi::function:BuildLocalizedProviderRequest",
+      "en": {
+        "summary": "Encode separate exact WMSI0002 localized request.",
+        "details": "Revalidates spec and files; fixed UTF8 locale, aliases, shortcut flags and GUIDs, exact CAB, max4,250,000 bytes. Current native WMSI1 refuses2; no partial bytes or authentication."
+      },
+      "zh-CN": {
+        "summary": "编码独立精确的 WMSI0002 本地化请求。",
+        "details": "重新校验产品和文件；固定 UTF8 语言、别名、快捷方式 flags/GUID 和精确 CAB，上限4,250,000字节。当前 WMSI1 原生拒绝2；无部分字节或验签。"
+      }
     }
   ]
 }
