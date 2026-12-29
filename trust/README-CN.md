@@ -53,3 +53,8 @@ Mac arm64实际原生严格7/238/42及空PATH/干净HOME，独立0700临时目�
 缓存记录仅新建，竞争有效签名分叉同版本AlreadyExists、原字节不变，实际同一受检
 私有描述符读取及链/反例验证。精确哈希见英文。仅缓存证明，不是实际保护锚持久CAS、
 掉电/祖先稳定、安全存储或安装。默认不需要OpenSSL等外部工具，维护者公开测试可选。
+
+精确公开源码66c6a178具名冷根+trust同提交两条v3，lock ec704d21不变（完整哈希见英文），
+显式stock0干净HOME与仅Git包校验PATH严格7/238/42，锁定API17/16与直接条目一致及
+确定性Check通过。不重复冷原生执行；实际直接源码缓存证明见上。ProtectedCommitSupported=false。
+[类型化保护锚/缓存提供者设计](docs/ProtectedAnchorProvider.md) 为方案，非已实现API。

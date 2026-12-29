@@ -184,3 +184,15 @@ Optional maintainer public signature verification only:
 Explicit `--new-fixture` only creates new public synthetic test data and
 refuses existing paths, never a real signing workflow. Native storage probe
 requires own empty private scratch directory; never point at user trust store.
+
+### Exact cold journal source/API
+
+At public source `66c6a178ce31fd5d6ec76a95c458da7b4f0272df`, exact named
+trust acquisition selected same-commit root/child, two typed v3 rows,
+unchanged lock `ec704d21bca25789cec9a385e6671f3242b52a3bd05f54b97453ba2986f09724`.
+Stock0 strict7/238/42 with clean HOME/Git-only PATH, locked API 17/16
+curated exact direct entries, deterministic Check. Inventory SHA
+`ddab6c82d5d141d2dbf1a37fde33372ddd1bc3c39e96e746748c8d2d13559c4a`.
+No cold native/runtime repetition; actual direct-source cache proof above.
+ProtectedCommitSupported=false. See [proposed typed protected-anchor/cache
+provider design](docs/ProtectedAnchorProvider.md), not an implemented API.
