@@ -267,3 +267,79 @@ or use real signing data. See proposed provider design; managed active
 receipt and protected anchor CAS remain unimplemented.
 
 Important ordering boundary: do not advance an irreversible floor while an older generation remains runnable without a verified staged candidate and atomic active-receipt transition, or an independently protected recoverable no-active state. This dry-run does not implement that combined authority/recovery. A crash between separate floor advance and active CAS can leave a below-floor active receipt; never infer permission to launch it. Managed apply stays disabled.
+
+## Stage-only and protected activation crash classification
+
+Before raising an irreversible floor, `PrepareGenerationStage` uses the
+same actual signature and independently expected old anchor/receipt and
+ownership admission to plan **complete exclusive candidate staging only**.
+A candidate above current floor is admissible for a stage plan
+(`FloorAdvanceRequired=true`), not activation. Steps only stage, verify
+complete staged manifest, then await protected authority. No stop/start,
+floor update, active receipt or CAS, no actual staging. Proposed generation
+ID and active receipt are preview only, not active facts.
+
+`PrepareActivationIntent` constructs a pure combined authority intent
+**before** any floor mutation. It verifies candidate signature under old
+policy, real old-authority signed floor transition if higher floor needed,
+and candidate signature under proposed target policy (rotation may require
+different candidate proof). Exact prior/target anchor, prior/target receipt,
+same stage/final candidate and generation ID, expected receipt revisions,
+stage plan/activation plan/floor record hashes, canonical intent SHA.
+If older active receipt could become below-floor, preview a distinct
+inactive receipt (next revision, absent) retaining the prior generation.
+No actual CAS; provider must verify physical stage, independently protect
+the intent digest, and commit anchor+active receipt atomically, or use
+explicit independently protected inactive state and a new authorized intent.
+Never execute older below-floor receipt.
+
+`AssessActivationRecovery(intentCanonical,expectedProtectedIntentSha256,
+observedAnchorCanonical,expectedObservedAnchorSha256,
+observedReceiptCanonical,expectedObservedReceiptSha256,
+observedStageManifestSha256)` is a bounded recovery classification only.
+Expected intent and observed authority digests MUST come from an independent
+protected provider, not a candidate file or freely supplied local hash.
+It reconstructs observed exact anchor/receipt/audience/revision and compares
+to protected intent. Recognized is not execution permission, and reported
+stage digest match is NOT verification of staged bytes, files, or processes.
+`ReverifyStageRequired=true`, `ReplayAllowed=false`, both support flags false.
+
+- Prior anchor + prior receipt: before stage or after reported stage, verify
+  candidate physical staging then combined CAS only. If already below floor,
+  no launch; propose exact inactive receipt when available.
+- Target anchor + prior receipt: split floor-advance first; below-floor
+  receipt cannot authorize launch. Explicit independently protected inactive
+  proposal or combined authority reconciliation only, no automatic rollback.
+- Prior anchor + target receipt: out-of-order activation; fail closed to
+  authority reconciliation, no launch or replay.
+- Prior or target anchor + protected inactive receipt: recoverable no-active
+  state; retain prior files, no launch, verify stage and create a **new signed
+  intent** from exact absent next revision. Never replay prior target receipt.
+  New generation uses its new receipt revision; stale stage never silently
+  reused.
+- Target anchor + target receipt: authority target matched; do not replay CAS;
+  reverify candidate physical generation. Missing/mismatch stage requires
+  reconciliation before any launch.
+- Wrong expected digest, unknown or nonmatching authority state refused.
+
+This pure model does not observe actual process/FS state, launch, stop,
+create stages, commit protected intent/anchor/receipt, or claim crash durability.
+No implicit downgrade or rollback, no destructive cleanup on ambiguity.
+[Proposed protected provider](docs/ProtectedAnchorProvider.md) remains unimplemented.
+
+Same independent signed release/floor fixture as GenerationPlan; no new
+signing key. Direct-source root snapshot25d4b50, compiler core495e8e7f SHA
+`13d2b4c4cded37d5eb0b22e5f315c7496b8c3f7ef8d158d824357cf8a46dfec4`.
+Explicit stock0 affected new Recovery VM/WBC2/2 each and prior GenerationPlan
+VM/WBC2/2 each after shared admission refactor. Actual final native Mac arm64
+pure RecoveryProbe strict7 modules/160 functions/37 structs, zero diagnostics,
+empty PATH/clean HOME build/runtime, Mach-O SHA
+`7d789bfbcf90cc618cd51b0817770b70293c5e3f48148f67e8fbed39de3b491d`.
+All distinct prior/staged/split floor/split activation/inactive before/after
+floor/target/missing-stage states, stale digests and unknown states exercised.
+Protected inactive follow-up creates new signed revision3 generation instead
+of replaying original revision2. No actual crash injection, store persistence,
+real stage, filesystem or process mutation.
+
+    CWANG=0 wang test tests/ActivationRecovery.test.wang --strict -j1
+    CWANG=0 wang test tests/ActivationRecovery.test.wang --strict --wbc -j1

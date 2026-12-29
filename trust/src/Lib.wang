@@ -155,8 +155,8 @@ fn generationError(code:string,op:string)->GenerationPlan{return new GenerationP
 // AOT only. For changed activation, the signed/protected minimum version MUST
 // already equal the candidate release so uninstall/reinstall cannot silently
 // go below the committed floor. No provider or filesystem mutation exists.
-pub fn PrepareGenerationPlan(operation:string,priorReceiptCanonical:string,expectedReceiptSha256:string,expectedReceiptRevision:int64,protectedAnchorCanonical:string,expectedAnchorSha256:string,candidateCanonical:string,keyId:string,signatureHex:string,observations:List<installer.FileObservation>)->GenerationPlan{
-    if(operation!="install"&&operation!="repair"&&operation!="update"&&operation!="uninstall"){return generationError("unsupported_operation",operation);}
+fn prepareGeneration(operation:string,priorReceiptCanonical:string,expectedReceiptSha256:string,expectedReceiptRevision:int64,protectedAnchorCanonical:string,expectedAnchorSha256:string,candidateCanonical:string,keyId:string,signatureHex:string,observations:List<installer.FileObservation>,activation:bool)->GenerationPlan{
+    if(operation!="install"&&operation!="repair"&&operation!="update"&&operation!="uninstall"||(!activation&&operation=="uninstall")){return generationError("unsupported_operation",operation);}
     if(priorReceiptCanonical.Len()>200000||!hex(expectedReceiptSha256,64)||Crypto.Sha256(priorReceiptCanonical)!=expectedReceiptSha256){return generationError("receipt_digest_mismatch",operation);}
     const read=installer.ParseReceiptText(priorReceiptCanonical);const a=ParseTrustAnchor(protectedAnchorCanonical);
     if(!read.Ok||read.Receipt.Revision!=expectedReceiptRevision){return generationError("receipt_revision_mismatch",operation);}
@@ -172,7 +172,7 @@ pub fn PrepareGenerationPlan(operation:string,priorReceiptCanonical:string,expec
     const rootPlan=installer.PlanInstaller(operation,read.Receipt,candidate,expectedReceiptRevision,observations,false);
     if(!rootPlan.Ok){return generationError(rootPlan.Error,operation);}
     const changed=rootPlan.NextRevision!=expectedReceiptRevision;
-    if(changed&&!uninstall&&installer.CompareVersions(candidate.Version,policy.MinimumVersion)!=0){return generationError("advance_protected_floor_first",operation);}
+    if(activation&&changed&&!uninstall&&installer.CompareVersions(candidate.Version,policy.MinimumVersion)!=0){return generationError("advance_protected_floor_first",operation);}
     var status="no_change";var receipt=priorReceiptCanonical;var generation="";var before="none";var after="none";
     const steps:List<string> = List.New();var stage=false;var retain=false;
     if(changed){
@@ -187,14 +187,95 @@ pub fn PrepareGenerationPlan(operation:string,priorReceiptCanonical:string,expec
             const next=new installer.InstalledReceipt{Present:true,Revision:rootPlan.NextRevision,Package:candidate};
             receipt=installer.ReceiptPreviewText(next);generation="generation-"+ToString(rootPlan.NextRevision)+"-"+manifestSha;
             steps.Push("StageNewGenerationExclusive");steps.Push("VerifyCompleteStagedManifest");
-            if(rootPlan.StopRequired){steps.Push("StopOwnedInstance");}
-            steps.Push("CompareExchangeProtectedActiveReceipt");if(rootPlan.RestartRequired){steps.Push("RestartVerifiedGeneration");}
-            if(retain){steps.Push("RetainPriorGeneration");}
+            if(activation){if(rootPlan.StopRequired){steps.Push("StopOwnedInstance");}steps.Push("CompareExchangeProtectedActiveReceipt");if(rootPlan.RestartRequired){steps.Push("RestartVerifiedGeneration");}if(retain){steps.Push("RetainPriorGeneration");}}else{status="stage_only_dry_run";steps.Push("AwaitProtectedActivationAuthority");after="none";}
             before="discard_exact_owned_staging_only_active_receipt_unchanged";
         }
         if(receipt==""){return generationError("next_receipt_shape",operation);}
     }
     const receiptSha=Crypto.Sha256(receipt);var stepText="";for i in 0..steps.Len(){stepText+=steps.Get(i)+"\n";}
     const canonical="wang-pc-installer-generation-plan/1\n"+operation+"\n"+status+"\n"+a.Sha256+"\n"+expectedReceiptSha256+"\n"+ToString(expectedReceiptRevision)+"\n"+ToString(rootPlan.NextRevision)+"\n"+receiptSha+"\n"+rootPlan.PlanSha256+"\n"+manifestSha+"\n"+transcript+"\n"+generation+"\n"+before+"\n"+after+"\n"+stepText;
-    return new GenerationPlan{Ok:true,Error:"",Status:status,Operation:operation,ProductId:policy.ProductId,Target:policy.Target,AnchorSha256:a.Sha256,PolicyRevision:a.Revision,ExpectedReceiptSha256:expectedReceiptSha256,NextReceiptCanonical:receipt,NextReceiptSha256:receiptSha,ExpectedRevision:expectedReceiptRevision,NextRevision:rootPlan.NextRevision,RootPlanSha256:rootPlan.PlanSha256,ManifestSha256:manifestSha,VerificationTranscriptSha256:transcript,GenerationId:generation,StageRequired:stage,ActivationCasRequired:changed,StopRequired:rootPlan.StopRequired,RestartRequired:rootPlan.RestartRequired,RetainPriorGeneration:retain,RollbackBeforeCas:before,RollbackAfterCas:after,Steps:steps,Sha256:Crypto.Sha256(canonical),DryRun:true,ExecutionSupported:false,ProtectedCommitSupported:false};
+    return new GenerationPlan{Ok:true,Error:"",Status:status,Operation:operation,ProductId:policy.ProductId,Target:policy.Target,AnchorSha256:a.Sha256,PolicyRevision:a.Revision,ExpectedReceiptSha256:expectedReceiptSha256,NextReceiptCanonical:receipt,NextReceiptSha256:receiptSha,ExpectedRevision:expectedReceiptRevision,NextRevision:rootPlan.NextRevision,RootPlanSha256:rootPlan.PlanSha256,ManifestSha256:manifestSha,VerificationTranscriptSha256:transcript,GenerationId:generation,StageRequired:stage,ActivationCasRequired:activation&&changed,StopRequired:activation&&rootPlan.StopRequired,RestartRequired:activation&&rootPlan.RestartRequired,RetainPriorGeneration:retain,RollbackBeforeCas:before,RollbackAfterCas:after,Steps:steps,Sha256:Crypto.Sha256(canonical),DryRun:true,ExecutionSupported:false,ProtectedCommitSupported:false};
+}
+
+// Activation planning requires current protected floor already equal release.
+pub fn PrepareGenerationPlan(operation:string,priorReceiptCanonical:string,expectedReceiptSha256:string,expectedReceiptRevision:int64,protectedAnchorCanonical:string,expectedAnchorSha256:string,candidateCanonical:string,keyId:string,signatureHex:string,observations:List<installer.FileObservation>)->GenerationPlan{
+ return prepareGeneration(operation,priorReceiptCanonical,expectedReceiptSha256,expectedReceiptRevision,protectedAnchorCanonical,expectedAnchorSha256,candidateCanonical,keyId,signatureHex,observations,true);
+}
+pub class GenerationStage { readonly Ok:bool; readonly Error:string; readonly Status:string; readonly AnchorSha256:string; readonly ExpectedReceiptSha256:string; readonly CandidateManifestSha256:string; readonly VerificationTranscriptSha256:string; readonly ProposedGenerationId:string; readonly ProposedActiveReceiptCanonical:string; readonly ProposedActiveReceiptSha256:string; readonly ProposedActivationRevision:int64; readonly StageRequired:bool; readonly FloorAdvanceRequired:bool; readonly Steps:List<string>; readonly Sha256:string; readonly ExecutionSupported:bool; readonly ProtectedCommitSupported:bool; }
+fn stageError(code:string)->GenerationStage{return new GenerationStage{Ok:false,Error:code,Status:"refused",AnchorSha256:"",ExpectedReceiptSha256:"",CandidateManifestSha256:"",VerificationTranscriptSha256:"",ProposedGenerationId:"",ProposedActiveReceiptCanonical:"",ProposedActiveReceiptSha256:"",ProposedActivationRevision:0,StageRequired:false,FloorAdvanceRequired:false,Steps:List.New(),Sha256:"",ExecutionSupported:false,ProtectedCommitSupported:false};}
+// Before any irreversible floor advance, verify the signed candidate relative
+// to current authority and plan an exclusive complete stage only. No stop,
+// activation or floor mutation. The proposed receipt is not an active receipt.
+pub fn PrepareGenerationStage(operation:string,priorReceiptCanonical:string,expectedReceiptSha256:string,expectedReceiptRevision:int64,protectedAnchorCanonical:string,expectedAnchorSha256:string,candidateCanonical:string,keyId:string,signatureHex:string,observations:List<installer.FileObservation>)->GenerationStage{
+    const p=prepareGeneration(operation,priorReceiptCanonical,expectedReceiptSha256,expectedReceiptRevision,protectedAnchorCanonical,expectedAnchorSha256,candidateCanonical,keyId,signatureHex,observations,false);
+    if(!p.Ok){return stageError(p.Error);}
+    const a=ParseTrustAnchor(protectedAnchorCanonical);const policy=ParsePublisherTrustPolicy(a.PolicyCanonical);const m=installer.ParseCanonicalManifest(candidateCanonical);const steps:List<string> = List.New();for i in 0..p.Steps.Len(){steps.Push(p.Steps.Get(i));}
+    return new GenerationStage{Ok:true,Error:"",Status:p.Status,AnchorSha256:p.AnchorSha256,ExpectedReceiptSha256:p.ExpectedReceiptSha256,CandidateManifestSha256:p.ManifestSha256,VerificationTranscriptSha256:p.VerificationTranscriptSha256,ProposedGenerationId:p.GenerationId,ProposedActiveReceiptCanonical:p.NextReceiptCanonical,ProposedActiveReceiptSha256:p.NextReceiptSha256,ProposedActivationRevision:p.NextRevision,StageRequired:p.StageRequired,FloorAdvanceRequired:p.StageRequired&&installer.CompareVersions(m.Version,policy.MinimumVersion)>0,Steps:steps,Sha256:p.Sha256,ExecutionSupported:false,ProtectedCommitSupported:false};
+}
+
+// Pure combined activation intent and recovery classification. Independent
+// authority must store the intent digest and atomically commit both anchor and
+// active receipt, or use the explicit separately protected inactive state.
+pub class ActivationIntent { readonly Ok:bool; readonly Error:string; readonly PriorAnchorSha256:string; readonly TargetAnchorSha256:string; readonly PriorReceiptSha256:string; readonly TargetReceiptSha256:string; readonly InactiveReceiptSha256:string; readonly InactiveReceiptCanonical:string; readonly CandidateManifestSha256:string; readonly GenerationId:string; readonly StagePlanSha256:string; readonly ActivationPlanSha256:string; readonly FloorRecordSha256:string; readonly Canonical:string; readonly Sha256:string; readonly ProtectedCommitSupported:bool; readonly ExecutionSupported:bool; }
+pub class RecoveryAssessment { readonly Recognized:bool; readonly Error:string; readonly State:string; readonly NextIntent:string; readonly ActiveReceiptBelowFloor:bool; readonly StageDigestMatches:bool; readonly ReverifyStageRequired:bool; readonly ProposedInactiveReceiptCanonical:string; readonly ProposedInactiveReceiptSha256:string; readonly ReplayAllowed:bool; readonly IntentSha256:string; readonly ProtectedCommitSupported:bool; readonly ExecutionSupported:bool; }
+fn intentError(code:string)->ActivationIntent{return new ActivationIntent{Ok:false,Error:code,PriorAnchorSha256:"",TargetAnchorSha256:"",PriorReceiptSha256:"",TargetReceiptSha256:"",InactiveReceiptSha256:"",InactiveReceiptCanonical:"",CandidateManifestSha256:"",GenerationId:"",StagePlanSha256:"",ActivationPlanSha256:"",FloorRecordSha256:"",Canonical:"",Sha256:"",ProtectedCommitSupported:false,ExecutionSupported:false};}
+// Revalidate candidate signature under BOTH prior and proposed authority;
+// real signed floor transition required only when needed. This constructs
+// intent BEFORE any irreversible floor change; physical stage verification
+// and actually protected combined CAS remain independently required.
+pub fn PrepareActivationIntent(operation:string,priorReceiptCanonical:string,expectedReceiptSha256:string,priorRevision:int64,priorAnchorCanonical:string,expectedPriorAnchorSha256:string,candidateCanonical:string,priorKeyId:string,priorSignatureHex:string,floorRecordCanonical:string,targetKeyId:string,targetSignatureHex:string,observations:List<installer.FileObservation>)->ActivationIntent{
+    const stage=PrepareGenerationStage(operation,priorReceiptCanonical,expectedReceiptSha256,priorRevision,priorAnchorCanonical,expectedPriorAnchorSha256,candidateCanonical,priorKeyId,priorSignatureHex,observations);
+    if(!stage.Ok){return intentError(stage.Error);}if(!stage.StageRequired){return intentError("stage_required");}
+    var targetAnchor=priorAnchorCanonical;var targetAnchorSha=stage.AnchorSha256;var floorSha="";
+    if(stage.FloorAdvanceRequired){const step=AdvanceTrustJournal(priorAnchorCanonical,floorRecordCanonical);if(!step.Ok){return intentError(step.Error);}targetAnchor=step.NextAnchorCanonical;targetAnchorSha=step.NextAnchorSha256;floorSha=step.RecordSha256;}
+    else if(floorRecordCanonical!=""){return intentError("unexpected_floor_transition");}
+    const activation=PrepareGenerationPlan(operation,priorReceiptCanonical,expectedReceiptSha256,priorRevision,targetAnchor,targetAnchorSha,candidateCanonical,targetKeyId,targetSignatureHex,observations);
+    if(!activation.Ok){return intentError(activation.Error);}
+    if(!activation.StageRequired||activation.ManifestSha256!=stage.CandidateManifestSha256||activation.GenerationId!=stage.ProposedGenerationId||activation.NextReceiptSha256!=stage.ProposedActiveReceiptSha256){return intentError("activation_intent_mismatch");}
+    const prior=installer.ParseReceiptText(priorReceiptCanonical);const m=installer.ParseCanonicalManifest(candidateCanonical);
+    var inactive="";var inactiveSha="";
+    const priorPolicy=ParsePublisherTrustPolicy(ParseTrustAnchor(priorAnchorCanonical).PolicyCanonical);
+    if(prior.Receipt.Present&&(stage.FloorAdvanceRequired||installer.CompareVersions(prior.Receipt.Package.Version,priorPolicy.MinimumVersion)<0)){
+        const r=installer.EmptyReceipt(activation.NextRevision);inactive=installer.ReceiptPreviewText(r);inactiveSha=Crypto.Sha256(inactive);
+    }
+    const canonical="wang-pc-installer-activation-intent/1\n"+stage.AnchorSha256+"\n"+targetAnchorSha+"\n"+expectedReceiptSha256+"\n"+activation.NextReceiptSha256+"\n"+inactiveSha+"\n"+ToString(priorRevision)+"\n"+ToString(activation.NextRevision)+"\n"+activation.ManifestSha256+"\n"+activation.GenerationId+"\n"+stage.Sha256+"\n"+activation.Sha256+"\n"+floorSha+"\n"+m.ProductId+"\n"+m.Target+"\n";
+    return new ActivationIntent{Ok:true,Error:"",PriorAnchorSha256:stage.AnchorSha256,TargetAnchorSha256:targetAnchorSha,PriorReceiptSha256:expectedReceiptSha256,TargetReceiptSha256:activation.NextReceiptSha256,InactiveReceiptSha256:inactiveSha,InactiveReceiptCanonical:inactive,CandidateManifestSha256:activation.ManifestSha256,GenerationId:activation.GenerationId,StagePlanSha256:stage.Sha256,ActivationPlanSha256:activation.Sha256,FloorRecordSha256:floorSha,Canonical:canonical,Sha256:Crypto.Sha256(canonical),ProtectedCommitSupported:false,ExecutionSupported:false};
+}
+fn recoveryError(code:string)->RecoveryAssessment{return new RecoveryAssessment{Recognized:false,Error:code,State:"blocked",NextIntent:"reconcile_independent_authority_no_launch",ActiveReceiptBelowFloor:false,StageDigestMatches:false,ReverifyStageRequired:true,ProposedInactiveReceiptCanonical:"",ProposedInactiveReceiptSha256:"",ReplayAllowed:false,IntentSha256:"",ProtectedCommitSupported:false,ExecutionSupported:false};}
+// Classification only, not authority verification by itself: independently
+// protected expected intent, observed anchor and receipt digests must be
+// recovered from their trusted provider. A reported stage hash is not physical
+// stage evidence. Never launch, replay a commit, delete or restart from this.
+pub fn AssessActivationRecovery(intentCanonical:string,expectedProtectedIntentSha256:string,observedAnchorCanonical:string,expectedObservedAnchorSha256:string,observedReceiptCanonical:string,expectedObservedReceiptSha256:string,observedStageManifestSha256:string)->RecoveryAssessment{
+    if(intentCanonical.Len()>2048||!hex(expectedProtectedIntentSha256,64)||Crypto.Sha256(intentCanonical)!=expectedProtectedIntentSha256){return recoveryError("intent_digest_mismatch");}
+    const l=intentCanonical.Split("\n");
+    if(l.Len()!=16||l.Get(0)!="wang-pc-installer-activation-intent/1"||l.Get(15)!=""){return recoveryError("intent_shape");}
+    for i in 1..5{if(!hex(l.Get(i),64)){return recoveryError("intent_shape");}}
+    if((l.Get(5)!=""&&!hex(l.Get(5),64))||!hex(l.Get(8),64)||!hex(l.Get(10),64)||!hex(l.Get(11),64)||(l.Get(12)!=""&&!hex(l.Get(12),64))){return recoveryError("intent_shape");}
+    if((l.Get(1)==l.Get(2)&&l.Get(12)!="")||(l.Get(1)!=l.Get(2)&&l.Get(12)=="")||l.Get(3)==l.Get(4)){return recoveryError("intent_transition_shape");}
+    const priorRevision=installer.ParseReceiptRevision(l.Get(6));const targetRevision=installer.ParseReceiptRevision(l.Get(7));
+    if(priorRevision<0||priorRevision==9223372036854775807||targetRevision!=priorRevision+1||l.Get(9)!="generation-"+ToString(targetRevision)+"-"+l.Get(8)){return recoveryError("intent_revision");}
+    const a=ParseTrustAnchor(observedAnchorCanonical);if(!a.Ok||a.Sha256!=expectedObservedAnchorSha256){return recoveryError("observed_anchor_mismatch");}
+    if(observedReceiptCanonical.Len()>200000||Crypto.Sha256(observedReceiptCanonical)!=expectedObservedReceiptSha256){return recoveryError("observed_receipt_mismatch");}
+    const r=installer.ParseReceiptText(observedReceiptCanonical);if(!r.Ok){return recoveryError("observed_receipt_shape");}
+    const policy=ParsePublisherTrustPolicy(a.PolicyCanonical);if(!policy.Ok||policy.ProductId!=l.Get(13)||policy.Target!=l.Get(14)||policy.Scope!="user"||policy.ArtifactKind!="AOT"){return recoveryError("observed_audience");}
+    var below=false;if(r.Receipt.Present){const m=r.Receipt.Package;if(m.ProductId!=policy.ProductId||m.Target!=policy.Target||m.Scope!=policy.Scope||m.ArtifactKind!=policy.ArtifactKind){return recoveryError("observed_audience");}below=installer.CompareVersions(m.Version,policy.MinimumVersion)<0;}
+    if(observedStageManifestSha256!=""&&!hex(observedStageManifestSha256,64)){return recoveryError("stage_observation_shape");}
+    const stageMatches=observedStageManifestSha256==l.Get(8);
+    const previous=a.Sha256==l.Get(1);const target=a.Sha256==l.Get(2);
+    const priorReceipt=expectedObservedReceiptSha256==l.Get(3)&&r.Receipt.Revision==priorRevision;
+    const targetReceipt=expectedObservedReceiptSha256==l.Get(4)&&r.Receipt.Revision==targetRevision;
+    const inactive=l.Get(5)!=""&&expectedObservedReceiptSha256==l.Get(5)&&r.Receipt.Revision==targetRevision&&!r.Receipt.Present;
+    var inactiveCanonical="";if(l.Get(5)!=""){inactiveCanonical=installer.ReceiptPreviewText(installer.EmptyReceipt(targetRevision));if(Crypto.Sha256(inactiveCanonical)!=l.Get(5)){return recoveryError("inactive_intent_mismatch");}}
+    var state="";var action="";var proposal="";var proposalSha="";
+    if(previous&&priorReceipt){state="prior_authority_state";action="verify_or_stage_candidate_before_combined_cas";}
+    else if(target&&targetReceipt){state="target_authority_state";action="reconcile_target_without_replaying_cas";if(!stageMatches){action="reconcile_missing_target_before_any_launch";}}
+    else if(target&&inactive){state="target_floor_inactive";action="prepare_new_signed_intent_from_protected_inactive_receipt";}
+    else if(previous&&inactive){state="prior_floor_inactive";action="retain_no_active_verify_stage_and_prepare_new_intent";}
+    else if(target&&priorReceipt){
+        state="split_floor_advanced";action="reconcile_protected_state_no_launch";if(below&&inactiveCanonical!=""){action="require_exact_protected_deactivation_or_combined_recovery";proposal=inactiveCanonical;proposalSha=l.Get(5);}
+    }else if(previous&&targetReceipt){state="split_activation_before_floor";action="reconcile_out_of_order_protected_state_no_launch";}
+    else{return recoveryError("unexpected_authority_state");}
+    if(below&&state=="prior_authority_state"){action="require_protected_deactivation_no_launch";if(inactiveCanonical!=""){proposal=inactiveCanonical;proposalSha=l.Get(5);}}
+    return new RecoveryAssessment{Recognized:true,Error:"",State:state,NextIntent:action,ActiveReceiptBelowFloor:below,StageDigestMatches:stageMatches,ReverifyStageRequired:true,ProposedInactiveReceiptCanonical:proposal,ProposedInactiveReceiptSha256:proposalSha,ReplayAllowed:false,IntentSha256:expectedProtectedIntentSha256,ProtectedCommitSupported:false,ExecutionSupported:false};
 }

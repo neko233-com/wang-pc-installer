@@ -152,3 +152,5 @@ OS package trust and platform lifecycle gates independently pass.
 同UID/特权路径不移动。独立保护锚要求真实原子单调CAS、受众与前锚验证、防双重提交、
 可恢复式回执；本地日志/ACL/Keychain/DPAPI本身不能防同时回滚日志及锚。现阶段没有实际
 保护状态写入、系统密钥库写入或托管安装。ProtectedCommitSupported=false。
+
+Implemented pure StageOnly/ActivationIntent/RecoveryAssessment model (see README), not protected provider. Combined CAS must atomically advance exact anchor and active receipt under one independently protected intent after physical candidate stage verification. If independent authorities cannot combine, commit exact protected inactive receipt first and retain old generation; after floor advance, create a new signed intent from absent current revision, never replay old target. Obsolete stage ID/receipt cannot be reused by guesswork. In split-floor crash, below-floor prior receipt is not launch authority; exact inactive proposal or combined reconciliation only. Reported stage digest is diagnostic, reverify physical files before any hypothetical launch.

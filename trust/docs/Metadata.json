@@ -198,6 +198,72 @@
         "summary": "仅准备签名用户AOT不可变代次安装/修复/更新/停用意图。",
         "details": "重解析期望保护锚/回执，真实候选签名（明确卸载例外），精确根所有权观察计划。变更激活要求当前保护下限等于发行版本；完整仅新建暂存/复验/保护CAS/保留旧代次。无文件系统/进程/自动回滚。"
       }
+    },
+    {
+      "id": "wang-pc-installer-trust::class:GenerationStage",
+      "en": {
+        "summary": "Signed generation stage-only preview before floor advancement.",
+        "details": "Exact candidate/authority/receipt and signature digests, proposed new generation and active receipt preview, stage/floor-needed flags. No actual stage or activation."
+      },
+      "zh-CN": {
+        "summary": "下限提升前签名代次仅暂存预览。",
+        "details": "精确候选/权威/回执及签名摘要，候选代次/活动回执预览和暂存/下限标志，不实际暂存或激活。"
+      }
+    },
+    {
+      "id": "wang-pc-installer-trust::class:ActivationIntent",
+      "en": {
+        "summary": "Pure verified combined authority activation intent.",
+        "details": "Exact prior/target anchor and receipts, optional protected inactive candidate, generation/stage/activation/floor record digests, canonical intent hash. No durable commit."
+      },
+      "zh-CN": {
+        "summary": "纯真实验证组合权威激活意图。",
+        "details": "精确前/目标锚与回执、可选保护无活动候选、代次/暂存/激活/下限记录摘要及规范意图哈希，无持久提交。"
+      }
+    },
+    {
+      "id": "wang-pc-installer-trust::class:RecoveryAssessment",
+      "en": {
+        "summary": "Classify independently observed protected activation boundary.",
+        "details": "Prior/target/split/inactive/unrecognized states, below-floor receipt and proposed inactive receipt, reported digest never physical proof, reverify always. No replay or execution."
+      },
+      "zh-CN": {
+        "summary": "分类独立观察的保护激活边界。",
+        "details": "前/目标/分裂/无活动/未知状态、低下限回执及候选无活动回执，报告摘要非物理证明，始终复验，无重放/执行。"
+      }
+    },
+    {
+      "id": "wang-pc-installer-trust::function:PrepareGenerationStage",
+      "en": {
+        "summary": "Prepare verified complete exclusive candidate staging only.",
+        "details": "Actual current-policy signature and expected receipt/anchor/ownership; allow candidate >= floor while marking separate floor advance, stage steps only, no stop/activation."
+      },
+      "zh-CN": {
+        "summary": "仅准备真实验证后的完整独占候选暂存。",
+        "details": "真实当前策略签名和期望回执/锚/所有权，候选>=下限且独立提升标记，仅暂存步骤，无停止/激活。"
+      }
+    },
+    {
+      "id": "wang-pc-installer-trust::function:PrepareActivationIntent",
+      "en": {
+        "summary": "Verify signed prior+target authority and construct combined activation intent before floor.",
+        "details": "Same exact stage and final candidate receipt; real signed floor transition if needed and candidate signature under both policies. Propose protected inactive receipt if needed, no CAS."
+      },
+      "zh-CN": {
+        "summary": "在下限提升前验证前/目标签名权威并构造组合激活意图。",
+        "details": "相同精确暂存及最终候选回执，必要真实签名下限变更及两策略候选验证，必要候选保护无活动回执，无CAS。"
+      }
+    },
+    {
+      "id": "wang-pc-installer-trust::function:AssessActivationRecovery",
+      "en": {
+        "summary": "Classify crash boundary relative to independently protected intent/observed authority.",
+        "details": "Exact expected intent/anchor/receipt hashes, prior/target/split/inactive states, unsafe below-floor and out-of-order blocked, no old launch or replay. Reported stage hash only diagnostic."
+      },
+      "zh-CN": {
+        "summary": "相对于独立保护意图/观察权威分类崩溃边界。",
+        "details": "精确期望意图/锚/回执摘要，前/目标/分裂/无活动，阻止低下限或错序启动，不重放。报告暂存摘要仅诊断。"
+      }
     }
   ]
 }
