@@ -249,8 +249,17 @@ without changing it, exact operation-specific related/installed product
 state, no unowned or modified target files, explicit authorization, and
 postconditions before protected receipt commit. Never force REINSTALLMODE
 to overwrite modified user data. On unknown outcome, reconcile, never replay.
-Actual stock0 VM/WBC/Mac native pure tests2/2 each; no MSI sequence native
-table generation/install/repair/upgrade/uninstall actual proof.
+Actual stock0 VM/WBC/Mac native pure tests2/2 each. Separate physical Windows
+maintainer reference: `integration/WindowsComStandardSequenceProof.ps1`
+authored and reopened a synthetic real 24,576-byte compound MSI through
+built-in Installer COM. Exactly 14 tables, 24 ordered action rows (22
+actual NULL conditions), two owned CreateFolder rows, four launch conditions,
+REBOOT=ReallySuppress, no CustomAction/InstallUISequence, CP936/2052 precise
+Chinese rows and summary, and exact CAB117 passed. SHA256
+`30a6e153e52e1a93eb156d69b9d2df8855c46d9e089db3c7ee03038ef5ecc440`.
+Only owned scratch was removed. No installation, registry mutation, reboot,
+Wang-native database generation, ICE or actual lifecycle/rollback proof.
+PowerShell/COM here are maintainer reference tools, not user build dependencies.
 
 Official references: [standard execute sequence](https://learn.microsoft.com/en-us/windows/win32/msi/suggested-installexecutesequence),
 [FindRelatedProducts](https://learn.microsoft.com/en-us/windows/win32/msi/findrelatedproducts-action),
