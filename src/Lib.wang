@@ -150,3 +150,26 @@ pub fn PlanJson(plan:InstallerPlan)->string{
         if(i>0){out+=",";}out+="\{\"path\":"+path+",\"action\":"+action+",\"rollbackAction\":"+rollback+",\"oldSize\":\""+ToString(a.OldSize)+"\",\"oldSha256\":"+oldHash+",\"newSize\":\""+ToString(a.NewSize)+"\",\"newSha256\":"+newHash+",\"observedKind\":"+observedKind+",\"observedSize\":\""+ToString(a.ObservedSize)+"\",\"observedSha256\":"+observedHash+"\}";if(out.Len()>1048574){return jsonFailure();}
     }return out+"]\}";
 }
+
+// Caller-supplied receipt/observations text for read-only CLI. No durable custody claim.
+pub class ReceiptRead { readonly Ok:bool; readonly Error:string; readonly Receipt:InstalledReceipt; }
+pub class ObservationRead { readonly Ok:bool; readonly Error:string; readonly Values:List<FileObservation>; }
+fn badReceiptRead(code:string)->ReceiptRead{return new ReceiptRead{Ok:false,Error:code,Receipt:EmptyReceipt(0)};}
+fn badObservationRead(code:string)->ObservationRead{return new ObservationRead{Ok:false,Error:code,Values:List.New()};}
+pub fn ParseReceiptRevision(text:string)->int64{return parseDecimal(text,9223372036854775807);}
+pub fn ReceiptPreviewText(receipt:InstalledReceipt)->string{
+    if(!receiptValid(receipt)){return "";}var mode="absent\n";var manifest="";if(receipt.Present){mode="present\n";manifest=receipt.Package.Canonical;}
+    return "wang-pc-installer-receipt/1\n"+ToString(receipt.Revision)+"\n"+mode+manifest;
+}
+pub fn ParseReceiptText(text:string)->ReceiptRead{
+    if(text.Len()<1||text.Len()>MaximumManifestBytes+128){return badReceiptRead("receipt_length");}const lines=text.Split("\n");if(lines.Len()<4||lines.Get(0)!="wang-pc-installer-receipt/1"||lines.Get(lines.Len()-1)!=""){return badReceiptRead("receipt_header");}
+    const revision=ParseReceiptRevision(lines.Get(1));if(revision<0){return badReceiptRead("receipt_revision");}
+    if(lines.Get(2)=="absent"&&lines.Len()==4){const receipt=EmptyReceipt(revision);if(ReceiptPreviewText(receipt)!=text){return badReceiptRead("receipt_noncanonical");}return new ReceiptRead{Ok:true,Error:"",Receipt:receipt};}
+    if(lines.Get(2)!="present"||revision==0){return badReceiptRead("receipt_shape");}var content="";for i in 3..lines.Len()-1{content+=lines.Get(i)+"\n";}
+    const manifest=ParseCanonicalManifest(content);if(!manifest.Ok){return badReceiptRead("receipt_manifest");}const receipt=new InstalledReceipt{Present:true,Revision:revision,Package:manifest};if(ReceiptPreviewText(receipt)!=text){return badReceiptRead("receipt_noncanonical");}return new ReceiptRead{Ok:true,Error:"",Receipt:receipt};
+}
+pub fn ParseObservationText(text:string)->ObservationRead{
+    if(text.Len()<1||text.Len()>524288){return badObservationRead("observation_length");}const lines=text.Split("\n");if(lines.Len()<2||lines.Len()>MaximumFiles*2+2||lines.Get(0)!="wang-pc-installer-observations/1"||lines.Get(lines.Len()-1)!=""){return badObservationRead("observation_header");}
+    const values:List<FileObservation> = List.New();var previous="";for i in 1..lines.Len()-1{const fields=lines.Get(i).Split("\t");if(fields.Len()!=4){return badObservationRead("observation_fields");}const size=parseDecimal(fields.Get(2),MaximumFileBytes);const item=new FileObservation{Path:fields.Get(0),Kind:fields.Get(1),Size:size,Sha256:fields.Get(3)};const key=item.Path.ToLower();if(size<0||!fileObservationValid(item)||(i>1&&compareAscii(previous,key)>=0)){return badObservationRead("observation_order_or_state");}previous=key;values.Push(item);}
+    return new ObservationRead{Ok:true,Error:"",Values:values};
+}

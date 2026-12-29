@@ -55,3 +55,12 @@ fn CanonicalParseAndActualPayloadDigest(){
  Assert(!installer.ParseCanonicalManifest(m.Canonical+"\n").Ok);Assert(!installer.ParseCanonicalManifest(m.Canonical.Substr(0,m.Canonical.Len()-1)).Ok);Assert(!installer.ParseCanonicalManifest(m.Canonical.Replace("\t4\t","\t04\t")).Ok);Assert(!installer.ParseCanonicalManifest(m.Canonical.Replace("\n","\r\n")).Ok);
  const actual=new installer.PackageFile{Path:"Data/Test.txt",Size:4,Sha256:"9f86d081884c7d659a2feaa0c55ad015a3bf4f1b2b0b822cd15d6c15b0f00a08"};Assert(installer.MatchSmallPayload(actual,"test".AsBytes()));Assert(!installer.MatchSmallPayload(actual,"Test".AsBytes()));Assert(!installer.MatchSmallPayload(actual,"testx".AsBytes()));
 }
+@Test
+fn ReceiptObservationTextAndRevisionExact(){
+ const receipt=installed(7,versionOne());const text=installer.ReceiptPreviewText(receipt);const parsed=installer.ParseReceiptText(text);Assert(parsed.Ok&&parsed.Receipt.Present&&parsed.Receipt.Revision==7&&parsed.Receipt.Package.Sha256==receipt.Package.Sha256);
+ const absent=installer.ParseReceiptText(installer.ReceiptPreviewText(installer.EmptyReceipt(9)));Assert(absent.Ok&&!absent.Receipt.Present&&absent.Receipt.Revision==9);
+ Assert(!installer.ParseReceiptText(text+"\n").Ok);Assert(!installer.ParseReceiptText(text.Replace("\n7\n","\n07\n")).Ok);AssertEq(installer.ParseReceiptRevision("9223372036854775807"),9223372036854775807 as int64);AssertEq(installer.ParseReceiptRevision("9223372036854775808"),-1 as int64);AssertEq(installer.ParseReceiptRevision("00"),-1 as int64);
+ const observations=installer.ParseObservationText("wang-pc-installer-observations/1\nApp.exe\tmissing\t0\t\nData/Readme.txt\tfile\t0\t"+HashB+"\n");Assert(observations.Ok&&observations.Values.Len()==2);
+ Assert(!installer.ParseObservationText("wang-pc-installer-observations/1\napp.exe\tmissing\t0\t\nApp.exe\tmissing\t0\t\n").Ok);
+ Assert(!installer.ParseObservationText("wang-pc-installer-observations/1\nData/Readme.txt\tmissing\t0\t\nApp.exe\tmissing\t0\t\n").Ok);Assert(!installer.ParseObservationText("wang-pc-installer-observations/1\nApp.exe\tother\t0\t"+HashA+"\n").Ok);
+}

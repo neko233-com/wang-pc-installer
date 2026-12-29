@@ -24,3 +24,16 @@ Wang 原生 PC 安装器工具，目标 Windows x64 MSI 与 macOS arm64/x64 DMG�
 显式 CWANG=0 纯 VM/WBC 各6/6，独立JSON验证VM与Linux amd64目标实际通过（Kiri ARM64主机，
 不是实际安装器或物理性能）；无用户外部工具链。完整复现及哈希见英文。
 [English](README.md) | [中文 API](docs/api/zh-CN/index.html) | [计划](PLAN.md)
+
+## 只读 Agent CLI
+
+`src/Main.wang` 独立入口，原库入口不变。命令 manifest、signature、install、repair、update、
+uninstall；后四者必须显式--dry-run，默认结构化JSON，exit0仅检查/计划通过，2参数错误，
+3形状/读取/冲突/过期，4实际执行或验签不可用。系统范围 --allow-system 仅规划许可，非提权。
+输入通过有界持有句柄读、拒绝跟随链接、前后尺寸和严格UTF8检查，不写文件，不扫描真实安装目录。
+支持规范调用方回执/观察正文，格式见英文；不是可信持久回执。
+可选同目录二进制 CMD/PS1/sh 包装器，不强制Shell。实际VM CLI19/19；Linux amd64目标原生
+20/20（仅开发验证，Kiri ARM64主机），普通UID65534无能力、8MiB noexec输入目录、只读挂载
+含空格的同目录sh包装器；全部输入哈希不变。首轮复制包装器到noexec失败，改只读挂载后通过。
+Win64 PE仅链接，CMD/PS1未实际执行；macOS arm64完整CLI stock链接固定槽容量不足，未回退。
+MSI子库见 [msi](msi/README.md)，真实安装生命周期尚未签收。

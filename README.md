@@ -93,3 +93,58 @@ JSON/status/exit codes, optional CMD/PowerShell/sh wrappers, exact dry-run
 approval, signing and rollback/fault injection. No live user migration.
 
 [中文](README-CN.md) | [English API](docs/api/en/index.html) | [中文 API](docs/api/zh-CN/index.html) | [Plan](PLAN.md)
+
+## Read-only Agent CLI and optional launchers
+
+Build the standalone entry with stock compiler only (library entry remains
+`src/Lib.wang`):
+
+    CWANG=0 wang build-bin src/Main.wang --no-plugins -o build/installer
+
+Current target scope: Linux amd64 **development proof only**, Win64 link-only,
+macOS arm64 full CLI stock link currently fails `stock Apple Mach-O: fixed slot capacity exceeded`.
+Do not silently use a hosted toolchain. The actual native install actions are
+not implemented. Execute the binary from the authorized working directory of
+explicit input files (existing filesystem grants; no new grant or root change).
+
+    wang-pc-installer manifest --manifest "inputs/Manifest.txt"
+    wang-pc-installer install --dry-run --candidate "inputs/Manifest.txt" --observations "inputs/Observations.txt" --absent-revision 0 --expected-revision 0
+    wang-pc-installer repair --dry-run --candidate "inputs/Manifest.txt" --observations "inputs/Observations.txt" --receipt "inputs/Receipt.txt" --expected-revision 1
+    wang-pc-installer update --dry-run --candidate "inputs/Next.txt" --observations "inputs/Observations.txt" --receipt "inputs/Receipt.txt" --expected-revision 1
+    wang-pc-installer uninstall --dry-run --observations "inputs/Observations.txt" --receipt "inputs/Receipt.txt" --expected-revision 1
+    wang-pc-installer signature --manifest "inputs/Manifest.txt" --public-key-hex KEY --key-id SHA256 --signature-hex SIGNATURE
+
+JSON output by default except `help`; no installation flags accepted without
+explicit `--dry-run`. Exit0 means *read-only check or admissible plan*, never
+installed; 2 invalid command/options, 3 input/shape/observation/conflict or
+stale state, 4 actual apply/verifier unavailable. `signature` valid envelope
+shape still returns 4 and `verificationStatus=unsupported_verifier`. System
+scope additionally needs `--allow-system` for planning only, not elevation.
+Inputs held regular-file checked no-follow readers, bounded length (manifest
+196608 bytes, receipt +128, observations 512KiB), pre/post size, no writes,
+strict UTF-8 and exact canonical parse; same-size external mutation not a
+snapshot guarantee. No implicit path discovery or actual installed observation.
+Receipt preview text: `wang-pc-installer-receipt/1` LF, decimal revision LF,
+`present` LF then canonical manifest, or `absent` LF (no body). Caller data,
+not authenticated or durably published. Observations: `wang-pc-installer-observations/1`
+LF followed by case-insensitive sorted unique rows `path<TAB>file|missing|other<TAB>decimal-size<TAB>sha256<LF>`;
+missing/other require size0 and empty digest. Exact old/new union only.
+Optional sibling launchers under `scripts/`: sh, CMD, PowerShell. No mandatory
+shell if using binary; Windows wrappers syntax/static only, native execution
+not verified. Shell path with spaces tested in actual Linux guest, no privilege.
+
+Current exact compiler2d636f80 above, pure Planner6 + Golden1 VM/WBC each7/7,
+strict CLI5/213/36. Independent actual CLI VM19/19, stock Linux amd64 target
+20/20 second fixture with read-only sibling launcher and binary paths containing
+spaces. First wrapper fixture hit guest /tmp noexec (corrected without changing
+permissions); noexec remained, ordinary UID65534/cap-drop ALL, 8MiB disposable
+input tmpfs, every input byte hash unchanged. Exact Linux ELF SHA256
+`f7162e1ee2e6ad651a3623b284dd1f0f480ed19b552387e093b9bc5e70c94bef`; Win64 PE
+link-only SHA256 `51ab85dc196d44b7bc71116af5e689a9a713520446cb1f9f1c43d8881b209646`.
+No actual Windows/macOS installer or Windows CLI execution. Optional independent
+`CWANG=0 python3 -B integration/RunCliGate.py --wang <compiler>`; native fixture
+requires exact `--binary <reviewed executable>` and optional `--wrapper <sibling
+sh launcher>`; not an application build/runtime dependency.
+
+[MSI child](msi/README.md): separately verified pure bounded CAB/typed table
+plan and actual separate Win64 Windows Installer COM database authoring/readback fixture (source4323b7a35444f1b272ed49db5f5ceb4bcfe18ba8, receipt be0c7a80c6b828f0b56147c878c972fcf00e5fc4). Actual OS installation lifecycle still pending; see child exact evidence, not an MSI suffix trick.

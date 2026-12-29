@@ -6,7 +6,9 @@
 - [x] Stock explicit0 VM/WBC6/6 each and actual tiny Linux amd64 pure JSON guest; Linux installer unsupported.
 - [ ] Official compiler-shipped stock0 Ed25519 verification with real independent signed/tampered/wrong issuer/audience/revocation/version tests.
 - [ ] Safe held-source/staged-generation file transaction + durable rollback journal; no overwrite or deletion of user data, interrupted/occupied/modified/permission cases.
-- [ ] Agent/Human native CLI exact bounded parse/dry-run/status/exit code and optional CMD/PS1/SH launchers; no mandatory external shell for binary.
+- [x] Read-only CLI exact bounded input, JSON/exit status, explicit dry-run and optional CMD/PS1/sh wrappers; actual VM19/19 and Linux amd64 guest20/20 (sh); Win link-only and Windows wrappers static, Mac full CLI capacity blocker. No apply.
+- [ ] Human interactive mode, actual Windows/macOS CLI and full native executable packaging once stock provider supports full program. No mandatory shell for binary.
+- [x] MSI child bounded CAB and typed MSI table planning, separately scoped pure/native fixture proofs and actual Windows Installer COM database authoring/readback (not install).
 - [ ] Windows MSI actual database + embedded cabinet, reviewed disposable fixture IDs and per-user/system context; no WiX. Actual standard-user native Win64 install, repair, upgrade, downgrade denial, uninstall preserves data; no auto reboot.
 - [ ] macOS genuine mountable UDIF DMG, managed app copy lifecycle with receipt; actual native macOS mount/repair/remove/update; no hidden host tool dependency.
 - [ ] Publisher signature, OS code-signing/notarization/stapling and signed secure update acquisition separate; AOT immutable restart and compatible WBC activation through protected runtime with actual verified ABI/schema/signature.

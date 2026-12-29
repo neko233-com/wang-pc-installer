@@ -1,0 +1,48 @@
+// Read-only Agent CLI: no actual apply, no privilege grants or writes.
+import "Lib.wang" as installer;
+import fs;
+import utf8;
+class InputText { Ok:bool; Text:string; }
+fn failed()->InputText{return new InputText{Ok:false,Text:""};}
+fn readBounded(path:string,cap:int64)->InputText{
+    if(path.Len()<1||path.Len()>4096){return failed();}
+    const opened=fs.open_byte_reader(path);if(!Result.IsOk(opened)){return failed();}const handle=Result.UnwrapOr(opened,0 as int64);
+    const before=fs.byte_reader_size(handle);if(!Result.IsOk(before)){fs.close_byte_reader(handle);return failed();}const size=Result.UnwrapOr(before,-1 as int64);
+    if(size<1||size>cap){fs.close_byte_reader(handle);return failed();}
+    const raw=fs.read_byte_reader_range(handle,0,size);const after=fs.byte_reader_size(handle);const closed=fs.close_byte_reader(handle);
+    if(!Result.IsOk(raw)||!Result.IsOk(after)||Result.UnwrapOr(after,-1 as int64)!=size||!Result.IsOk(closed)||!Result.UnwrapOr(closed,false)){return failed();}
+    const data=Result.UnwrapOr(raw,Bytes.New(0));if((data.Len() as int64)!=size||!utf8.valid(data)){return failed();}return new InputText{Ok:true,Text:data.AsString()};
+}
+fn error(code:string,status:int32)->int32{Io.Println("\{\"ok\":false,\"error\":\""+code+"\",\"dryRun\":true,\"executionSupported\":false\}");return status;}
+fn option(args:[string],name:string)->string{for i in 1..args.Len(){if(args.Get(i)==name&&i+1<args.Len()){return args.Get(i+1);}}return "";}
+fn has(args:[string],name:string)->bool{for i in 1..args.Len(){if(args.Get(i)==name){return true;}}return false;}
+fn main()->int32{
+ const args=Os.Args();if(args.Len()==0||args.Len()>18){return error("usage",2);}const command=args.Get(0);
+ if(command=="help"||command=="--help"){if(args.Len()!=1){return error("usage",2);}Io.Println("wang-pc-installer: manifest --manifest PATH | install|repair|update|uninstall --dry-run --expected-revision N --observations PATH (--receipt PATH|--absent-revision N) [--candidate PATH] [--allow-system] | signature --manifest PATH --public-key-hex HEX --key-id HEX --signature-hex HEX. JSON output; no apply.");return 0;}
+ const manifestCheck=command=="manifest";const signature=command=="signature";const uninstall=command=="uninstall";
+ if(!manifestCheck&&!signature&&command!="install"&&command!="repair"&&command!="update"&&!uninstall){return error("unsupported_command",2);}
+ const seen:Map<string,bool> = Map.New();var i:int32=1;
+ while(i<args.Len()){
+    const key=args.Get(i);if(seen.Has(key)){return error("duplicate_option",2);}seen.Set(key,true);
+    if(key=="--dry-run"||key=="--allow-system"){if(manifestCheck||signature){return error("unexpected_option",2);}i+=1;continue;}
+    var admitted=false;
+    if(manifestCheck){admitted=key=="--manifest";}
+    else if(signature){admitted=key=="--manifest"||key=="--public-key-hex"||key=="--key-id"||key=="--signature-hex";}
+    else{admitted=key=="--expected-revision"||key=="--observations"||key=="--receipt"||key=="--absent-revision"||key=="--candidate";}
+    if(!admitted||i+1>=args.Len()||args.Get(i+1).StartsWith("--")){return error("unexpected_or_missing_option",2);}i+=2;
+ }
+ if(manifestCheck||signature){
+    const input=readBounded(option(args,"--manifest"),196608);if(!input.Ok){return error("manifest_input",3);}const manifest=installer.ParseCanonicalManifest(input.Text);if(!manifest.Ok){return error(manifest.Error,3);}
+    if(manifestCheck){Io.Println("\{\"ok\":true,\"manifestSha256\":\""+manifest.Sha256+"\",\"signatureVerified\":false,\"dryRun\":true,\"executionSupported\":false\}");return 0;}
+    const s=installer.PrepareEd25519Transcript(manifest,option(args,"--public-key-hex"),option(args,"--key-id"),option(args,"--signature-hex"));if(!s.ShapeOk){return error(s.Error,3);}
+    Io.Println("\{\"ok\":false,\"shapeOk\":true,\"verificationStatus\":\"unsupported_verifier\",\"manifestSha256\":\""+s.ManifestSha256+"\",\"transcriptSha256\":\""+s.TranscriptSha256+"\",\"dryRun\":true,\"executionSupported\":false\}");return 4;
+ }
+ if(!has(args,"--dry-run")){return error("apply_unavailable_explicit_dry_run_required",4);}
+ const revision=installer.ParseReceiptRevision(option(args,"--expected-revision"));if(revision<0||has(args,"--receipt")==has(args,"--absent-revision")){return error("receipt_revision",2);}
+ var receipt=installer.EmptyReceipt(0);
+ if(has(args,"--receipt")){const input=readBounded(option(args,"--receipt"),196736);if(!input.Ok){return error("receipt_input",3);}const parsed=installer.ParseReceiptText(input.Text);if(!parsed.Ok){return error(parsed.Error,3);}receipt=parsed.Receipt;}
+ else{const absent=installer.ParseReceiptRevision(option(args,"--absent-revision"));if(absent<0){return error("absent_revision",2);}receipt=installer.EmptyReceipt(absent);}
+ var candidate=installer.NoCandidate();if(uninstall){if(has(args,"--candidate")){return error("uninstall_has_candidate",2);}}else{const input=readBounded(option(args,"--candidate"),196608);if(!input.Ok){return error("candidate_input",3);}candidate=installer.ParseCanonicalManifest(input.Text);if(!candidate.Ok){return error(candidate.Error,3);}}
+ const input=readBounded(option(args,"--observations"),524288);if(!input.Ok){return error("observations_input",3);}const observations=installer.ParseObservationText(input.Text);if(!observations.Ok){return error(observations.Error,3);}
+ const plan=installer.PlanInstaller(command,receipt,candidate,revision,observations.Values,has(args,"--allow-system"));Io.Println(installer.PlanJson(plan));if(!plan.Ok){return 3;}return 0;
+}

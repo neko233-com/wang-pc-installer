@@ -209,6 +209,72 @@
         "summary": "输出有界机器可读计划JSON。",
         "details": "64位大小/版本十进制字符串；显式dryRun true、executionSupported false；不是授权。"
       }
+    },
+    {
+      "id": "wang-pc-installer::class:ReceiptRead",
+      "en": {
+        "summary": "Strict caller-provided receipt parse result.",
+        "details": "No authenticated or durable custody. Failed parse returns absent placeholder."
+      },
+      "zh-CN": {
+        "summary": "严格调用方回执解析结果。",
+        "details": "不代表认证或持久所有权，失败返回缺失占位。"
+      }
+    },
+    {
+      "id": "wang-pc-installer::class:ObservationRead",
+      "en": {
+        "summary": "Bounded observation text parse result.",
+        "details": "Exact sorted unique paths and declared state, not a filesystem scan."
+      },
+      "zh-CN": {
+        "summary": "有界观察正文解析结果。",
+        "details": "精确排序唯一路径和声明状态，不是文件扫描。"
+      }
+    },
+    {
+      "id": "wang-pc-installer::function:ParseReceiptRevision",
+      "en": {
+        "summary": "Parse a canonical nonnegative int64 revision.",
+        "details": "No leading zero or overflow; invalid returns -1."
+      },
+      "zh-CN": {
+        "summary": "解析规范非负int64版本。",
+        "details": "无前导零或溢出，非法返回-1。"
+      }
+    },
+    {
+      "id": "wang-pc-installer::function:ReceiptPreviewText",
+      "en": {
+        "summary": "Serialize informational caller receipt model.",
+        "details": "Exact canonical versioned text, invalid returns empty; not a durable write."
+      },
+      "zh-CN": {
+        "summary": "序列化调用方回执模型。",
+        "details": "精确版本正文，非法返回空，不持久写入。"
+      }
+    },
+    {
+      "id": "wang-pc-installer::function:ParseReceiptText",
+      "en": {
+        "summary": "Parse canonical caller-provided receipt text.",
+        "details": "Explicit present/absent, exact revision and manifest, no signature/custody claim."
+      },
+      "zh-CN": {
+        "summary": "解析调用方规范回执正文。",
+        "details": "显式present/absent、精确版本清单，无验签或所有权证明。"
+      }
+    },
+    {
+      "id": "wang-pc-installer::function:ParseObservationText",
+      "en": {
+        "summary": "Parse bounded canonical observation text.",
+        "details": "<=512KiB/1024 rows, case-insensitive sorted unique relative path/state/size/hash, no partial output."
+      },
+      "zh-CN": {
+        "summary": "解析有界规范观察正文。",
+        "details": "<=512KiB/1024行，大小写无关排序唯一相对路径、状态、大小、哈希；无部分输出。"
+      }
     }
   ]
 }
