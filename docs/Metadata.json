@@ -104,11 +104,11 @@
       "id": "wang-pc-installer::function:BuildManifest",
       "en": {
         "summary": "Build canonical manifest for explicit scope.",
-        "details": "Windows x64 / macOS arm64,x64; 512 files, logical 1TiB, fixed canonical order and digests. System scope is not privilege."
+        "details": "Windows x64 / macOS arm64,x64; 512 files, logical 1TiB, fixed canonical order and digests. System scope is not privilege. All directory prefix spellings must agree under ASCII case folding."
       },
       "zh-CN": {
         "summary": "为显式范围构造规范清单。",
-        "details": "Windows x64/macOS arm64,x64；512文件、逻辑1TiB、固定排序与哈希。系统范围不是权限。"
+        "details": "Windows x64/macOS arm64,x64；512文件、逻辑1TiB、固定排序与哈希。系统范围不是权限。 目录前缀ASCII大小写折叠后必须保持同一拼写。"
       }
     },
     {
@@ -192,11 +192,11 @@
       "id": "wang-pc-installer::function:PlanInstaller",
       "en": {
         "summary": "Make exact bounded install/repair/update/uninstall dry-run plan.",
-        "details": "Prior revision, scope/target and old/new/observed ownership hashes; conflict blocks entire plan. No actual mutation or signature trust."
+        "details": "Prior revision, scope/target and old/new/observed ownership hashes; conflict blocks entire plan. No actual mutation or signature trust. Old/new directory prefixes must use consistent case spelling."
       },
       "zh-CN": {
         "summary": "生成有界安装/修复/更新/卸载 dry-run。",
-        "details": "旧版本、范围目标和旧/新/观察所有权哈希；冲突阻断全计划，无实际修改或验签。"
+        "details": "旧版本、范围目标和旧/新/观察所有权哈希；冲突阻断全计划，无实际修改或验签。 新旧目录前缀必须保持一致大小写拼写。"
       }
     },
     {

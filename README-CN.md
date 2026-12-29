@@ -37,3 +37,4 @@ uninstall；后四者必须显式--dry-run，默认结构化JSON，exit0仅检�
 含空格的同目录sh包装器；全部输入哈希不变。首轮复制包装器到noexec失败，改只读挂载后通过。
 Win64 PE仅链接，CMD/PS1未实际执行；macOS arm64完整CLI stock链接固定槽容量不足，未回退。
 MSI子库见 [msi](msi/README.md)，真实安装生命周期尚未签收。
+目录前缀大小写一致性：清单或新旧并集内 Data/A 与 data/B 现在明确拒绝，不静默合并。当前受影响纯VM/WBC各8/8、CLI VM19/19；此前原生20/20为历史精确阶段。

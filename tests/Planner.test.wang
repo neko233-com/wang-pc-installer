@@ -64,3 +64,10 @@ fn ReceiptObservationTextAndRevisionExact(){
  Assert(!installer.ParseObservationText("wang-pc-installer-observations/1\napp.exe\tmissing\t0\t\nApp.exe\tmissing\t0\t\n").Ok);
  Assert(!installer.ParseObservationText("wang-pc-installer-observations/1\nData/Readme.txt\tmissing\t0\t\nApp.exe\tmissing\t0\t\n").Ok);Assert(!installer.ParseObservationText("wang-pc-installer-observations/1\nApp.exe\tother\t0\t"+HashA+"\n").Ok);
 }
+
+@Test
+fn DirectoryCaseAliasesNeverMerge(){
+ const bad:List<installer.PackageFile> = List.New();bad.Push(file("App.exe",4,HashA));bad.Push(file("Data/A.txt",1,HashA));bad.Push(file("data/B.txt",1,HashA));const denied=installer.BuildUserManifest("com.example.fixture","1.0.0","windows-x64","AOT","App.exe","","",bad);Assert(!denied.Ok&&denied.Error=="case_prefix_collision");
+ const next:List<installer.PackageFile> = List.New();next.Push(file("App.exe",4,HashA));next.Push(file("data/New.txt",1,HashC));const candidate=installer.BuildUserManifest("com.example.fixture","2.0.0","windows-x64","AOT","App.exe","","",next);Assert(candidate.Ok);
+ const observed=initialExact();observed.Push(state("data/New.txt","missing",0,""));const plan=installer.PlanInstaller("update",installed(1,versionOne()),candidate,1,observed,false);Assert(!plan.Ok&&plan.Error=="case_prefix_collision"&&plan.Actions.Len()==0);
+}

@@ -148,3 +148,10 @@ sh launcher>`; not an application build/runtime dependency.
 
 [MSI child](msi/README.md): separately verified pure bounded CAB/typed table
 plan and actual separate Win64 Windows Installer COM database authoring/readback fixture (source4323b7a35444f1b272ed49db5f5ceb4bcfe18ba8, receipt be0c7a80c6b828f0b56147c878c972fcf00e5fc4). Actual OS installation lifecycle still pending; see child exact evidence, not an MSI suffix trick.
+
+Path custody hardening: distinct final paths sharing a differently cased
+directory prefix (e.g. Data/A vs data/B) are now rejected in the manifest and
+old/new union, even if each release alone is valid. No silent host normalization.
+Current affected pure VM/WBC each8/8 incl new negative and prior valid spelling;
+CLI VM19/19. Native CLI20/20 above refers to prior exact stage, no new native
+execution claim for this pure path guard.
