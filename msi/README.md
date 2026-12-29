@@ -258,3 +258,5 @@ Official references: [standard execute sequence](https://learn.microsoft.com/en-
 [RollbackDisabled](https://learn.microsoft.com/en-us/windows/win32/msi/rollbackdisabled),
 [CreateFolder](https://learn.microsoft.com/en-us/windows/win32/msi/createfolder-table),
 [file version rules](https://learn.microsoft.com/en-us/windows/win32/msi/file-versioning-rules).
+
+- [Streaming distribution plan](docs/StreamingDistribution.md): separate WMSI3 32MiB held-stream metadata and exact pinned GUI font/OFL; design only, no whole-byte cap increase or native support claim.

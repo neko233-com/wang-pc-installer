@@ -25,3 +25,5 @@ Windows 真机维护者独立可行性验证：`integration/WindowsComAuthoringP
 `BuildManagedMsiSequence` 新增纯固定标准安装动作计划，重新校验本地化产品；仅 windows-x64/当前用户/quiet/不重启/拒绝修改覆盖，支持 install/major-upgrade/repair/uninstall 意图，其他拒绝且空结果，始终 CanExecute=false。24 行固定标准动作：FindRelatedProducts25 在 LaunchConditions100 前；Initialize1500 后 RemoveExistingProducts1510（NOT Installed AND WANGOLD）且在 ProcessComponents1600 生成脚本前，Finalize6600 收尾；是回滚设计，不是实际回滚保证。仅自有 INSTALLDIR/开始菜单子目录，不创建/移除桌面或用户根目录。固定 NOT SHORTFILENAMES、NOT ALLUSERS、NOT RollbackDisabled，REBOOT=ReallySuppress；无自定义动作、服务、强制覆盖、重启或应用执行。
 
 实际托管提供器仍需独立验签/精确制品、当前用户及无提升、持有目标 NTFS 身份及长名支持（不能单靠 SHORTFILENAMES）、启用回滚且不改系统策略、精确旧产品状态、无未知/已修改用户文件、明确授权和结果验收再提交保护收据。未知不重放、不用 REINSTALLMODE 强制替换用户修改。纯 stock0 VM/WBC/Mac native 各2/2；未生成真实标准序列表、未安装/修复/升级/卸载。
+
+独立 WMSI3 [有界流式分发计划](docs/StreamingDistribution.md)：32MiB/64文件、精准 GUI 字体及 OFL、自定义字体明确选择和许可；仅设计，不扩大整块 Bytes 上限，不宣称原生支持。
