@@ -248,3 +248,46 @@ All four SHA/size declarations match independently streamed input; no
 full-payload allocation, image write, mount, launch, trust or publication.
 The Wang recipe/tail flags remain false: the independent host golden is
 a future native streaming gate oracle, not Wang-integrated output.
+
+### Consumptive native Wang chunk cursor
+
+`OpenHfsx16Stream(volumeName,canonicalManifest,sourcePaths)` privately rebuilds
+the recipe, copies the ordered path list (exactly one caller-authorized path
+per plan file), and returns `HfsStreamCursor`. No file is read until `Next`.
+Call `Next(expectedOffset)` and consume only its independently owned returned
+bytes; never replay or mutate emitted data. Each nonempty chunk is <=256KiB,
+with metadata, file, zero padding, alternate and tail kinds. One held reader
+through each file, exact declared size before/after each read and exact window
+length, explicit close at EOF; empty file also opened/size checked/closed.
+Held identity avoids a pathname reopen between chunks; same-size concurrent
+mutation is not established by size/CRC, and caller-provided source paths
+are not publisher authority. Source error closes descriptor and makes the
+cursor terminal (no automatic replay); wrong offset returns no bytes with
+unchanged position. Explicit `Abort()` closes any unfinished reader; do not
+abandon an active cursor. Cursor is process-local, no crash resume.
+
+`Receipt()` gives emitted count, raw/image completion, and raw/volume CRC
+after raw completion. At `raw_complete`, supply independently calculated
+raw SHA and exact matching CRCs to `PrepareTail`; it validates only SHA shape
+and both CRCs against bytes consumed by this cursor. A successful preparation
+admits one canonical tail chunk, and completion never emits another chunk.
+The cursor emits CRC-checked bytes, not a whole SHA/publisher proof or writer.
+`WholePayloadVerified=false`, `PublicationSupported=false` remain explicit.
+
+Actual Mac arm64 stock0 `integration/StreamLargeFont.wang`, strict10/375/67,
+compiler SHA256 `13d2b4c4cded37d5eb0b22e5f315c7496b8c3f7ef8d158d824357cf8a46dfec4`,
+Mach-O `e1d73f6c2b86c35c6680a4a74352188d0e669ba54530b210dd35896fa3a2d2c1`.
+Run from the already-authorized common project root with relative read paths:
+exact tiny Info.plist and prior reconstructed synthetic app in a disposable
+owned sibling, existing pinned public font/OFL unchanged. Five arguments
+Info/app/font/license/known-absent owned path. Empty PATH/clean HOME, actual
+74 raw chunks (45 file,27 zero, metadata and alternate), selected five exact
+chunk SHA values, raw CRC `3db5fc58`, volume CRC `6bf8130a`, exact tail SHA
+`d5165bc401a6892b5533da4b211c99502844bad74d931ba166042fe521729fb1`,
+image emitted count 16,814,167, all matching independent prior virtual oracle.
+All four independent whole input SHA before/after unchanged, no image written,
+no app launch. Source list mutation, stale calls, wrong tail CRC/digest shape,
+duplicate tail, EOF, missing source, wrong size and terminal abort actual.
+Scoped pure VM/WBC2/2 each for creation/metadata/replay/abort, no large
+interpreted stream claim. Initial fixture absolute path outside sandbox
+refused; no grant widened. Own tiny staging files cleaned.

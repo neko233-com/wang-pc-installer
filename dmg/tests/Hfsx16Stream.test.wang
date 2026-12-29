@@ -1,0 +1,21 @@
+import "../src/Lib.wang" as dmg;
+import "../integration/LargeFixture.wang" as fixture;
+fn sources()->List<string>{const p:List<string> = List.New();p.Push("info");p.Push("app");p.Push("font");p.Push("license");return p;}
+@Test
+fn CursorScopeAndTerminalAbort(){
+ const m=fixture.Manifest();const invalid=dmg.OpenHfsx16Stream("GuiFixture",m.Canonical,List.New());
+ Assert(!invalid.Ready()&&!invalid.Receipt().Ok&&!invalid.Next(0).Ok&&!invalid.Abort());
+ const wrong=sources();wrong.Set(1,"");const bad=dmg.OpenHfsx16Stream("GuiFixture",m.Canonical,wrong);Assert(!bad.Ready()&&bad.Receipt().Error=="source_path");
+ const cursor=dmg.OpenHfsx16Stream("GuiFixture",m.Canonical,sources());Assert(cursor.Ready()&&!cursor.PrepareTail(fixture.FontSha,0,0));
+ const stale=cursor.Next(1);Assert(!stale.Ok&&stale.Error=="stale_offset"&&stale.Data.Len()==0&&cursor.Receipt().EmittedBytes==0);
+ Assert(cursor.Abort()&&!cursor.Abort()&&!cursor.Ready()&&!cursor.Next(0).Ok&&!cursor.Receipt().RawComplete&&!cursor.Receipt().WholePayloadVerified&&!cursor.Receipt().PublicationSupported);
+}
+@Test
+fn CursorMetadataCopyAndNoReplay(){
+ const m=fixture.Manifest();const cursor=dmg.OpenHfsx16Stream("GuiFixture",m.Canonical,sources());
+ const first=cursor.Next(0);Assert(first.Ok&&first.Kind=="metadata"&&first.Offset==0&&!first.Complete&&first.Data.Len()==110592);
+ Assert(Crypto.Sha256Hex(Crypto.HexEncode(first.Data))=="1a01ef21ef466451495f77601e7f0aa3134b25e1b965e381117acff92cb3265b");
+ first.Data[0]=0;const replay=cursor.Next(0);Assert(!replay.Ok&&replay.Error=="stale_offset"&&replay.Data.Len()==0);
+ const r=cursor.Receipt();Assert(r.Ok&&r.EmittedBytes==110592&&r.RawCrc32==-1&&r.VolumeCrc32==-1&&!r.RawComplete&&!r.ImageComplete&&!r.WholePayloadVerified&&!r.PublicationSupported);
+ Assert(cursor.Abort());
+}

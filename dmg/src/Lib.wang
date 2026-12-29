@@ -5,6 +5,7 @@ import binary;
 import checksum;
 import baseenc;
 import installer;
+import fs;
 const SectorBytes:int32=512;
 const MaximumRawBytes:int32=8380416; // leave 8192 bytes for metadata under 8MiB publication cap
 const MaximumImageBytes:int32=8388608;
@@ -334,4 +335,107 @@ pub fn PrepareHfsx16UdifTail(volumeName:string,canonicalManifest:string,rawSha:s
     const m=emitMetadata(plan.RawBytes as int32,"apm-device",rawSha,rawCrc,streamApmRegions(),values);
     if(!m.Ok||m.Tail.Len()!=plan.UdifTailBytes){return tailFail("tail_length");}
     return new HfsStreamTailPlan{Ok:true,Error:"",LayoutSha256:plan.LayoutSha256,RawShaDeclared:rawSha,RawCrc32:rawCrc,VolumeCrc32:volumeCrc,MasterCrc32:m.MasterCrc32,ImageBytes:plan.ImageBytes,Tail:m.Tail,TailSha256:Crypto.Sha256Hex(Crypto.HexEncode(m.Tail)),DigestVerified:false,PublicationSupported:false};
+}
+
+// Consumptive, process-local stream over a freshly rebuilt immutable recipe.
+// No output writer, no persistence or whole-payload SHA/publisher proof.
+pub class HfsAssemblyChunk { readonly Ok:bool; readonly Error:string; readonly Kind:string; readonly Offset:int64; readonly Data:bytes; readonly Complete:bool; }
+pub class HfsAssemblyReceipt { readonly Ok:bool; readonly Error:string; readonly LayoutSha256:string; readonly RawBytes:int64; readonly ImageBytes:int64; readonly EmittedBytes:int64; readonly RawComplete:bool; readonly ImageComplete:bool; readonly RawCrc32:int64; readonly VolumeCrc32:int64; readonly WholePayloadVerified:bool; readonly PublicationSupported:bool; }
+fn assemblyChunk(ok:bool,error:string,kind:string,offset:int64,data:bytes,complete:bool)->HfsAssemblyChunk{return new HfsAssemblyChunk{Ok:ok,Error:error,Kind:kind,Offset:offset,Data:data.Slice(0,data.Len()),Complete:complete};}
+fn assemblyEmpty(error:string,offset:int64)->HfsAssemblyChunk{return assemblyChunk(false,error,"error",offset,Bytes.New(0),false);}
+pub class HfsStreamCursor {
+    private readonly volumeName:string; private readonly manifest:string; private readonly plan:HfsStreamPlan; private readonly sources:List<string>;
+    private offset:int64; private index:int32; private handle:int64; private phase:string; private error:string; private readonly crc:checksum.Crc32; private rawCrc:int64; private tail:bytes;
+    pub fn Ready()->bool{return self.phase=="Raw"||self.phase=="TailPending"||self.phase=="Tail";}
+    pub fn Receipt()->HfsAssemblyReceipt{
+        const rawDone=self.phase=="TailPending"||self.phase=="Tail"||self.phase=="Complete";
+        var raw:int64=-1;var volume:int64=-1;if(rawDone){raw=self.rawCrc;volume=self.crc.sum();}
+        return new HfsAssemblyReceipt{Ok:self.Ready()||self.phase=="Complete",Error:self.error,LayoutSha256:self.plan.LayoutSha256,RawBytes:self.plan.RawBytes,ImageBytes:self.plan.ImageBytes,EmittedBytes:self.offset,RawComplete:rawDone,ImageComplete:self.phase=="Complete",RawCrc32:raw,VolumeCrc32:volume,WholePayloadVerified:false,PublicationSupported:false};
+    }
+    fn close()->bool{
+        if(self.handle==0){return true;}
+        const c=fs.close_byte_reader(self.handle);self.handle=0;return Result.IsOk(c)&&Result.UnwrapOr(c,false);
+    }
+    fn fail(code:string)->HfsAssemblyChunk{self.close();self.phase="Failed";self.error=code;return assemblyEmpty(code,self.offset);}
+    pub fn Abort()->bool{
+        if(!self.Ready()){return false;}
+        const closed=self.close();self.phase="Aborted";self.error="aborted";self.tail=Bytes.New(0);return closed;
+    }
+    fn sizeMatches(expected:int64)->bool{
+        if(self.handle<=0){return false;}const size=fs.byte_reader_size(self.handle);return Result.IsOk(size)&&Result.UnwrapOr(size,-1 as int64)==expected;
+    }
+    fn emitRaw(kind:string,data:bytes)->HfsAssemblyChunk{
+        const length=data.Len();const start=self.offset;
+        if(length<=0||length>self.plan.WindowBytes||(length as int64)>self.plan.RawBytes-start){return self.fail("chunk_bounds");}
+        const end=start+(length as int64);if(end>(HfsStart as int64)){
+            var begin:int32=0;if(start<(HfsStart as int64)){begin=HfsStart-(start as int32);}
+            if(!self.crc.write_window(data,begin,length-begin)){return self.fail("volume_crc");}
+        }
+        self.offset=end;
+        if(end==self.plan.RawBytes){
+            const prefix=checksum.new_crc32();if(!prefix.write_window(self.plan.MetadataPrefix,0,HfsStart)){return self.fail("header_crc");}
+            self.rawCrc=prefix.combine(self.crc.sum(),self.plan.VolumeBytes);if(self.rawCrc<0){return self.fail("raw_crc");}
+            self.phase="TailPending";
+        }
+        return assemblyChunk(true,"",kind,start,data,false);
+    }
+    fn emitZero(limit:int64)->HfsAssemblyChunk{
+        var len=limit-self.offset;if(len>(self.plan.WindowBytes as int64)){len=self.plan.WindowBytes as int64;}
+        if(len<=0){return self.fail("zero_bounds");}return self.emitRaw("zero",Bytes.New(len as int32));
+    }
+    // The exact next offset is mandatory. A stale request returns no bytes and
+    // cannot advance/rewind; a source error closes the held descriptor terminally.
+    pub fn Next(expectedOffset:int64)->HfsAssemblyChunk{
+        if(expectedOffset!=self.offset){return assemblyEmpty("stale_offset",self.offset);}
+        if(self.phase=="Complete"){return assemblyChunk(true,"","complete",self.offset,Bytes.New(0),true);}
+        if(self.phase=="TailPending"){return assemblyChunk(true,"","raw_complete",self.offset,Bytes.New(0),false);}
+        if(self.phase=="Tail"){
+            const start=self.offset;if(self.tail.Len()!=self.plan.UdifTailBytes||start+(self.tail.Len() as int64)!=self.plan.ImageBytes){return self.fail("tail_bounds");}
+            const data=self.tail.Slice(0,self.tail.Len());self.tail=Bytes.New(0);self.offset=self.plan.ImageBytes;self.phase="Complete";return assemblyChunk(true,"","tail",start,data,true);
+        }
+        if(self.phase!="Raw"){return assemblyEmpty(self.error,self.offset);}
+        if(self.offset<(self.plan.MetadataPrefix.Len() as int64)){
+            if(self.offset!=0){return self.fail("prefix_position");}return self.emitRaw("metadata",self.plan.MetadataPrefix.Slice(0,self.plan.MetadataPrefix.Len()));
+        }
+        while(self.index<self.plan.Files.Len()){
+            const f=self.plan.Files.Get(self.index);
+            if(f.Size==0){
+                const opened=fs.open_byte_reader(self.sources.Get(self.index));if(!Result.IsOk(opened)){return self.fail("source_open");}self.handle=Result.UnwrapOr(opened,0 as int64);
+                if(!self.sizeMatches(0)){return self.fail("source_size");}if(!self.close()){return self.fail("source_close");}self.index+=1;continue;
+            }
+            if(self.offset<f.RawOffset){return self.emitZero(f.RawOffset);}
+            const end=f.RawOffset+f.Size;
+            if(self.offset>=end){if(self.handle!=0){return self.fail("source_state");}self.index+=1;continue;}
+            if(self.handle==0){
+                if(self.offset!=f.RawOffset){return self.fail("source_position");}
+                const opened=fs.open_byte_reader(self.sources.Get(self.index));if(!Result.IsOk(opened)){return self.fail("source_open");}self.handle=Result.UnwrapOr(opened,0 as int64);
+            }
+            const w=NextHfsStreamWindow(f,self.offset-f.RawOffset);if(!w.Ok||w.Complete||!self.sizeMatches(f.Size)){return self.fail("source_size_or_window");}
+            const r=fs.read_byte_reader_range(self.handle,w.FileOffset,w.Length as int64);
+            if(!Result.IsOk(r)||!self.sizeMatches(f.Size)){return self.fail("source_read_or_size");}
+            const data=Result.UnwrapOr(r,Bytes.New(0));if(data.Len()!=w.Length){return self.fail("source_short");}
+            if(self.offset+(w.Length as int64)==end){if(!self.close()){return self.fail("source_close");}self.index+=1;}
+            return self.emitRaw("file",data);
+        }
+        if(self.offset<self.plan.AlternateHeaderOffset){return self.emitZero(self.plan.AlternateHeaderOffset);}
+        if(self.offset==self.plan.AlternateHeaderOffset){return self.emitRaw("alternate",self.plan.AlternateHeader.Slice(0,self.plan.AlternateHeader.Len()));}
+        if(self.offset<self.plan.RawBytes){return self.emitZero(self.plan.RawBytes);}
+        return self.fail("raw_bounds");
+    }
+    // SHA remains caller-declared. Both supplied CRCs must match this cursor's
+    // own computed exact emitted raw bytes before canonical tail is admitted.
+    pub fn PrepareTail(rawSha:string,rawCrc:int64,volumeCrc:int64)->bool{
+        if(self.phase!="TailPending"||rawCrc!=self.rawCrc||volumeCrc!=self.crc.sum()){return false;}
+        const t=PrepareHfsx16UdifTail(self.volumeName,self.manifest,rawSha,rawCrc,volumeCrc);if(!t.Ok||t.LayoutSha256!=self.plan.LayoutSha256||t.ImageBytes!=self.plan.ImageBytes){return false;}
+        self.tail=t.Tail.Slice(0,t.Tail.Len());self.phase="Tail";return true;
+    }
+}
+// Source paths correspond exactly to private rebuilt plan order. Caller must
+// supply authorized read paths and independently verify manifest file SHA256.
+// A held reader detects size/short errors but not same-size concurrent writes.
+pub fn OpenHfsx16Stream(volumeName:string,canonicalManifest:string,sourcePaths:List<string>)->HfsStreamCursor{
+    const plan=PlanManifestHfsx16(volumeName,canonicalManifest);const paths:List<string> = List.New();var phase="Raw";var error="";
+    if(!plan.Ok||sourcePaths.Len()!=plan.Files.Len()){phase="Failed";error="source_scope";}
+    if(phase=="Raw"){for i in 0..sourcePaths.Len(){const p=sourcePaths.Get(i);if(p.Len()==0||p.Len()>4095){phase="Failed";error="source_path";break;}paths.Push(p);}}
+    return new HfsStreamCursor{volumeName:volumeName,manifest:canonicalManifest,plan:plan,sources:paths,offset:0,index:0,handle:0,phase:phase,error:error,crc:checksum.new_crc32(),rawCrc:-1,tail:Bytes.New(0)};
 }

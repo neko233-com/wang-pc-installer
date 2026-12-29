@@ -77,3 +77,17 @@ WholePayloadVerified、DigestVerified、PublicationSupported均false；未生成
 实际Wang尾部经独立XML/koly/blkx校验；四个载荷SHA/大小均匹配。
 `integration/VirtualLargeStream.py` 只允许精确已知配方探针二进制摘要。
 不复制字体、不生成/挂载镜像、不启动应用；Wang验证及发布标记仍false，原生流式写入待实现。
+
+### 原生Wang消耗式块游标
+
+`OpenHfsx16Stream` 私有重算规范配方，复制有序文件读取路径；`Next(expectedOffset)`
+每次<=256KiB、返回独立字节副本，依次元数据、文件、填充零、备用头和尾部。
+每个文件保持一个读取描述符，读前后精确大小与短读拒绝，空文件也检查并关闭。
+过期偏移拒绝且无字节、不移动；源错误关闭并终止，未完成须显式Abort，不支持重放/崩溃恢复。
+Receipt原始完成后给实际CRC；PrepareTail须两个CRC与内部计算相等，原始SHA仅调用方声明，
+一次性尾部；无完整SHA/签名信任/发布证明，同大小并发修改不保证检测。
+实际Mac arm64 stock0原生10/375/67，74原始块（45文件、27零、元数据与备用头），
+5个精确样本SHA、原始CRC3db5fc58/卷CRC6bf8130a、尾部精确SHA、16,814,167字节总输出计数均与独立
+虚拟oracle一致。源路径列表修改、重放、错误尾部CRC/SHA形状、重复尾部、EOF、缺少源/大小错误、取消实际测试。
+四个输入独立整SHA前后不变，仅暂存自有小Info/合成app（未执行），不复制字体或写大镜像，清理完成。
+VM/WBC新增各2/2；无大解释执行、写入发布或安装声明。WholePayloadVerified/PublicationSupported仍false。

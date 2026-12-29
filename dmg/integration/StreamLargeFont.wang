@@ -1,0 +1,39 @@
+import "../src/Lib.wang" as dmg;
+import "LargeFixture.wang" as fixture;
+fn main()->int32{
+ const a=Os.Args();if(a.Len()!=5){return 2;}
+ const m=fixture.Manifest();const paths:List<string> = List.New();for i in 0..4{paths.Push(a.Get(i));}
+ const cursor=dmg.OpenHfsx16Stream("GuiFixture",m.Canonical,paths);
+ if(!cursor.Ready()||cursor.PrepareTail(fixture.FontSha,0,0)){return 3;}
+ // Caller mutation of its source-path list must not alter cursor custody.
+ paths.Set(0,a.Get(4));
+ var at:int64=0;var count:int32=0;var files:int32=0;var zeros:int32=0;var samples:int32=0;
+ while(at<16809984){
+  const c=cursor.Next(at);if(!c.Ok||c.Offset!=at||c.Complete||c.Data.Len()<1||c.Data.Len()>262144){cursor.Abort();return 3;}
+  if(c.Kind=="file"){files+=1;}if(c.Kind=="zero"){zeros+=1;}
+  var expected="";
+  if(at==0){expected="1a01ef21ef466451495f77601e7f0aa3134b25e1b965e381117acff92cb3265b";}
+  if(at==110592){expected="92d5eacb4c6c30f2969222ff18fbfcacbcc743b3afe8052f984d81bc4641f2a3";}
+  if(at==413696){expected="4a1aeb1661141998cfeaad44dee7be445f3d9a7ca531006f966ff39369c2ad22";}
+  if(at==10899456){expected="f3dffd9ddd39ffd9351436219a9221b8eaebafd41b655c8c9d6a39a69456ac38";}
+  if(at==10973184){expected=fixture.LicenseSha;}
+  if(expected!=""){if(Crypto.Sha256Hex(Crypto.HexEncode(c.Data))!=expected){cursor.Abort();return 3;}samples+=1;}
+  const n=at+(c.Data.Len() as int64);const stale=cursor.Next(at);if(stale.Ok||stale.Error!="stale_offset"||stale.Data.Len()!=0||cursor.Receipt().EmittedBytes!=n){cursor.Abort();return 3;}
+  at=n;count+=1;
+ }
+ const r=cursor.Receipt();if(!r.Ok||!r.RawComplete||r.ImageComplete||r.EmittedBytes!=16809984||r.RawCrc32!=1035336792||r.VolumeCrc32!=1811419914||r.WholePayloadVerified||r.PublicationSupported||count!=74||files!=45||zeros!=27||samples!=5){cursor.Abort();return 3;}
+ const wait=cursor.Next(at);if(!wait.Ok||wait.Kind!="raw_complete"||wait.Data.Len()!=0||wait.Complete){cursor.Abort();return 3;}
+ const rawSha="933640c0e68986f2e99f72e114dd5519931260d31b3d5781895d9af7dc47d85c";
+ if(cursor.PrepareTail(rawSha,r.RawCrc32+1,r.VolumeCrc32)||cursor.PrepareTail("bad",r.RawCrc32,r.VolumeCrc32)||!cursor.PrepareTail(rawSha,r.RawCrc32,r.VolumeCrc32)||cursor.PrepareTail(rawSha,r.RawCrc32,r.VolumeCrc32)){cursor.Abort();return 3;}
+ const tail=cursor.Next(at);if(!tail.Ok||!tail.Complete||tail.Kind!="tail"||tail.Data.Len()!=4183||Crypto.Sha256Hex(Crypto.HexEncode(tail.Data))!="d5165bc401a6892b5533da4b211c99502844bad74d931ba166042fe521729fb1"){cursor.Abort();return 3;}
+ const done=cursor.Receipt();if(!done.Ok||!done.RawComplete||!done.ImageComplete||done.EmittedBytes!=16814167||done.WholePayloadVerified||done.PublicationSupported||cursor.Next(at).Ok||!cursor.Next(done.EmittedBytes).Complete||cursor.Abort()){return 3;}
+ // Owned missing and wrong-sized synthetic path: terminally no subsequent chunk.
+ const missing:List<string> = List.New();missing.Push(a.Get(4));for i in 1..4{missing.Push(a.Get(i));}
+ const bad=dmg.OpenHfsx16Stream("GuiFixture",m.Canonical,missing);const first=bad.Next(0);if(!first.Ok){return 3;}const fail=bad.Next(first.Data.Len() as int64);
+ if(fail.Ok||fail.Error!="source_open"||fail.Data.Len()!=0||bad.Ready()||bad.Next(first.Data.Len() as int64).Ok||bad.Abort()){return 3;}
+ const wrong:List<string> = List.New();wrong.Push(a.Get(3));for i in 1..4{wrong.Push(a.Get(i));}
+ const size=dmg.OpenHfsx16Stream("GuiFixture",m.Canonical,wrong);if(!size.Next(0).Ok){return 3;}const badSize=size.Next(110592);
+ if(badSize.Ok||badSize.Error!="source_size_or_window"||size.Ready()||badSize.Data.Len()!=0){return 3;}
+ const abandoned=dmg.OpenHfsx16Stream("GuiFixture",m.Canonical,wrong);if(!abandoned.Abort()||abandoned.Ready()||abandoned.Next(0).Ok||abandoned.Abort()){return 3;}
+ Io.Println("74 raw chunks; 45 file, 27 zero, metadata+alternate; 5 exact samples and tail; no whole SHA or publication");Io.Println(ToString(r.RawCrc32)+" "+ToString(r.VolumeCrc32)+" "+ToString(done.EmittedBytes));return 0;
+}
