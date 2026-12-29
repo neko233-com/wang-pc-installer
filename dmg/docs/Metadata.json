@@ -55,6 +55,39 @@
         "summary": "返回经验证的精确UDIF原始扇区。",
         "details": "全有或全无，不是文件系统读取或部分提取。"
       }
+    },
+    {
+      "id": "wang-pc-installer-dmg::class:HfsEntry",
+      "en": {
+        "summary": "Explicit parent-first portable HFSX entry.",
+        "details": "Parent=-1 is root; nonnegative prior directory index. ASCII name, directories empty/nonexecutable; regular data with 0644 or 0755. No symlinks or metadata import."
+      },
+      "zh-CN": {
+        "summary": "显式父级优先的可移植HFSX条目。",
+        "details": "Parent=-1是根，非负值为之前目录下标。ASCII名称，目录无内容/不可执行；普通数据0644或0755，无软链或元数据导入。"
+      }
+    },
+    {
+      "id": "wang-pc-installer-dmg::class:HfsResult",
+      "en": {
+        "summary": "All-or-nothing bounded raw APM/HFSX output.",
+        "details": "Ok and Error describe construction; Raw is empty on failure, no filesystem writes."
+      },
+      "zh-CN": {
+        "summary": "全有或全无的有界原始APM/HFSX输出。",
+        "details": "Ok与Error表示构造结果，失败Raw为空，不写文件系统。"
+      }
+    },
+    {
+      "id": "wang-pc-installer-dmg::function:BuildHfsxRaw",
+      "en": {
+        "summary": "Author a deterministic small case-sensitive HFSX v5 APM volume.",
+        "details": "2MiB HFSX volume plus 64-sector APM; 1..32 explicit parent-first entries, 1MiB combined data, ASCII names <=64 bytes (volume <=31), case-alias rejection. No arbitrary filesystem reading, extended attributes, links, journal or signing. Feed raw into BuildRawUdif with apm-device."
+      },
+      "zh-CN": {
+        "summary": "构造确定性小型区分大小写的HFSX v5 APM卷。",
+        "details": "2MiB HFSX卷及64扇区APM；1..32显式父级优先条目，总数据1MiB，ASCII名称<=64字节（卷<=31），拒绝大小写别名。无任意文件系统读取、扩展属性、链接、日志或签名。原始结果交给apm-device类型BuildRawUdif。"
+      }
     }
   ]
 }

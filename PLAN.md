@@ -12,6 +12,7 @@
 - [x] MSI child bounded CAB and typed MSI table planning, separately scoped pure/native fixture proofs and actual Windows Installer COM database authoring/readback (not install).
 - [ ] Windows MSI actual database + embedded cabinet, reviewed disposable fixture IDs and per-user/system context; no WiX. Actual standard-user native Win64 install, repair, upgrade, downgrade denial, uninstall preserves data; no auto reboot.
 - [x] DMG child genuine bounded raw APM UDIF writer, actual Mac OS verify+readonly mounted own synthetic .app bytes/permissions and detach; raw HFS optional maintainer input fixture only.
-- [ ] Pure verified filesystem authoring and managed app copy lifecycle with receipt; actual native macOS repair/remove/update; no hidden host tool dependency.
+- [x] Pure bounded HFSX v5/APM filesystem and own synthetic .app authoring; actual stock0 Mac native, independent read-only fsck/mount exact bytes/modes and detach. No external filesystem generator.
+- [ ] Managed app copy lifecycle with receipt; actual native macOS repair/remove/update; broader filesystem and no hidden host tool dependency.
 - [ ] Publisher signature, OS code-signing/notarization/stapling and signed secure update acquisition separate; AOT immutable restart and compatible WBC activation through protected runtime with actual verified ABI/schema/signature.
 - [ ] Full frozen Windows and Mac acceptance from exact compiler/dependencies, transaction fault injection and scoped disposable samples. No Linux installer, real user migration or unsupported target claim.

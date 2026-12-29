@@ -2,7 +2,7 @@
 
 Pure bounded Wang UDIF v4 raw container writer and exact self-inspector for
 macOS disk images. Not a renamed ZIP, not a general image parser, not a
-filesystem authoring engine, not an installer or code-signing tool.
+general filesystem authoring engine, not an installer or code-signing tool.
 
 - `BuildRawUdif(raw,variant)` accepts a supplied 512-byte-sector-aligned raw
   image, 512..8,380,416 bytes; total output <=8MiB. No compression, encryption,
@@ -69,8 +69,55 @@ image. The command only wraps explicit held raw input and writes a new-only
 image; no replacement. OS tools and Python are independent test fixture tools,
 not application build/runtime dependencies. Raw input HFS authored by OS fixture,
 not claimed pure HFS creation. Native actual verification requires supported macOS
-stock compiler (no fallback). Future pure verified filesystem authoring,
+stock compiler (no fallback). Broader filesystem authoring and
 staged immutable .app managed copy/receipt/repair/uninstall, trusted signature
 and OS notarization separate. No Linux installer.
 
 [中文](README-CN.md) | [English API](docs/api/en/index.html) | [中文 API](docs/api/zh-CN/index.html)
+
+## Pure HFSX v5 authoring (new bounded profile)
+
+`BuildHfsxRaw(volumeName, entries)` authors an actual case-sensitive HFSX v5
+volume with an Apple Partition Map, based on [Apple TN1150](https://developer.apple.com/library/archive/technotes/tn/tn1150.html).
+No supplied raw filesystem, source directory traversal, OS tool or user C
+toolchain. The in-memory authoring profile is a fixed 2MiB HFSX volume
+plus 64 sectors of APM (2,129,920 raw bytes), 4096-byte allocation blocks,
+one allocation bitmap, empty extents overflow B-tree, one catalog header
+and one sorted leaf with exact folder/file/thread records, contiguous data
+fork extents, primary/alternate volume headers. Deterministic ordered input,
+fixed timestamp and zero reserved bytes. `HfsEntry.Parent=-1` selects the
+volume root; otherwise it must index a preceding directory. 1..32 entries,
+combined regular data <=1MiB, portable ASCII names <=64 bytes (volume <=31),
+sibling case aliases/path separators/dot-leading names rejected. Directories
+must have empty data and no executable flag, mode0755; regular files mode0644
+or0755. Empty files supported. Failure returns empty Raw. Feed Raw into
+`BuildRawUdif(raw,"apm-device")`.
+No Unicode normalization, symlinks, hardlinks, xattrs, resource forks, ACL,
+journal, compression, sparse forks, general HFS reading, publisher signing,
+manifest verification or managed install. Caller supplies explicit file bytes.
+
+Actual stock0 affected VM/WBC 2/2 each in `tests/Hfsx.test.wang`. Strict
+6 modules/232 functions/29 structs on `integration/BuildHfsx.wang`.
+Actual native Mac arm64 (same exact scalable compiler SHA above), built
+with empty PATH/clean HOME; Mach-O SHA256
+`b412a7eacd290f2d6085c004d8aa3b472ca7823da47894c8016d0d4cc3169e9c`.
+Pure raw SHA256
+`ce0c48f969800f0ff62c52a61c8f7802c8e5b7d06cefe39734ab8b27186521e4`,
+DMG SHA256
+`483eecad00ef61951300dcd9989610e6509e0dbc95753caf0d462cc69d215405`.
+Optional independent macOS tools verified all three CRC regions/master
+`EEDAEA74`, recognized UDRO and HFSX. The regular raw-file fsck probe
+could not query device block size; exact read-only nonmounted fixture slice
+then passed `fsck_hfs -fn` (exit0, case-sensitive, extents/catalog/hierarchy/
+allocation/volume metadata all checked, reported a raw-device permission message but completed all checks). Detached that exact disk.
+Separate readonly/nobrowse/noautoopen mount at an owned temporary path:
+Writable=false, all four files byte-identical including empty file, exact
+0644/0755 file and 0755 directory modes. No execution, no install; exact
+returned disk detached, repeat new-only writer refused AlreadyExists and
+image SHA unchanged. Unlike the historical makehybrid test, this filesystem
+and APM were entirely authored in Wang; independent tools used only for
+maintainer verification. Broader filesystem and real managed installer
+lifecycle remain separate.
+
+    CWANG=0 wang test tests/Hfsx.test.wang --strict -j1
+    CWANG=0 wang test tests/Hfsx.test.wang --strict --wbc -j1

@@ -1,0 +1,25 @@
+import "../src/Lib.wang" as dmg;
+import binary;
+fn directory(parent:int32,name:string)->dmg.HfsEntry{return new dmg.HfsEntry{Parent:parent,Name:name,Directory:true,Executable:false,Data:Bytes.New(0)};}
+fn file(parent:int32,name:string,data:bytes,exe:bool)->dmg.HfsEntry{return new dmg.HfsEntry{Parent:parent,Name:name,Directory:false,Executable:exe,Data:data};}
+@Test
+fn HfsxGeometryAndCanonicalOutput(){
+    const entries:List<dmg.HfsEntry> = List.New();entries.Push(directory(-1,"Demo.app"));entries.Push(file(0,"b", "abc".AsBytes(),true));entries.Push(file(0,"A",Bytes.New(0),false));
+    const a=dmg.BuildHfsxRaw("Volume",entries);Assert(a.Ok&&a.Raw.Len()==2129920);
+    AssertEq(binary.read_be(a.Raw,0,2),17746 as int64);AssertEq(binary.read_be(a.Raw,1024+8,4),64 as int64);
+    const h=32768+1024;AssertEq(binary.read_be(a.Raw,h,2),18520 as int64);AssertEq(binary.read_be(a.Raw,h+2,2),5 as int64);AssertEq(binary.read_be(a.Raw,h+32,4),2 as int64);AssertEq(binary.read_be(a.Raw,h+36,4),1 as int64);
+    AssertEq(binary.read_be(a.Raw,h+48,4),491 as int64);AssertEq(binary.read_be(a.Raw,32768+19*4096,1),97 as int64);
+    AssertEq(binary.read_be(a.Raw,a.Raw.Len()-1024,2),18520 as int64);
+    const b=dmg.BuildHfsxRaw("Volume",entries);Assert(b.Ok);AssertEq(Crypto.Sha256Hex(Crypto.HexEncode(a.Raw)),Crypto.Sha256Hex(Crypto.HexEncode(b.Raw)));
+}
+@Test
+fn HfsxInvalidNoPartial(){
+    const empty:List<dmg.HfsEntry> = List.New();Assert(!dmg.BuildHfsxRaw("Volume",empty).Ok);
+    const entries:List<dmg.HfsEntry> = List.New();entries.Push(directory(-1,"Demo.app"));entries.Push(file(0,"a",Bytes.New(0),false));entries.Push(file(0,"A",Bytes.New(0),false));const rejected=dmg.BuildHfsxRaw("Volume",entries);Assert(!rejected.Ok&&rejected.Raw.Len()==0);
+    const dangling:List<dmg.HfsEntry> = List.New();dangling.Push(file(0,"a",Bytes.New(0),false));Assert(!dmg.BuildHfsxRaw("Volume",dangling).Ok);
+    const escaped:List<dmg.HfsEntry> = List.New();escaped.Push(directory(-1,".."));Assert(!dmg.BuildHfsxRaw("Volume",escaped).Ok);
+    const oversized:List<dmg.HfsEntry> = List.New();oversized.Push(file(-1,"data",Bytes.New(1048577),false));Assert(!dmg.BuildHfsxRaw("Volume",oversized).Ok);
+    const many:List<dmg.HfsEntry> = List.New();for i in 0..33{many.Push(directory(-1,"Entry"+ToString(i)));}Assert(!dmg.BuildHfsxRaw("Volume",many).Ok);
+    const badDir:List<dmg.HfsEntry> = List.New();badDir.Push(new dmg.HfsEntry{Parent:-1,Name:"dir",Directory:true,Executable:true,Data:Bytes.New(0)});Assert(!dmg.BuildHfsxRaw("Volume",badDir).Ok);
+    const bad:List<dmg.HfsEntry> = List.New();bad.Push(file(-1,"a",Bytes.New(0),false));bad.Push(directory(0,"dir"));Assert(!dmg.BuildHfsxRaw("Volume",bad).Ok);
+}

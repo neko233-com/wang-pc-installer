@@ -1,5 +1,6 @@
 // Independent raw UDIF subset (single segment, one raw run, exact metadata).
-// The underlying filesystem image is supplied by the caller, never fabricated.
+// Raw-container APIs accept a caller-supplied image; the separate HFSX author
+// below constructs a narrow filesystem from explicit entries.
 import binary;
 import checksum;
 import baseenc;
@@ -81,3 +82,94 @@ pub fn InspectRawUdif(image:bytes)->UdifInfo{
     return info(rawLength as int32,variant,m,image);
 }
 pub fn ExtractRawUdif(image:bytes)->RawUdifResult{const verified=InspectRawUdif(image);if(!verified.Ok){return failedImage(verified.Error);}const data=image.Slice(0,verified.RawBytes as int32);return new RawUdifResult{Info:verified,Data:data};}
+
+// Bounded new HFSX v5 (Apple TN1150), independent canonical authoring only.
+// Names are portable ASCII, parents explicitly precede children, no host FS IO.
+pub class HfsEntry { readonly Parent:int32; readonly Name:string; readonly Directory:bool; readonly Executable:bool; readonly Data:bytes; }
+pub class HfsResult { readonly Ok:bool; readonly Error:string; readonly Raw:bytes; }
+class CatalogItem { readonly ParentId:int32; readonly Name:string; readonly Record:bytes; }
+const HfsBlock:int32=4096;
+const HfsBlocks:int32=512;
+const HfsCatalogNode:int32=32768;
+const HfsStart:int32=32768;
+const HfsDate:int64=2082844800;
+fn hfsFail(code:string)->HfsResult{return new HfsResult{Ok:false,Error:code,Raw:Bytes.New(0)};}
+fn hfsName(name:string)->bool{
+    const b=name.AsBytes();if(b.Len()<1||b.Len()>64||b[0]==46||b[b.Len()-1]==46){return false;}
+    for i in 0..b.Len(){const c=b[i];if(!((c>=48&&c<=57)||(c>=65&&c<=90)||(c>=97&&c<=122)||c==45||c==46||c==95)){return false;}}
+    return true;
+}
+fn hfsId(index:int32)->int32{if(index<0){return 2;}return 16+index;}
+fn hfsFork(b:bytes,p:int32,size:int32,start:int32,blocks:int32,clump:int32)->void{
+    binary.write_be(b,p,8,size as int64);binary.write_be(b,p+8,4,clump as int64);binary.write_be(b,p+12,4,blocks as int64);
+    if(blocks>0){binary.write_be(b,p+16,4,start as int64);binary.write_be(b,p+20,4,blocks as int64);}
+}
+fn hfsNodeHead(b:bytes,p:int32,node:int32,leaves:int32,maximum:int32,compare:int32,attributes:int32)->void{
+    var allocated:int32=1;var depth:int32=0;if(leaves>0){allocated=2;depth=1;}
+    binary.write_be(b,p+8,1,1);binary.write_be(b,p+10,2,3);const h=p+14;
+    binary.write_be(b,h,2,depth as int64);binary.write_be(b,h+2,4,depth as int64);binary.write_be(b,h+6,4,leaves as int64);
+    binary.write_be(b,h+10,4,depth as int64);binary.write_be(b,h+14,4,depth as int64);binary.write_be(b,h+18,2,node as int64);
+    binary.write_be(b,h+20,2,maximum as int64);binary.write_be(b,h+22,4,allocated as int64);binary.write_be(b,h+32,4,(node*allocated) as int64);
+    binary.write_be(b,h+37,1,compare as int64);binary.write_be(b,h+38,4,attributes as int64);
+    binary.write_be(b,p+248,1,128);if(allocated==2){binary.write_be(b,p+248,1,192);}
+    binary.write_be(b,p+node-2,2,14);binary.write_be(b,p+node-4,2,120);binary.write_be(b,p+node-6,2,248);binary.write_be(b,p+node-8,2,(node-8) as int64);
+}
+fn hfsKey(parent:int32,name:string)->bytes{const n=name.AsBytes();const b=Bytes.New(8+n.Len()*2);binary.write_be(b,0,2,(6+n.Len()*2) as int64);binary.write_be(b,2,4,parent as int64);binary.write_be(b,6,2,n.Len() as int64);for i in 0..n.Len(){b[9+i*2]=n[i];}return b;}
+fn hfsThread(parent:int32,name:string,dir:bool)->bytes{const n=name.AsBytes();const b=Bytes.New(10+n.Len()*2);var kind:int64=4;if(dir){kind=3;}binary.write_be(b,0,2,kind);binary.write_be(b,4,4,parent as int64);binary.write_be(b,8,2,n.Len() as int64);for i in 0..n.Len(){b[11+i*2]=n[i];}return b;}
+fn hfsCatalogRecord(id:int32,dir:bool,execute:bool,valence:int32,subdirs:int32,size:int32,start:int32,blocks:int32)->bytes{
+    var kind:int64=2;var len:int32=248;var mode:int64=33188;if(execute){mode=33261;}if(dir){kind=1;len=88;mode=16877;}
+    const b=Bytes.New(len);binary.write_be(b,0,2,kind);if(dir){binary.write_be(b,2,2,16);binary.write_be(b,4,4,valence as int64);binary.write_be(b,84,4,subdirs as int64);}else{binary.write_be(b,2,2,2);}
+    binary.write_be(b,8,4,id as int64);for i in 0..4{binary.write_be(b,12+i*4,4,HfsDate);}binary.write_be(b,42,2,mode);
+    if(!dir){hfsFork(b,88,size,start,blocks,0);}return b;
+}
+fn hfsCompare(p:int32,name:string,other:int32,otherName:string)->int32{
+    if(p<other){return -1;}if(p>other){return 1;}
+    const a=name.AsBytes();const b=otherName.AsBytes();var n=a.Len();if(b.Len()<n){n=b.Len();}
+    for i in 0..n{if(a[i]<b[i]){return -1;}if(a[i]>b[i]){return 1;}}
+    return a.Len()-b.Len();
+}
+fn hfsPartition(b:bytes,sector:int32,start:int32,count:int32,name:string,kind:string,status:int64)->void{
+    const p=sector*512;binary.write_be(b,p,2,20557);binary.write_be(b,p+4,4,2);binary.write_be(b,p+8,4,start as int64);binary.write_be(b,p+12,4,count as int64);
+    const nb=name.AsBytes();const kb=kind.AsBytes();binary.copy(b,p+16,nb,0,nb.Len());binary.copy(b,p+48,kb,0,kb.Len());binary.write_be(b,p+84,4,count as int64);binary.write_be(b,p+88,4,status);
+}
+// A canonical two-MiB case-sensitive HFSX volume in a 64-sector APM.
+// Up to 32 explicit parent-first entries, 1MiB combined regular data; directory
+// data and executable flags must be empty/false. No symlink/hardlink/special files.
+pub fn BuildHfsxRaw(volumeName:string,entries:List<HfsEntry>)->HfsResult{
+    if(!hfsName(volumeName)||volumeName.Len()>31||entries.Len()<1||entries.Len()>32){return hfsFail("invalid_scope");}
+    var folders:int32=0;var files:int32=0;var payload:int32=0;
+    for i in 0..entries.Len(){const e=entries.Get(i);if(!hfsName(e.Name)||e.Parent< -1||e.Parent>=i||e.Data.Len()>1048576-payload){return hfsFail("invalid_entry");}
+        if(e.Parent>=0&&!entries.Get(e.Parent).Directory){return hfsFail("invalid_parent");}
+        if(e.Directory){if(e.Data.Len()!=0||e.Executable){return hfsFail("invalid_directory");}folders+=1;}else{files+=1;payload+=e.Data.Len();}
+        for j in 0..i{const f=entries.Get(j);if(f.Parent==e.Parent&&f.Name.ToLower()==e.Name.ToLower()){return hfsFail("name_collision");}}
+    }
+    const raw=Bytes.New(HfsStart+HfsBlock*HfsBlocks);binary.write_be(raw,0,2,17746);binary.write_be(raw,2,2,512);binary.write_be(raw,4,4,(raw.Len()/512) as int64);
+    hfsPartition(raw,1,1,63,"Apple","Apple_partition_map",3);hfsPartition(raw,2,64,HfsBlocks*8,volumeName,"Apple_HFSX",55);
+    const v=HfsStart;const records:List<CatalogItem> = List.New();var next:int32=19;
+    for i in -1..entries.Len(){
+        var parent:int32=1;var name=volumeName;var dir=true;var executable=false;var size:int32=0;var start:int32=0;var blocks:int32=0;
+        if(i>=0){const e=entries.Get(i);parent=hfsId(e.Parent);name=e.Name;dir=e.Directory;executable=e.Executable;size=e.Data.Len();if(size>0){blocks=(size+HfsBlock-1)/HfsBlock;start=next;next+=blocks;if(next>=HfsBlocks-1){return hfsFail("volume_capacity");}if(!binary.copy(raw,v+start*HfsBlock,e.Data,0,size)){return hfsFail("copy_failure");}}}
+        var children:int32=0;var subdirs:int32=0;if(dir){for j in 0..entries.Len(){const child=entries.Get(j);if(child.Parent==i){children+=1;if(child.Directory){subdirs+=1;}}}}
+        const id=hfsId(i);records.Push(new CatalogItem{ParentId:parent,Name:name,Record:hfsCatalogRecord(id,dir,executable,children,subdirs,size,start,blocks)});
+        records.Push(new CatalogItem{ParentId:id,Name:"",Record:hfsThread(parent,name,dir)});
+    }
+    const used:List<bool> = List.New();for i in 0..records.Len(){used.Push(false);}
+    const catalog=v+3*HfsBlock;hfsNodeHead(raw,v+2*HfsBlock,HfsBlock,0,10,0,2);hfsNodeHead(raw,catalog,HfsCatalogNode,records.Len(),516,188,6);
+    const leaf=catalog+HfsCatalogNode;raw[leaf+8]=255;raw[leaf+9]=1;binary.write_be(raw,leaf+10,2,records.Len() as int64);
+    var offset:int32=14;
+    for i in 0..records.Len(){
+        var chosen:int32=-1;for j in 0..records.Len(){if(!used.Get(j)){if(chosen<0){chosen=j;}else{const a=records.Get(j);const b=records.Get(chosen);if(hfsCompare(a.ParentId,a.Name,b.ParentId,b.Name)<0){chosen=j;}}}}
+        if(chosen<0){return hfsFail("catalog_order");}used.Set(chosen,true);const item=records.Get(chosen);const key=hfsKey(item.ParentId,item.Name);
+        if(offset+key.Len()+item.Record.Len()>HfsCatalogNode-2*(records.Len()+1)){return hfsFail("catalog_capacity");}
+        binary.write_be(raw,leaf+HfsCatalogNode-2*(i+1),2,offset as int64);if(!binary.copy(raw,leaf+offset,key,0,key.Len())||!binary.copy(raw,leaf+offset+key.Len(),item.Record,0,item.Record.Len())){return hfsFail("copy_failure");}offset+=key.Len()+item.Record.Len();
+    }
+    binary.write_be(raw,leaf+HfsCatalogNode-2*(records.Len()+1),2,offset as int64);
+    const bitmap=v+HfsBlock;for i in 0..next{const p=bitmap+i/8;var bit:int32=128;for j in 0..i%8{bit/=2;}raw[p]+=bit;}raw[bitmap+(HfsBlocks-1)/8]+=1;
+    const h=v+1024;binary.write_be(raw,h,2,18520);binary.write_be(raw,h+2,2,5);binary.write_be(raw,h+4,4,256);binary.write_be(raw,h+8,4,825241136);
+    binary.write_be(raw,h+16,4,HfsDate);binary.write_be(raw,h+20,4,HfsDate);binary.write_be(raw,h+28,4,HfsDate);binary.write_be(raw,h+32,4,files as int64);binary.write_be(raw,h+36,4,folders as int64);
+    binary.write_be(raw,h+40,4,HfsBlock as int64);binary.write_be(raw,h+44,4,HfsBlocks as int64);binary.write_be(raw,h+48,4,(HfsBlocks-next-1) as int64);binary.write_be(raw,h+52,4,next as int64);
+    binary.write_be(raw,h+56,4,HfsBlock as int64);binary.write_be(raw,h+60,4,HfsBlock as int64);binary.write_be(raw,h+64,4,(16+entries.Len()) as int64);binary.write_be(raw,h+68,4,1);binary.write_be(raw,h+72,8,1);
+    hfsFork(raw,h+112,HfsBlock,1,1,HfsBlock);hfsFork(raw,h+192,HfsBlock,2,1,HfsBlock);hfsFork(raw,h+272,HfsCatalogNode*2,3,16,HfsCatalogNode*2);
+    if(!binary.copy(raw,v+HfsBlock*HfsBlocks-1024,raw,h,512)){return hfsFail("copy_failure");}
+    return new HfsResult{Ok:true,Error:"",Raw:raw};
+}

@@ -168,6 +168,10 @@ Prior fixed slot gap closed for this CLI, not actual installation.
 [DMG child](dmg/README.md): genuine pure Wang bounded APM raw UDIF authoring,
 actual stock0 macOS writer, native OS full CRC verify and readonly mount of
 own synthetic .app bytes/mode, exact detach; optional maintainer raw HFS input
-fixture only. Pure filesystem authoring and managed install remain pending.
+fixture only in the historical scope. New pure HFSX v5/APM profile authors
+a 2MiB filesystem from <=32 explicit entries and <=1MiB data without an OS
+filesystem generator; actual stock0 Mac native, independent read-only fsck
+and mount verified four exact files/modes including empty and detached.
+No app execution. Managed install and broader filesystem remain pending.
 
 [Publisher trust child](trust/README.md): actual explicit externally provisioned Ed25519 policy and real verification, stock0 VM/WBC and Linux amd64 target positive/negative proof. Root shape-only CLI remains no verification/apply (native Mac/Win official provider pending). No trust store or transaction mutation.
