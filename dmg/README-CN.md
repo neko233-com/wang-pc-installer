@@ -67,3 +67,13 @@ WholePayloadVerified、DigestVerified、PublicationSupported均false；未生成
 声明载荷10,860,788字节含过去合成应用元数据（本次未复读）、原始16,809,984、
 镜像16,814,167、尾部4183字节。VM/WBC新增3/3各自通过，既有RawUdif/ApmUdif各2/2。
 英文原始回执含编译器、二进制、清单及布局精确摘要；无真正大镜像、发布者或托管安装证明。
+
+独立维护者虚拟完整流golden：stock0重新编译精确合成无害应用（不运行），
+原生Wang配方/尾部探针 strict9/272/55；Python逐窗读取四个精确文件、补零并将16.8MB虚拟镜像流
+直接写入独立SHA/CRC状态，不产生任何镜像文件。原始SHA
+`933640c0e68986f2e99f72e114dd5519931260d31b3d5781895d9af7dc47d85c`，
+镜像虚拟SHA `4f56826a54f69e9a2d5fbc09e804390bab0f70602fff1768d79e4612d68a3466`，
+原始CRC3db5fc58、三段CRC7101098c/66ac5588/6bf8130a、master e4508472，
+实际Wang尾部经独立XML/koly/blkx校验；四个载荷SHA/大小均匹配。
+`integration/VirtualLargeStream.py` 只允许精确已知配方探针二进制摘要。
+不复制字体、不生成/挂载镜像、不启动应用；Wang验证及发布标记仍false，原生流式写入待实现。

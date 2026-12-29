@@ -217,3 +217,34 @@ metadata (not reread in this gate); raw 16,809,984 bytes, used-data-end
 mount or launch. Targeted VM/WBC 3/3 each, old RawUdif and ApmUdif goldens
 2/2 each per lane. Whole-font host SHA is independent read-only fixture
 verification, not an implemented incremental Wang image hash or publisher proof.
+
+### Independent full virtual-stream golden (no image output)
+
+An independent maintainer tool, `integration/VirtualLargeStream.py`, composes
+the exact native `integration/VirtualLargePlan.wang` metadata prefix and tail
+with all four actual payload bytes and zero gaps **directly into bounded host
+SHA256/CRC state**. It neither creates a large raw/DMG file nor executes the
+payload app. The known benign fixture app was rebuilt byte-identically using
+the same stock0 compiler (296752 bytes, `b477180f8324d6e0dbbcd3a4b3b4a661cfc171560e090aa7cd87a2d890e54562`);
+see [signed fixture build instructions](signed/README.md). Compile the plan
+entry as a Mac stock0 native executable in an isolated exact same-source root
+dependency adapter. Strict 9 modules / 272 functions / 55 structs; known
+recipe probe SHA256 `293f83f2f8e21667320c15a6b68ad9e999c6a09fca851590e8ff40f46ae2cfe9`.
+The tool refuses any other probe hash, then runs only the known probe with
+empty PATH, CWANG=0 and supplied owned temporary HOME. Supply the exact
+synthetic app and existing pinned public NotoSansSC and OFL files; no copies.
+
+    python3 -B integration/VirtualLargeStream.py --probe /exact/known-probe --home /owned/temp/home --app /exact/synthetic-app --font /exact/NotoSansSC-Regular.ttf --license /exact/OFL-NotoSansSC.txt
+
+Actual independent virtual raw SHA256
+`933640c0e68986f2e99f72e114dd5519931260d31b3d5781895d9af7dc47d85c`,
+raw CRC32 3db5fc58; three region CRC32 7101098c / 66ac5588 / 6bf8130a,
+master e4508472. Actual Wang tail from those exact calculated residues
+SHA256 `d5165bc401a6892b5533da4b211c99502844bad74d931ba166042fe521729fb1`,
+independently parsed UDIF XML/koly and blkx ranges/CRC. Full virtual
+16,814,167-byte image stream SHA256
+`4f56826a54f69e9a2d5fbc09e804390bab0f70602fff1768d79e4612d68a3466`.
+All four SHA/size declarations match independently streamed input; no
+full-payload allocation, image write, mount, launch, trust or publication.
+The Wang recipe/tail flags remain false: the independent host golden is
+a future native streaming gate oracle, not Wang-integrated output.

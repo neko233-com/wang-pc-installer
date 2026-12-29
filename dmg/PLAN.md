@@ -9,3 +9,4 @@
 
 - [x] Fixed HFSX16 manifest-only bounded stream layout and declared-residue UDIF tail; actual pinned public font 41 held windows/OFL, no full image or writer.
 - [ ] Incremental SHA256 + held no-replace writer, actual full signed 16MiB image verification and lifecycle.
+- [x] Independent virtual complete-stream SHA/CRC/UDIF golden with all exact payloads, real benign stock0 app rebuilt but not executed, no image publication.

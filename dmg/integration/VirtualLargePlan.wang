@@ -1,0 +1,19 @@
+import "../src/Lib.wang" as dmg;
+import "LargeFixture.wang" as fixture;
+fn crcValue(text:string)->int64{if(text.Len()<1||text.Len()>10){return -1;}const b=text.AsBytes();var n:int64=0;for i in 0..b.Len(){if(b[i]<48||b[i]>57){return -1;}n=n*10+(b[i] as int64)-48;if(n>4294967295){return -1;}}return n;}
+fn main()->int32{
+ const m=fixture.Manifest();const p=dmg.PlanManifestHfsx16("GuiFixture",m.Canonical);
+ if(!p.Ok||p.WholePayloadVerified||p.PublicationSupported){return 3;}
+ const a=Os.Args();
+ if(a.Len()==0){
+ Io.Println("HEADER "+ToString(p.RawBytes)+" "+ToString(p.ImageBytes)+" "+ToString(p.UsedDataEnd)+" "+ToString(p.AlternateHeaderOffset));
+ Io.Println("PREFIX "+Crypto.HexEncode(p.MetadataPrefix));Io.Println("ALTERNATE "+Crypto.HexEncode(p.AlternateHeader));Io.Println("INFO "+Crypto.HexEncode(fixture.Info.AsBytes()));
+ for i in 0..p.Files.Len(){const f=p.Files.Get(i);Io.Println("FILE "+f.Path+" "+ToString(f.RawOffset)+" "+ToString(f.Size)+" "+ToString(f.AllocatedBytes)+" "+f.ExpectedSha256);}
+ return 0;
+ }
+ if(a.Len()!=3){return 2;}
+ const crc=crcValue(a.Get(1));const volume=crcValue(a.Get(2));
+ const t=dmg.PrepareHfsx16UdifTail("GuiFixture",m.Canonical,a.Get(0),crc,volume);
+ if(!t.Ok||t.DigestVerified||t.PublicationSupported){return 3;}
+ Io.Println("TAIL "+Crypto.HexEncode(t.Tail));return 0;
+}
