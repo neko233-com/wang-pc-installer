@@ -87,3 +87,15 @@ stock native build of that benign verifier. Never execute generated fixture
 containers. Do not check generated files into source. The pure verifier requires
 no Go/Python/OpenSSL/user toolchain; explicit external Git for source custody
 is permitted.
+
+### Exact cold package proof
+
+Public source `c7b7dcd9766fe8191f7b5af459b2c6a0845bfd63` acquired by explicit
+named commit for all three v3 rows: installer root, trust and setup/signed.
+Fresh independent HOME and WANG_HOME/cache, Git-only PATH for source custody,
+explicit CWANG=0. Checked ownership clean 10 modules/309 functions/53 structs;
+installed ordinary consumer VM performed the exact same twelve-mode read-only
+probe with identical container/payload/StageOnly digests. Lock before/after
+unchanged SHA256 `2ad4cd210dc5b57818ea1b933aca7373371b1a21a78553dbb4fdbd5c772e0d52`.
+This is actual cold source/VM use, not a second native run or production
+installer. No setup EXE executed and no real application or user data modified.

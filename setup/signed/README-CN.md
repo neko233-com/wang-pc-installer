@@ -22,3 +22,9 @@ stub、固定 metadata、文件表、原始内容及 footer；签名容器 SHA-2
 无真实可执行文件/安装/启动。错签名、旧版本、被篡改 stub、错误目标 SHA、
 签名但冲突的 metadata/表/压缩声明/legacy SHA 及占用观察全部拒绝。
 英文 README 包含精确摘要、编译器与复现命令；非冷装依赖、非 Windows 实机执行。
+
+精确公开源 `c7b7dcd9766fe8191f7b5af459b2c6a0845bfd63` 已完成独立空缓存
+三行 v3 冷获取（root、trust、setup/signed 同一提交），Git-only PATH、CWANG=0，
+10 模块/309 函数/53 结构体，普通安装依赖消费者 VM 同 12 个只读探针与相同摘要；
+锁 SHA256 `2ad4cd210dc5b57818ea1b933aca7373371b1a21a78553dbb4fdbd5c772e0d52`
+前后不变。无第二次 native 执行、真实安装或用户数据变更。
