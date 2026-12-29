@@ -1,0 +1,5 @@
+[package]
+name = "wang-pc-installer-msi"
+version = "0.1.0"
+entry = "src/Lib.wang"
+description = "Bounded typed Windows MSI authoring plan and deterministic uncompressed CAB"

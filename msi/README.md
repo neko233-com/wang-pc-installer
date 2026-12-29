@@ -1,0 +1,106 @@
+# Wang PC Installer — MSI authoring data and CAB
+
+Pure `CWANG=0` package `wang-pc-installer-msi`, independent of the root
+transaction planner. It creates **typed authoring rows and real uncompressed
+CAB bytes**, not an MSI database or executable installer. No `.msi` suffix
+is emitted, no filesystem/registry/service is modified, and no install,
+upgrade, repair, uninstall, external process, or reboot is dispatched.
+
+## Use
+
+Declare the child in an application v3 lock with the exact reviewed public
+`wang-pc-installer` main snapshot and `subdir = "msi"`; e.g. alias `msi`.
+No external package dependency or native provider is needed for this pure
+phase. Import `msi`; build `ProductSpec` and `List<msi.FileSource>`, then
+`msi.BuildPlan(spec, files)`. Check `Ok` and `Error` before reading rows.
+Input is trusted authored bytes, not a directory scan. Synthetic examples
+are in `integration/Fixture.wang` (fake bytes named App.exe are **not** a
+PE and must never be installed).
+
+- One x64 per-user (`ALLUSERS` absent) product, one ASCII 8.3 install
+  folder below `LocalAppDataFolder`; own same-name Start Menu subfolder.
+  File names are ASCII 8.3 basename only, no slashes/ADS/device stems,
+  spaces, case-collisions or duplicates. This is deliberately a first
+  bounded schema; long paths, multi-directory trees, version resource
+  extraction, PE verification, multilingual text, per-machine, ARM64 and
+  x86 are unsupported. Application vendor must select its unique folder
+  name; this plan cannot inspect existing destinations.
+- Distinct uppercase nonzero braced GUIDs for ProductCode, UpgradeCode,
+  PackageCode and each file/shortcut component. Caller maintains stable
+  UpgradeCode and stable component GUID/keypath for an unchanged resource;
+  the product code changes for major upgrade and package code for any
+  changed package. The plan validates within one snapshot only; audit
+  prior releases separately. ProductVersion has exactly three canonical
+  integers, limits 255/255/65535. No hidden UUID generation or fallback.
+- 1–64 files, total payload at most 4 MiB; exact nonempty `.exe` entry must
+  appear (not a PE validity claim), zero-length other files permitted.
+  Rows are derived in input order; CAB names `F1`, `F2`, … exactly match
+  File.Id and Sequence. Real MS-CAB 1.3, one uncompressed folder, 32 KiB
+  CFDATA blocks, deterministic DOS date 1980-01-01, zero optional block
+  checksums, SHA-256 of the complete CAB and each source. The plan's CAB
+  SHA is not an authenticity or signature check. No compression or spanning.
+- Properties, Directory, Component, File, Registry, Shortcut, Feature,
+  FeatureComponents, Media, Upgrade, RemoveFile-directory and LaunchCondition
+  rows are typed; nullable provider columns use documented absence (`""` in
+  directory parent/upgrade bounds must become SQL NULL). One HKCU marker
+  registry key path for each per-user component (ICE38-compatible intent),
+  own shortcut with fixed file-target syntax and directory cleanup. Media
+  Cabinet describes eventual embedded stream `#WangPayload.cab`.
+- Older products are detected in `WANGOLD`; equal/newer detect-only in
+  `WANGNEWER`, fixed condition `Installed OR NOT WANGNEWER`. Real major
+  upgrade sequence/rollback is **not implemented or validated**. Same-version
+  current product maintenance requires real installer testing. No custom
+  action/shell text, arbitrary table SQL, or user CLI invocation.
+- `ClassifyNativeOutcome` decodes an **already observed** Windows Installer
+  raw status: 0 success, 3010 success/reboot required (not initiated), 1641
+  success/reboot initiated. It does not launch or approve a reboot; all other
+  values remain failures with original raw code.
+
+`MsiPlan` is authoring data, not an immutable authority or security boundary:
+checked classes have readonly fields but collections/bytes can be shared or
+changed. A future database provider must reconstruct internal validated rows
+from reviewed trusted inputs (including root signed manifest verification),
+never execute caller-edited `MsiPlan` as instructions. No real package signing
+or signature verification is established by this child.
+
+## Actual focused proof
+
+Compiler Wang1.0.10 SHA256 `f53016a392856729590194a02263f88c58ca3fbe30e0b8d2163335134beb3e18`, explicit stock0. Pure strict ownership source and focused VM/WBC 4/4 each.
+Independent Python `struct` parser validates MS-CAB headers, folder offsets,
+file order, lengths and block boundaries, plus byte-exact tiny golden.
+System `bsdtar`/libarchive independently extracts all three synthetic files,
+including zero length and NUL/non-UTF8 bytes. Tiny 117-byte CAB SHA256
+`ba64cfb76cb7b7798fc39f650a0f7a560a90f727deef0612adb6d4c7a4d52ad0`; cross-block
+32889-byte CAB (32767 + zero + 5 bytes) SHA256
+`95587c5842ae2513ca0798da353e7abe0fa0ffbd99ac8c7d350aea57176f4963`.
+`CWANG=0 bash RunProof.sh` runs these scoped checks; `bsdtar` and Python are
+independent **test** tools only, not Wang runtime dependencies. `WANG_GATE_COMPILER`
+selects exact verified Wang. Native compile optional `WANG_GATE_NATIVE_DIR`
+(emits only ELF to caller-selected proof dir, not MSI).
+
+## Native provider roadmap
+
+Windows native database authoring must use compiler-owned Windows system
+Installer APIs, stock0 without user SDK, WiX, foreign C toolchain or archive.
+Open a private new MSI database using `MsiOpenDatabaseW`, fixed reviewed
+schema and parameterized records (`MsiDatabaseOpenViewW`, `MsiViewExecute`,
+`MsiRecordSetStringW`/`MsiRecordSetInteger`), `MsiRecordSetStreamW` for the
+exact bounded CAB via a private exclusive temporary file; summary properties
+and unique package code with `MsiGetSummaryInformationW`,
+`MsiSummaryInfoSetPropertyW`, `MsiSummaryInfoPersist`; then commit and close
+all handle owners. Inspect resulting database rows/embedded stream using an
+independent read-back before atomic publish. No overwrite or reparse-point
+traversal; verified output-path capability and error/unknown outcomes required.
+Fixed standard Windows Installer sequence, no arbitrary action, signed
+manifest binding and version/component continuity still require design and
+real Windows validation. Use explicit no-restart policy for any later user-
+approved installer execution, never silently dispatch. No Windows actual
+proof yet and no production FileSpace IDs or user installation in tests.
+
+## Official references
+
+- [Microsoft MS-CAB](https://download.microsoft.com/download/4/D/A/4DA14F27-B4EF-4170-A6E6-5B1EF85B1BAA/%5BMS-CAB%5D.pdf)
+- [Cabinet files](https://learn.microsoft.com/en-us/windows/win32/msi/cabinet-files), [File table](https://learn.microsoft.com/en-us/windows/win32/msi/file-table), [ICE38](https://learn.microsoft.com/en-us/windows/win32/msi/ice38), [Component table](https://learn.microsoft.com/en-us/windows/win32/msi/component-table), [Shortcut table](https://learn.microsoft.com/en-us/windows/win32/msi/shortcut-table)
+- [Installation context](https://learn.microsoft.com/en-us/windows/win32/msi/installation-context), [Package codes](https://learn.microsoft.com/en-us/windows/win32/msi/package-codes), [Upgrade table](https://learn.microsoft.com/en-us/windows/win32/msi/upgrade-table), [Word Count Summary](https://learn.microsoft.com/en-us/windows/win32/msi/word-count-summary), [Installer function reference](https://learn.microsoft.com/en-us/windows/win32/msi/installer-function-reference)
+
+Native actual: stock0 Linux amd64 target static ELF `da1aa6b085e397c791cbff57937fde69892fc71d8b61b932067f50d5516f105c`, built with empty PATH; cached amd64 guest on AArch64 Kiri (`blackengine-kiri-linux:local` exact image `sha256:13ed716f97b73e4fa73d23edd80b16226b37913827dbc021401ae4b2d2d8f4a1`), network-none, UID65534, cap-drop ALL, 128MiB/1 CPU. Guest output byte-identical to VM, both CABs pass independent parser and libarchive extraction; owned container removed. Guest ABI only, no physical x64 throughput or real Windows MSI claim.

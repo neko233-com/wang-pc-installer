@@ -1,0 +1,6 @@
+import "../src/Lib.wang" as msi;
+pub fn Spec(version:string,folder:string,entry:string)->msi.ProductSpec{return new msi.ProductSpec{ProductCode:"\{11111111-1111-4111-8111-111111111111\}",UpgradeCode:"\{22222222-2222-4222-8222-222222222222\}",PackageCode:"\{33333333-3333-4333-8333-333333333333\}",ProductVersion:version,ProductName:"Synthetic App",Manufacturer:"Test Vendor",InstallFolder:folder,EntryFile:entry,ShortcutComponentCode:"\{44444444-4444-4444-8444-444444444444\}"};}
+pub fn Files(large:bool)->List<msi.FileSource>{
+ const rows:List<msi.FileSource> = List.New();var size:int32=3;if(large){size=32767;}const first=Bytes.New(size);for i in 0..size{first[i]=i%251;}const second=Bytes.New(5);second[0]=0;second[1]=255;second[2]=128;second[3]=13;second[4]=10;
+ rows.Push(new msi.FileSource{Name:"App.exe",ComponentCode:"\{55555555-5555-4555-8555-555555555555\}",Data:first});rows.Push(new msi.FileSource{Name:"Empty.txt",ComponentCode:"\{66666666-6666-4666-8666-666666666666\}",Data:Bytes.New(0)});rows.Push(new msi.FileSource{Name:"Data.bin",ComponentCode:"\{77777777-7777-4777-8777-777777777777\}",Data:second});return rows;
+}

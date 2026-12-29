@@ -1,0 +1,12 @@
+---
+name: wang-pc-installer-msi
+description: Author bounded per-user Windows MSI table plans and deterministic uncompressed CAB bytes without writing or installing an MSI.
+---
+# Wang MSI authoring
+
+- `BuildPlan(ProductSpec,List<FileSource>)` returns checked typed rows and real CAB bytes. Input trusted explicit bytes, one x64 current-user folder, 1–64 files, total4MiB, ASCII8.3 basename, exact EXE entry name. Distinct valid uppercase GUIDs; caller maintains cross-version Product/Upgrade/Package/component identity. Failure returns empty rows/CAB, no partial. `DatabaseSupported` deliberately false.
+- MSI HKCU registry key paths, fixed File/Cab order, embedded stream descriptor, shortcut and own directory removal, older/downgrade detection, no installer actions or arbitrary SQL. Plans are data not immutable execution authority; verify root signature and reconstruct internal rows before a future writer. Never present a CAB or plan as an MSI.
+- `ClassifyNativeOutcome` only maps observed raw 0/3010/1641; never calls reboot or installer. Windows native provider must use typed compiler-shipped Windows Installer APIs, no external WiX/SDK/compiler. No production IDs or user install tests.
+- `CWANG=0 bash RunProof.sh` focused strict VM/WBC and independent Python/libarchive CAB parser/extractor. Test tools are not runtime dependencies. Optional empty-PATH static Linux target build; Windows actual not verified. Read README, official references and exact pinned app v3 child snapshot.
+
+Native actual: stock0 Linux amd64 target static ELF `da1aa6b085e397c791cbff57937fde69892fc71d8b61b932067f50d5516f105c`, built with empty PATH; cached amd64 guest on AArch64 Kiri (`blackengine-kiri-linux:local` exact image `sha256:13ed716f97b73e4fa73d23edd80b16226b37913827dbc021401ae4b2d2d8f4a1`), network-none, UID65534, cap-drop ALL, 128MiB/1 CPU. Guest output byte-identical to VM, both CABs pass independent parser and libarchive extraction; owned container removed. Guest ABI only, no physical x64 throughput or real Windows MSI claim.

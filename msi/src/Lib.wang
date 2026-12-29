@@ -1,0 +1,116 @@
+// Pure checked authoring data; no Windows Installer database, registry or filesystem operations.
+import binary;
+const MaxFiles:int32=64;
+const MaxPayload:int32=4194304;
+const BlockBytes:int32=32768;
+
+pub class FileSource { readonly Name:string; readonly ComponentCode:string; readonly Data:bytes; }
+pub class ProductSpec {
+ readonly ProductCode:string; readonly UpgradeCode:string; readonly PackageCode:string;
+ readonly ProductVersion:string; readonly ProductName:string; readonly Manufacturer:string; readonly InstallFolder:string;
+ readonly EntryFile:string; readonly ShortcutComponentCode:string;
+}
+pub class PropertyRow { readonly Name:string; readonly Value:string; }
+pub class DirectoryRow { readonly Id:string; readonly Parent:string; readonly DefaultDirectory:string; }
+pub class ComponentRow { readonly Id:string; readonly Guid:string; readonly Directory:string; readonly Attributes:int32; readonly KeyPath:string; }
+pub class FileRow { readonly Id:string; readonly Component:string; readonly FileName:string; readonly Size:int32; readonly Attributes:int32; readonly Sequence:int32; readonly Sha256:string; }
+pub class RegistryRow { readonly Id:string; readonly Root:int32; readonly Key:string; readonly Name:string; readonly Value:string; readonly Component:string; }
+pub class ShortcutRow { readonly Id:string; readonly Directory:string; readonly Name:string; readonly Component:string; readonly Target:string; readonly WorkingDirectory:string; }
+pub class RemoveFolderRow { readonly Id:string; readonly Component:string; readonly Directory:string; readonly InstallMode:int32; }
+pub class LaunchConditionRow { readonly Condition:string; readonly Description:string; }
+pub class FeatureRow { readonly Id:string; readonly Title:string; readonly Level:int32; readonly Attributes:int32; }
+pub class FeatureComponentRow { readonly Feature:string; readonly Component:string; }
+pub class MediaRow { readonly Disk:int32; readonly LastSequence:int32; readonly Cabinet:string; }
+pub class UpgradeRow { readonly UpgradeCode:string; readonly MinimumVersion:string; readonly MaximumVersion:string; readonly Attributes:int32; readonly ActionProperty:string; }
+pub class InstallerSummary { readonly Template:string; readonly PackageCode:string; readonly PageCount:int32; readonly WordCount:int32; }
+pub class MsiPlan {
+ readonly Ok:bool; readonly Error:string; readonly DatabaseSupported:bool;
+ readonly Summary:InstallerSummary; readonly Properties:List<PropertyRow>; readonly Directories:List<DirectoryRow>;
+ readonly Components:List<ComponentRow>; readonly Files:List<FileRow>; readonly Registry:List<RegistryRow>; readonly Shortcuts:List<ShortcutRow>;
+ readonly RemoveFolders:List<RemoveFolderRow>; readonly LaunchConditions:List<LaunchConditionRow>;
+ readonly Features:List<FeatureRow>; readonly FeatureComponents:List<FeatureComponentRow>; readonly Media:List<MediaRow>; readonly Upgrades:List<UpgradeRow>;
+ readonly Cabinet:bytes; readonly CabinetSha256:string;
+}
+pub class NativeOutcome { readonly Succeeded:bool; readonly RebootRequired:bool; readonly RebootInitiated:bool; readonly RawCode:int32; }
+// Decode only an observed Windows Installer return code, not a call or permission to reboot.
+pub fn ClassifyNativeOutcome(code:int32)->NativeOutcome{return new NativeOutcome{Succeeded:code==0||code==3010||code==1641,RebootRequired:code==3010||code==1641,RebootInitiated:code==1641,RawCode:code};}
+fn fail(reason:string)->MsiPlan {return new MsiPlan{Ok:false,Error:reason,DatabaseSupported:false,Summary:new InstallerSummary{Template:"",PackageCode:"",PageCount:0,WordCount:0},Properties:List.New(),Directories:List.New(),Components:List.New(),Files:List.New(),Registry:List.New(),Shortcuts:List.New(),RemoveFolders:List.New(),LaunchConditions:List.New(),Features:List.New(),FeatureComponents:List.New(),Media:List.New(),Upgrades:List.New(),Cabinet:Bytes.New(0),CabinetSha256:""};}
+fn guidValid(value:string)->bool{
+ if(value.Len()!=38||value.AsBytes().Len()!=38||value=="\{00000000-0000-0000-0000-000000000000\}"||value.Substr(0,1)!="\{"||value.Substr(37,1)!="\}"){return false;}
+ for i in 1..37{const c=value.Substr(i,1);if(i==9||i==14||i==19||i==24){if(c!="-"){return false;}}else if("0123456789ABCDEF".IndexOf(c)<0){return false;}}return true;
+}
+fn decimal(value:string,limit:int32)->bool{
+ if(value.Len()<1||value.Len()>5){return false;}var n:int32=0;
+ for i in 0..value.Len(){const digit="0123456789".IndexOf(value.Substr(i,1));if(digit<0){return false;}n=n*10+digit;}
+ return n<=limit&&ToString(n)==value;
+}
+fn versionValid(value:string)->bool{const parts=value.Split(".");return parts.Len()==3&&decimal(parts.Get(0),255)&&decimal(parts.Get(1),255)&&decimal(parts.Get(2),65535);}
+fn labelValid(value:string)->bool{
+ if(value.Len()<1||value.Len()>64||value.AsBytes().Len()!=value.Len()||value.StartsWith(" ")||value.EndsWith(" ")){return false;}
+ for i in 0..value.Len(){if("abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789 _-".IndexOf(value.Substr(i,1))<0){return false;}}return true;
+}
+fn reservedStem(value:string)->bool{
+ const stem=value.Split(".").Get(0).ToUpper();if(stem=="CON"||stem=="PRN"||stem=="AUX"||stem=="NUL"){return true;}
+ if(stem.Len()==4&&(stem.StartsWith("COM")||stem.StartsWith("LPT"))&&"123456789".IndexOf(stem.Substr(3,1))>=0){return true;}return false;
+}
+// Canonical ASCII 8.3 names avoid ambiguous short|long MSI aliases and Windows
+// path/device names. This first schema is one folder only, not arbitrary paths.
+fn filenameValid(value:string)->bool{
+ if(value.Len()<1||value.Len()>12||value.AsBytes().Len()!=value.Len()||reservedStem(value)){return false;}
+ const pieces=value.Split(".");if(pieces.Len()>2||pieces.Get(0).Len()<1||pieces.Get(0).Len()>8){return false;}
+ if(pieces.Len()==2&&(pieces.Get(1).Len()<1||pieces.Get(1).Len()>3)){return false;}
+ for i in 0..value.Len(){if("abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789_- .".IndexOf(value.Substr(i,1))<0||value.Substr(i,1)==" "){return false;}}return true;
+}
+fn folderValid(value:string)->bool{return filenameValid(value)&&value.IndexOf(".")<0;}
+fn fileId(index:int32)->string{return "F"+ToString(index+1);}
+fn componentId(index:int32)->string{return "C"+ToString(index+1);}
+fn registryId(index:int32)->string{return "R"+ToString(index+1);}
+class cabinetWriter{
+ private readonly data:bytes;
+ fn put16(at:int32,n:int32){self.data[at]=n%256;self.data[at+1]=n/256%256;}
+ fn put32(at:int32,n:int32){self.put16(at,n%65536);self.put16(at+2,n/65536);}
+ fn putByte(at:int32,n:int32){self.data[at]=n;}
+ fn copy(at:int32,source:bytes,start:int32,count:int32)->bool{return binary.copy(self.data,at,source,start,count);}
+ fn length()->int32{return self.data.Len();}
+ fn snapshot()->bytes{const copied=Bytes.New(self.data.Len());if(!binary.copy(copied,0,self.data,0,self.data.Len())){return Bytes.New(0);}return copied;}
+}
+fn cabinet(files:List<FileSource>,total:int32)->bytes{
+ var filesSize:int32=0;for i in 0..files.Len(){filesSize+=16+fileId(i).Len()+1;}
+ const dataStart=44+filesSize;const blocks=(total+BlockBytes-1)/BlockBytes;
+ const output=new cabinetWriter{data:Bytes.New(dataStart+total+8*blocks)};output.putByte(0,77);output.putByte(1,83);output.putByte(2,67);output.putByte(3,70);
+ output.put32(8,output.length());output.put32(16,44);output.putByte(24,3);output.putByte(25,1);output.put16(26,1);output.put16(28,files.Len());output.put16(32,1);
+ output.put32(36,dataStart);output.put16(40,blocks); // typeCompress=0
+ var fileOffset:int32=44;var payloadOffset:int32=0;
+ for i in 0..files.Len(){const source=files.Get(i);const key=fileId(i).AsBytes();output.put32(fileOffset,source.Data.Len());output.put32(fileOffset+4,payloadOffset);output.put16(fileOffset+10,33);output.put16(fileOffset+14,32); // DOS date 1980-01-01, archive attribute
+  if(!output.copy(fileOffset+16,key,0,key.Len())){return Bytes.New(0);}fileOffset+=16+key.Len()+1;payloadOffset+=source.Data.Len();}
+ // Construct one logical folder stream via copy slices, including block crossings.
+ var fileIndex:int32=0;var consumed:int32=0;var remaining:int32=total;var outAt:int32=dataStart;
+ for b in 0..blocks{var block=BlockBytes;if(remaining<block){block=remaining;}output.put16(outAt+4,block);output.put16(outAt+6,block); // checksum=0 explicitly allowed by MS-CAB; full SHA256 in plan
+  var copied:int32=0;while(copied<block){if(fileIndex>=files.Len()){return Bytes.New(0);}const data=files.Get(fileIndex).Data;var n=data.Len()-consumed;if(n>block-copied){n=block-copied;}
+   if(n>0&&!output.copy(outAt+8+copied,data,consumed,n)){return Bytes.New(0);}copied+=n;consumed+=n;if(consumed==data.Len()){fileIndex+=1;consumed=0;}}
+  remaining-=block;outAt+=8+block;
+ }
+ if(remaining!=0||outAt!=output.length()){return Bytes.New(0);}return output.snapshot();
+}
+// No SQL, arbitrary formatted strings, execution, install state, or external filesystem calls.
+// Caller allocates unique package code for changed package, product code for major upgrades,
+// stable UpgradeCode and component GUIDs for unchanged logical resources; prior-state policy external.
+pub fn BuildPlan(spec:ProductSpec,files:List<FileSource>)->MsiPlan{
+ if(!guidValid(spec.ProductCode)||!guidValid(spec.UpgradeCode)||!guidValid(spec.PackageCode)||!guidValid(spec.ShortcutComponentCode)||!versionValid(spec.ProductVersion)||!labelValid(spec.ProductName)||reservedStem(spec.ProductName)||!labelValid(spec.Manufacturer)||!folderValid(spec.InstallFolder)||!filenameValid(spec.EntryFile)||!spec.EntryFile.ToLower().EndsWith(".exe")||files.Len()<1||files.Len()>MaxFiles){return fail("invalid_product");}
+ const codes:Map<string,bool> = Map.New();codes.Set(spec.ProductCode,true);if(codes.Has(spec.UpgradeCode)){return fail("duplicate_guid");}codes.Set(spec.UpgradeCode,true);if(codes.Has(spec.PackageCode)){return fail("duplicate_guid");}codes.Set(spec.PackageCode,true);if(codes.Has(spec.ShortcutComponentCode)){return fail("duplicate_guid");}codes.Set(spec.ShortcutComponentCode,true);
+ const names:Map<string,bool> = Map.New();var total:int32=0;var target="";
+ for i in 0..files.Len(){const f=files.Get(i);const name=f.Name.ToUpper();if(!filenameValid(f.Name)||names.Has(name)||!guidValid(f.ComponentCode)||codes.Has(f.ComponentCode)||f.Data.Len()>MaxPayload-total){return fail("invalid_file");}names.Set(name,true);codes.Set(f.ComponentCode,true);total+=f.Data.Len();if(f.Name==spec.EntryFile){if(f.Data.Len()==0){return fail("empty_entry");}target=fileId(i);}}
+ if(target==""||total<1){return fail("missing_entry");}
+ const cab=cabinet(files,total);if(cab.Len()==0){return fail("cabinet_encoding");}
+ const properties:List<PropertyRow> = List.New();properties.Push(new PropertyRow{Name:"ProductCode",Value:spec.ProductCode});properties.Push(new PropertyRow{Name:"UpgradeCode",Value:spec.UpgradeCode});properties.Push(new PropertyRow{Name:"ProductVersion",Value:spec.ProductVersion});properties.Push(new PropertyRow{Name:"ProductName",Value:spec.ProductName});properties.Push(new PropertyRow{Name:"Manufacturer",Value:spec.Manufacturer});properties.Push(new PropertyRow{Name:"ProductLanguage",Value:"1033"});properties.Push(new PropertyRow{Name:"SecureCustomProperties",Value:"WANGOLD;WANGNEWER"});
+ const directories:List<DirectoryRow> = List.New();directories.Push(new DirectoryRow{Id:"TARGETDIR",Parent:"",DefaultDirectory:"SourceDir"});directories.Push(new DirectoryRow{Id:"LocalAppDataFolder",Parent:"TARGETDIR",DefaultDirectory:"."});directories.Push(new DirectoryRow{Id:"INSTALLDIR",Parent:"LocalAppDataFolder",DefaultDirectory:spec.InstallFolder});directories.Push(new DirectoryRow{Id:"ProgramMenuFolder",Parent:"TARGETDIR",DefaultDirectory:"."});directories.Push(new DirectoryRow{Id:"MENUDIR",Parent:"ProgramMenuFolder",DefaultDirectory:spec.InstallFolder});
+ const components:List<ComponentRow> = List.New();const rows:List<FileRow> = List.New();const registry:List<RegistryRow> = List.New();const features:List<FeatureRow> = List.New();const featureParts:List<FeatureComponentRow> = List.New();const shortcuts:List<ShortcutRow> = List.New();const removeFolders:List<RemoveFolderRow> = List.New();const launch:List<LaunchConditionRow> = List.New();const media:List<MediaRow> = List.New();const upgrades:List<UpgradeRow> = List.New();
+ const regKey="Software\\WangInstaller\\"+spec.UpgradeCode;features.Push(new FeatureRow{Id:"MainFeature",Title:spec.ProductName,Level:1,Attributes:0});
+ for i in 0..files.Len(){const f=files.Get(i);const cid=componentId(i);const rid=registryId(i);components.Push(new ComponentRow{Id:cid,Guid:f.ComponentCode,Directory:"INSTALLDIR",Attributes:260,KeyPath:rid});rows.Push(new FileRow{Id:fileId(i),Component:cid,FileName:f.Name,Size:f.Data.Len(),Attributes:16384,Sequence:i+1,Sha256:Crypto.Sha256Hex(Crypto.HexEncode(f.Data))});registry.Push(new RegistryRow{Id:rid,Root:1,Key:regKey,Name:"file_"+f.Name.ToUpper(),Value:"1",Component:cid});featureParts.Push(new FeatureComponentRow{Feature:"MainFeature",Component:cid});}
+ components.Push(new ComponentRow{Id:"ShortcutComponent",Guid:spec.ShortcutComponentCode,Directory:"MENUDIR",Attributes:260,KeyPath:"ShortcutMarker"});registry.Push(new RegistryRow{Id:"ShortcutMarker",Root:1,Key:regKey,Name:"shortcut",Value:"1",Component:"ShortcutComponent"});featureParts.Push(new FeatureComponentRow{Feature:"MainFeature",Component:"ShortcutComponent"});shortcuts.Push(new ShortcutRow{Id:"ProductShortcut",Directory:"MENUDIR",Name:"APP|"+spec.ProductName,Component:"ShortcutComponent",Target:"[#"+target+"]",WorkingDirectory:"INSTALLDIR"});removeFolders.Push(new RemoveFolderRow{Id:"RemoveMenuDirectory",Component:"ShortcutComponent",Directory:"MENUDIR",InstallMode:2});launch.Push(new LaunchConditionRow{Condition:"Installed OR NOT WANGNEWER",Description:"Another same or newer product version is installed."});
+ media.Push(new MediaRow{Disk:1,LastSequence:files.Len(),Cabinet:"#WangPayload.cab"});
+ // Strictly older detected for explicit major upgrade. Equal/newer detect-only;
+ // eventual native provider must add fail-closed launch condition/sequencing.
+ upgrades.Push(new UpgradeRow{UpgradeCode:spec.UpgradeCode,MinimumVersion:"",MaximumVersion:spec.ProductVersion,Attributes:0,ActionProperty:"WANGOLD"});upgrades.Push(new UpgradeRow{UpgradeCode:spec.UpgradeCode,MinimumVersion:spec.ProductVersion,MaximumVersion:"",Attributes:258,ActionProperty:"WANGNEWER"});
+ return new MsiPlan{Ok:true,Error:"",DatabaseSupported:false,Summary:new InstallerSummary{Template:"x64;1033",PackageCode:spec.PackageCode,PageCount:500,WordCount:10},Properties:properties,Directories:directories,Components:components,Files:rows,Registry:registry,Shortcuts:shortcuts,RemoveFolders:removeFolders,LaunchConditions:launch,Features:features,FeatureComponents:featureParts,Media:media,Upgrades:upgrades,Cabinet:cab,CabinetSha256:Crypto.Sha256Hex(Crypto.HexEncode(cab))};
+}

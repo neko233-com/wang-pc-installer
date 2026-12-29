@@ -1,0 +1,3 @@
+import "../src/Lib.wang" as msi;
+import "Fixture.wang" as fixture;
+fn main(){const tiny=msi.BuildPlan(fixture.Spec("1.0.0","MYAPP","App.exe"),fixture.Files(false));Assert(tiny.Ok);Io.Println(Crypto.HexEncode(tiny.Cabinet));Io.Println(tiny.CabinetSha256);const large=msi.BuildPlan(fixture.Spec("1.0.0","MYAPP","App.exe"),fixture.Files(true));Assert(large.Ok);Io.Println(Crypto.HexEncode(large.Cabinet));Io.Println(large.CabinetSha256);}

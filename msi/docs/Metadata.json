@@ -1,0 +1,214 @@
+{
+  "format": "wang-api-metadata/1",
+  "entries": [
+    {
+      "id": "wang-pc-installer-msi::class:FileSource",
+      "en": {
+        "summary": "Trusted input bytes and caller-assigned component GUID.",
+        "details": "One ASCII 8.3 basename, explicit bytes, no filesystem scan."
+      },
+      "zh-CN": {
+        "summary": "可信输入字节和调用方指定组件 GUID。",
+        "details": "仅 ASCII 8.3 基名、明确字节，不扫描文件系统。"
+      }
+    },
+    {
+      "id": "wang-pc-installer-msi::class:ProductSpec",
+      "en": {
+        "summary": "Product identity and fixed per-user scope.",
+        "details": "Distinct uppercase nonzero GUIDs, three canonical version parts, caller maintains identity continuity."
+      },
+      "zh-CN": {
+        "summary": "产品身份与固定当前用户范围。",
+        "details": "不同的非零大写 GUID、三段规范版本，调用方维护跨版本身份。"
+      }
+    },
+    {
+      "id": "wang-pc-installer-msi::class:PropertyRow",
+      "en": {
+        "summary": "Typed MSI Property row.",
+        "details": "Generated allowlist only; ALLUSERS absent for per-user intent."
+      },
+      "zh-CN": {
+        "summary": "MSI Property 类型行。",
+        "details": "仅生成白名单属性；当前用户范围意图不设置 ALLUSERS。"
+      }
+    },
+    {
+      "id": "wang-pc-installer-msi::class:DirectoryRow",
+      "en": {
+        "summary": "Typed MSI Directory row.",
+        "details": "Fixed LocalAppData and separate Start Menu root; empty parent maps to NULL."
+      },
+      "zh-CN": {
+        "summary": "MSI Directory 类型行。",
+        "details": "固定 LocalAppData 与独立开始菜单目录；空父级映射 NULL。"
+      }
+    },
+    {
+      "id": "wang-pc-installer-msi::class:ComponentRow",
+      "en": {
+        "summary": "Per-user component and registry key path.",
+        "details": "Attributes 260 selects HKCU registry key path and x64 bit; actual ICE validation pending."
+      },
+      "zh-CN": {
+        "summary": "当前用户组件及注册表关键路径。",
+        "details": "属性 260 指定注册表关键路径及 x64 位；待实际 ICE 验证。"
+      }
+    },
+    {
+      "id": "wang-pc-installer-msi::class:FileRow",
+      "en": {
+        "summary": "Exact File table identity and hash.",
+        "details": "Cabinet key and sequence agree; size exact, content SHA256, no version resource claim."
+      },
+      "zh-CN": {
+        "summary": "精确 File 表标识及散列。",
+        "details": "CAB 键与序号一致；精确大小与 SHA256，不声称文件版本资源。"
+      }
+    },
+    {
+      "id": "wang-pc-installer-msi::class:RegistryRow",
+      "en": {
+        "summary": "Fixed HKCU marker.",
+        "details": "Root 1, generated scoped key and marker name; no registry write."
+      },
+      "zh-CN": {
+        "summary": "固定 HKCU 标记。",
+        "details": "Root 1，生成限定键与标记名；不写注册表。"
+      }
+    },
+    {
+      "id": "wang-pc-installer-msi::class:ShortcutRow",
+      "en": {
+        "summary": "Fixed non-advertised Start Menu shortcut description.",
+        "details": "Target references exact File identifier; no shell invocation."
+      },
+      "zh-CN": {
+        "summary": "固定非广告开始菜单快捷方式描述。",
+        "details": "目标引用精确 File 标识，不调用 shell。"
+      }
+    },
+    {
+      "id": "wang-pc-installer-msi::class:RemoveFolderRow",
+      "en": {
+        "summary": "RemoveFile directory-only cleanup description.",
+        "details": "Provider maps FileName to NULL and install mode 2; no deletion dispatched."
+      },
+      "zh-CN": {
+        "summary": "RemoveFile 仅目录清理描述。",
+        "details": "提供器将 FileName 映射 NULL、模式 2；不触发删除。"
+      }
+    },
+    {
+      "id": "wang-pc-installer-msi::class:LaunchConditionRow",
+      "en": {
+        "summary": "Fixed downgrade guard description.",
+        "details": "Actual action sequencing and maintenance acceptance remain pending."
+      },
+      "zh-CN": {
+        "summary": "固定降级条件描述。",
+        "details": "实际动作顺序与维护验收仍待验证。"
+      }
+    },
+    {
+      "id": "wang-pc-installer-msi::class:FeatureRow",
+      "en": {
+        "summary": "MainFeature declaration.",
+        "details": "Single feature, level 1, no arbitrary optional installation graph."
+      },
+      "zh-CN": {
+        "summary": "MainFeature 功能声明。",
+        "details": "单功能，级别 1，不提供任意可选安装图。"
+      }
+    },
+    {
+      "id": "wang-pc-installer-msi::class:FeatureComponentRow",
+      "en": {
+        "summary": "Feature-to-component join row.",
+        "details": "Every planned file and shortcut component belongs to MainFeature."
+      },
+      "zh-CN": {
+        "summary": "功能与组件关联行。",
+        "details": "每个计划文件与快捷组件属于 MainFeature。"
+      }
+    },
+    {
+      "id": "wang-pc-installer-msi::class:MediaRow",
+      "en": {
+        "summary": "Single embedded cabinet descriptor.",
+        "details": "LastSequence matches file count; no stream/database created."
+      },
+      "zh-CN": {
+        "summary": "单一内嵌 CAB 描述。",
+        "details": "LastSequence 等于文件数；不创建数据库或流。"
+      }
+    },
+    {
+      "id": "wang-pc-installer-msi::class:UpgradeRow",
+      "en": {
+        "summary": "Older and equal/newer detection bounds.",
+        "details": "Absent bounds map to NULL; older and detect-only rows; real upgrade pending."
+      },
+      "zh-CN": {
+        "summary": "较旧、相同及较新版本检测界限。",
+        "details": "缺失边界映射 NULL；较旧与仅检测行；真实升级待验。"
+      }
+    },
+    {
+      "id": "wang-pc-installer-msi::class:InstallerSummary",
+      "en": {
+        "summary": "Typed MSI summary descriptor.",
+        "details": "x64 English, minimum installer 5.0, compressed-source/no-elevation policy intent."
+      },
+      "zh-CN": {
+        "summary": "MSI 摘要类型描述。",
+        "details": "x64 英语，最低 Installer 5.0，压缩源与无提权策略意图。"
+      }
+    },
+    {
+      "id": "wang-pc-installer-msi::class:MsiPlan",
+      "en": {
+        "summary": "Checked authoring data and actual CAB bytes.",
+        "details": "Not immutable authority; DatabaseSupported false. No real MSI, publish, sign or install."
+      },
+      "zh-CN": {
+        "summary": "已检查计划及真实 CAB 字节。",
+        "details": "非不可变授权；DatabaseSupported 为 false。不生成 MSI、发布、签名或安装。"
+      }
+    },
+    {
+      "id": "wang-pc-installer-msi::class:NativeOutcome",
+      "en": {
+        "summary": "Raw observed installer status classification.",
+        "details": "No execution/reboot dispatch."
+      },
+      "zh-CN": {
+        "summary": "已观察原始安装状态分类。",
+        "details": "不执行或触发重启。"
+      }
+    },
+    {
+      "id": "wang-pc-installer-msi::function:ClassifyNativeOutcome",
+      "en": {
+        "summary": "Classify observed 0, 3010, and 1641.",
+        "details": "Retain exact raw code; distinguish reboot required and initiated; others fail."
+      },
+      "zh-CN": {
+        "summary": "分类已观察的 0、3010、1641。",
+        "details": "保留原始返回值，区分需要重启和已发起；其它失败。"
+      }
+    },
+    {
+      "id": "wang-pc-installer-msi::function:BuildPlan",
+      "en": {
+        "summary": "Validate bounded per-user x64 authoring rows and produce CAB.",
+        "details": "1–64 files, 4 MiB total, reject invalid names/GUIDs/versions/collisions. Failure produces no partial rows/CAB; no Windows operations."
+      },
+      "zh-CN": {
+        "summary": "校验有界当前用户 x64 计划并生成 CAB。",
+        "details": "1–64 个文件，总量 4 MiB；拒绝非法名称/GUID/版本/冲突。失败不返回部分行或 CAB，不执行 Windows 操作。"
+      }
+    }
+  ]
+}
