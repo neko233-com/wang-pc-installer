@@ -33,3 +33,14 @@ Ed提供者核心495e8e7f。真实合成AOT应用296752字节，可重复构造�
 实际Mac arm64冷消费在空PATH运行全部签名及标识正反例并输出与已只读挂载直源码
 镜像逐字节一致，不重复挂载或执行/安装。锁定API8项/6双语审阅与直接源码一致，
 确定性Check通过。
+
+### 独立开发者临时启动证明
+
+另经明确授权，精确已知无害合成marker fixture：公开签名文件、key ID、既有镜像与Mach-O
+摘要固定，独立OpenSSL验证六份公开签名，OS三段CRC/master再次有效；只读挂载自有镜像，
+精确复制三个声明载荷及权限到新的私有临时.app，不覆盖，独立解析五键plist，精确卸载后
+直接调用复制后的唯一marker入口，空PATH/自有HOME/cwd、3秒限时，exit0且stdout精确
+wang-signed-dmg-synthetic-marker换行、stderr空。原镜像/Mach-O不变、临时目录清理。
+无LaunchServices/open、系统登记、安装、真实用户应用/密钥或OS签名/公证。
+前面挂载验证均未启动；本次是独立开发fixture实际执行，不是托管安装生命周期。
+脚本固定哈希、显式--execute-known-marker，拒绝任意文件身份，独立维护者工具非默认依赖。

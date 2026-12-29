@@ -132,3 +132,32 @@ to already independently mounted direct-source image; no duplicate mount,
 no app execution or install. Deterministic locked API Check 8 entries/6
 curated exact direct-source entries, provenance inventory SHA256
 `6155f7ecfcf5edba84756957099fdd043ea5c8ce2e11f11981a3d1cca82488fe`.
+
+### Explicit developer temporary launch (separate from package mount proof)
+
+With separately authorized exact known benign synthetic fixture only,
+`integration/RunSignedDeveloperFixture.py` verified pinned public fixture
+JSON SHA256 `46907b86369c64231fb4289d04a472c97401c5d6f1b09b4c9b801ee9391791b5`,
+public test key ID
+`51162aa259da72998bf87d89bf2e2f491f964e5f5c409c3f890745882e3e3850`,
+all six independent public Ed25519 signatures, exact prior image
+`0bc17f5600383d5f027425fd6b91c603d762e8a3c17159a3044b07b1ce49d788`
+and exact actual benign Mach-O
+`b477180f8324d6e0dbbcd3a4b3b4a661cfc171560e090aa7cd87a2d890e54562`.
+Actual independent hdiutil verified all three CRC regions/master again,
+read-only mounted owned exact image, compared the three declared payload
+bytes/modes, copied only those files into a fresh private temporary app
+directory (new-only writes), independently parsed exact five Info.plist
+keys/identity, detached the exact returned device. Then directly invoked
+only exact copied marker entry in own temporary cwd/HOME with empty PATH,
+3s timeout, exit0, stdout exactly `wang-signed-dmg-synthetic-marker\n`
+and empty stderr. Original image and executable hashes unchanged, developer
+temp removed. No LaunchServices/open, system registration, install,
+shortcuts, user app, user keys or OS signing/notarization.
+Prior mount-only gates intentionally never launched an app; this is
+separately scoped actual developer fixture execution, **not a managed
+installation/update/repair/uninstall or OS trust assessment**. The maintainer
+script pins all identities, refuses arbitrary images/binaries, requires
+explicit `--execute-known-marker` and stock0 environment. Independent OS
+tools/explicit OpenSSL3 are fixture validation only, not default build
+dependencies.

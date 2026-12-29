@@ -29,3 +29,5 @@ description: Build and inspect bounded Windows/macOS installer manifests and pur
 - Signed generation dry-run inside trust: actual candidate signature, independently protected expected receipt/anchor, current floor exactly release for changed activation, immutable complete stage/verify/protected active CAS intent, exact ownership uninstall, no implicit rollback. No actual execution or protected CAS; require combined authority/recoverable inactive state before floor advance could leave old below-floor active receipt.
 
 - StageOnly verifies current signed candidate before irreversible floor, PrepareActivationIntent rechecks prior/target signatures and exact proposal, AssessActivationRecovery pure independently protected state classification, explicit inactive new intent, never replay/launch; physical stage always reverify. No actual protected store/commit.
+
+- Separate marker-only signed DMG maintainer developer launch exact known synthetic hashes, readonly mount/verify/copy/detach then direct benign marker once, actual exit0/cleanup. No arbitrary app, registration or managed install. Explicit authorization required.

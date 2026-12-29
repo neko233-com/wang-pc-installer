@@ -17,3 +17,5 @@ description: Create bounded macOS arm64 AOT DMG from exact independently signed 
 <!-- /wang-cwang-policy:v2 -->
 
 - Exact cold source8bc789c7: four same-repo typed v3 rows, unchanged lock `ccbb823bf240beae024cba46948f76223424b56fbe1209a6f76deedc2a38fbfa`, strict12/376/65, actual Mac arm64 empty PATH cold native all positive/negative and byte-identical image to independently mounted direct-source receipt, API8/6 exact deterministic locked projection. No duplicate mount/execution/install.
+
+- Separate explicitly authorized developer marker-only fixture: RunSignedDeveloperFixture.py pins exact public JSON/key/image/Mach-O hashes, independently reverifies signatures and read-only mount, exact three-file new-only copy to fresh owned temp, detaches, directly runs only known marker with empty PATH/owned HOME/3s, actual exit0/expected stdout, temp removed. No arbitrary app, LaunchServices, registration, install or OS signature. Requires explicit --execute-known-marker; never run on a user app.
