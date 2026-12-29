@@ -39,3 +39,8 @@ v1/v2/下限签名，参数乱序/非法/重复/错误摘要/缺失文件/软链
 运行依赖。外部Git允许获取/校验精确依赖，禁止隐藏外部编译器回退。
 
 可选同目录sh/PS1/CMD包装仅调用精确兄弟原生可执行并传参/退出码，无权限/提供者切换；Mac真实空格路径sh help+有效签名暂存2/2、输入树不变，sh语法与PS1解析通过；CMD静态，未宣称Windows包装实际执行。直接使用二进制无需shell。
+
+精确公开源码258cce7具名冷消费preview、根installer及trust同提交v3三条，lock ac9aaa35不变
+（完整哈希见英文）。普通入口import preview后调用PreviewCommand，显式stock0严格8/263/49，
+干净HOME与仅Git包校验PATH构造Mac arm64原生，实际冷二进制空PATH/自有HOME运行外部38/38，
+每次调用输入树不变，无动作/保护权威。锁定API2/2与直接条目一致及确定性Check。

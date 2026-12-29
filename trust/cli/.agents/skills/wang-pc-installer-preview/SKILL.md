@@ -17,3 +17,5 @@ description: Run bounded read-only signed installer stage/generation/activation 
 <!-- /wang-cwang-policy:v2 -->
 
 - Optional same-directory sh/PS1/CMD wrappers call exact sibling preview binary only. Actual Mac wrapper space-path help+signed stage2/2 unchanged inputs, sh/PS1 syntax verified; no Windows wrapper execution claim. No mandatory shell.
+
+- Exact cold source258cce7: same-repo installer+trust+preview three typed v3 rows, unchanged lock ac9aaa35, ordinary wrapper import preview and call PreviewCommand, strict8/263/49, actual Mac stock0 cold binary70dc9134 exact external38/38 no-write, API2/2 locked exact d6016835. No managed action or authority.

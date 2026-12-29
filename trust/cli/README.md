@@ -135,3 +135,19 @@ installer PLAN for unsupported actual lifecycle, no real protected store.
 [中文](README-CN.md) | [English API](docs/api/en/index.html) | [中文 API](docs/api/zh-CN/index.html)
 
 Optional sibling wrappers in scripts/ (sh, PowerShell, CMD) call only the exact reviewed executable in their directory, preserve arguments/exit code, no implicit provider or privilege changes. Actual Mac sh wrapper in an owned path with spaces, SHA 9bd97f8042a71083965c8aa88c0cd6a4127f74412090d57e89fb6d5a4c487d91, sibling exact native hash, help+valid signed stage smoke2/2 and unchanged input tree. sh syntax and actual PS1 parser PASS; CMD static and Windows wrapper execution not claimed. No shell required when using binary.
+
+### Actual cold typed consumer
+
+Public source 258cce7c0090bc4d2c5d6cfb70e81fb4e75e7008: fresh named preview
+child acquisition selected exact same-commit installer/trust/preview (3
+typed v3 rows), lock unchanged SHA256
+ac9aaa357c190c093fe46ade8946997c5584dc74a878f26250d00f4c42c8292b.
+Ordinary owner entry imports preview and calls its PreviewCommand with
+Os.Args; explicit stock0 strict8/263/49, clean HOME and Git-only PATH for
+package custody, actual Mac arm64 cold Mach-O SHA256
+70dc91348d195d7bd39e8c7531da53ad634aece6f2cfbda16c562418cab4f91c.
+Actual external JSON harness38/38 with empty PATH/owned HOME and unchanged
+all per-invocation input snapshots, same pure preview/blocked behavior.
+Locked API 2/2 exact direct entries, deterministic Check provenance
+inventory SHA256 d60168358349cfe6fdb13ab51a5a0dafad7167abbbaf28ee1a2febc4bf7f5f35.
+No managed action, user store, actual installation or protected authority.
