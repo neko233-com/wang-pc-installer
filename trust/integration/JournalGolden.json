@@ -1,0 +1,64 @@
+{
+  "format": "wang-synthetic-trust-journal/1",
+  "oldKey": "af37d57d3cd0d7c4227c1c5c6ab4d553d0bceda01ab706446cadd6757c6064ce",
+  "newKey": "17e4af2d07ae9d398f2662395a2015c668df2f84b915559c9e22db697ff45551",
+  "oldKeyId": "63232c50adda9be616197bdc16996a8130078ba3c20817aafcbac53d79b1c575",
+  "newKeyId": "5b32137b8fa6a490f72b4809e93244102ced5ad08f86c64eb960bf12c2752626",
+  "genesisPolicy": "wang-pc-installer-trust/1\norg.example.fixture\nmacos-arm64\nuser\nAOT\n1.0.0\n7\naf37d57d3cd0d7c4227c1c5c6ab4d553d0bceda01ab706446cadd6757c6064ce\n63232c50adda9be616197bdc16996a8130078ba3c20817aafcbac53d79b1c575\n0\n",
+  "genesisAnchor": "wang-pc-installer-trust-anchor/1\n7\nb16b3f9197a34a3e7685c4299d8403db59ddb1e94a341f8d71b3f6fcfb40b08b\nca2d9c69bdaad9e81c56e57ac34abf0a4613986ca6eab73220e1f118270b047b\nwang-pc-installer-trust/1\norg.example.fixture\nmacos-arm64\nuser\nAOT\n1.0.0\n7\naf37d57d3cd0d7c4227c1c5c6ab4d553d0bceda01ab706446cadd6757c6064ce\n63232c50adda9be616197bdc16996a8130078ba3c20817aafcbac53d79b1c575\n0\n",
+  "genesisSha256": "d9a7b2e09902a5784136e07cbb927f88f0ff529eee17660a038490e9d8465eac",
+  "steps": {
+    "raise": {
+      "nextPolicy": "wang-pc-installer-trust/1\norg.example.fixture\nmacos-arm64\nuser\nAOT\n1.1.0\n8\naf37d57d3cd0d7c4227c1c5c6ab4d553d0bceda01ab706446cadd6757c6064ce\n63232c50adda9be616197bdc16996a8130078ba3c20817aafcbac53d79b1c575\n0\n",
+      "oldSignature": "f65d8d14606378b5bf23d3bc9453c40bf5281d92a8364e835d4b051a7c9aefb4a613a340f5cfea2868322c529733204aa0eb0a45fcaf351e912e1a22bff44b0d",
+      "newSignature": "",
+      "transcript": "wang-pc-installer-trust-transition/1\ned25519\nd9a7b2e09902a5784136e07cbb927f88f0ff529eee17660a038490e9d8465eac\nwang-pc-installer-trust/1\norg.example.fixture\nmacos-arm64\nuser\nAOT\n1.1.0\n8\naf37d57d3cd0d7c4227c1c5c6ab4d553d0bceda01ab706446cadd6757c6064ce\n63232c50adda9be616197bdc16996a8130078ba3c20817aafcbac53d79b1c575\n0\n",
+      "acceptance": "",
+      "record": "wang-pc-installer-trust-record/1\nd9a7b2e09902a5784136e07cbb927f88f0ff529eee17660a038490e9d8465eac\nf65d8d14606378b5bf23d3bc9453c40bf5281d92a8364e835d4b051a7c9aefb4a613a340f5cfea2868322c529733204aa0eb0a45fcaf351e912e1a22bff44b0d\n\nwang-pc-installer-trust/1\norg.example.fixture\nmacos-arm64\nuser\nAOT\n1.1.0\n8\naf37d57d3cd0d7c4227c1c5c6ab4d553d0bceda01ab706446cadd6757c6064ce\n63232c50adda9be616197bdc16996a8130078ba3c20817aafcbac53d79b1c575\n0\n",
+      "recordSha256": "538073a14faec67b69f733b98eaa4ec26a76b7c995f121e78ebb15c5dd0d3a98",
+      "nextAnchor": "wang-pc-installer-trust-anchor/1\n8\ne58748e01f4f274fae30a5262d32d1abccefb8367165a5d68b58de9cd37e4145\n0bce914dd58636d3f80c2111df3cb1b3ff762cef281334e226445a2867d819a7\nwang-pc-installer-trust/1\norg.example.fixture\nmacos-arm64\nuser\nAOT\n1.1.0\n8\naf37d57d3cd0d7c4227c1c5c6ab4d553d0bceda01ab706446cadd6757c6064ce\n63232c50adda9be616197bdc16996a8130078ba3c20817aafcbac53d79b1c575\n0\n",
+      "nextAnchorSha256": "891f79d71572c8a7601f889ef92108b07a5bfed6aaa543daeacf69b77cfadf56"
+    },
+    "rotate": {
+      "nextPolicy": "wang-pc-installer-trust/1\norg.example.fixture\nmacos-arm64\nuser\nAOT\n1.2.0\n9\n17e4af2d07ae9d398f2662395a2015c668df2f84b915559c9e22db697ff45551\n5b32137b8fa6a490f72b4809e93244102ced5ad08f86c64eb960bf12c2752626\n1\n63232c50adda9be616197bdc16996a8130078ba3c20817aafcbac53d79b1c575\n",
+      "oldSignature": "ce0616b3e3a8776e8bdb439379274dc644549489b772fc26bc58a8b27a45504c359b2e68fbf765d589904dab2d13fb51c79db328762dcc7a54f096516ea16c04",
+      "newSignature": "71277a9806f0602db4f78a835a9c5f48418254179534e30ba608416a238e3467fedd151ed1b13f45649ccd8aa49238eee5f7c4d5c545c9e8c9fcd3f621a84d0f",
+      "transcript": "wang-pc-installer-trust-transition/1\ned25519\n891f79d71572c8a7601f889ef92108b07a5bfed6aaa543daeacf69b77cfadf56\nwang-pc-installer-trust/1\norg.example.fixture\nmacos-arm64\nuser\nAOT\n1.2.0\n9\n17e4af2d07ae9d398f2662395a2015c668df2f84b915559c9e22db697ff45551\n5b32137b8fa6a490f72b4809e93244102ced5ad08f86c64eb960bf12c2752626\n1\n63232c50adda9be616197bdc16996a8130078ba3c20817aafcbac53d79b1c575\n",
+      "acceptance": "wang-pc-installer-trust-acceptance/1\ned25519\n1f8846d6c42fb94afa4528f2918a37f67ccb7dbd1e8ce288e09c5dca0a7eb848\n5b32137b8fa6a490f72b4809e93244102ced5ad08f86c64eb960bf12c2752626\n",
+      "record": "wang-pc-installer-trust-record/1\n891f79d71572c8a7601f889ef92108b07a5bfed6aaa543daeacf69b77cfadf56\nce0616b3e3a8776e8bdb439379274dc644549489b772fc26bc58a8b27a45504c359b2e68fbf765d589904dab2d13fb51c79db328762dcc7a54f096516ea16c04\n71277a9806f0602db4f78a835a9c5f48418254179534e30ba608416a238e3467fedd151ed1b13f45649ccd8aa49238eee5f7c4d5c545c9e8c9fcd3f621a84d0f\nwang-pc-installer-trust/1\norg.example.fixture\nmacos-arm64\nuser\nAOT\n1.2.0\n9\n17e4af2d07ae9d398f2662395a2015c668df2f84b915559c9e22db697ff45551\n5b32137b8fa6a490f72b4809e93244102ced5ad08f86c64eb960bf12c2752626\n1\n63232c50adda9be616197bdc16996a8130078ba3c20817aafcbac53d79b1c575\n",
+      "recordSha256": "5d5f9e849a2d6c577a525296a8f12b8ca437c82591183df55d4622df682199a8",
+      "nextAnchor": "wang-pc-installer-trust-anchor/1\n9\ndda8472a1136f1925953c2b0236299805794bd691984fdc779c6a479295e704f\n714a38e9f986a12d0484ea714cb3a6990a36f4c80d82de1832ffa50b4bb732de\nwang-pc-installer-trust/1\norg.example.fixture\nmacos-arm64\nuser\nAOT\n1.2.0\n9\n17e4af2d07ae9d398f2662395a2015c668df2f84b915559c9e22db697ff45551\n5b32137b8fa6a490f72b4809e93244102ced5ad08f86c64eb960bf12c2752626\n1\n63232c50adda9be616197bdc16996a8130078ba3c20817aafcbac53d79b1c575\n",
+      "nextAnchorSha256": "d7c6ae03ba1dda350117afcc75ab182797e281169441cfc4efce80a46698ed34"
+    },
+    "later": {
+      "nextPolicy": "wang-pc-installer-trust/1\norg.example.fixture\nmacos-arm64\nuser\nAOT\n1.3.0\n10\n17e4af2d07ae9d398f2662395a2015c668df2f84b915559c9e22db697ff45551\n5b32137b8fa6a490f72b4809e93244102ced5ad08f86c64eb960bf12c2752626\n1\n63232c50adda9be616197bdc16996a8130078ba3c20817aafcbac53d79b1c575\n",
+      "oldSignature": "a785c3ce3d6029b880223bec65d3dd3b0427029d592bf55d57d00bb8727561d90d4d51f9b9444c7ae54d82ccb568b57c0362130b8331687051542375d21dae0d",
+      "newSignature": "",
+      "transcript": "wang-pc-installer-trust-transition/1\ned25519\nd7c6ae03ba1dda350117afcc75ab182797e281169441cfc4efce80a46698ed34\nwang-pc-installer-trust/1\norg.example.fixture\nmacos-arm64\nuser\nAOT\n1.3.0\n10\n17e4af2d07ae9d398f2662395a2015c668df2f84b915559c9e22db697ff45551\n5b32137b8fa6a490f72b4809e93244102ced5ad08f86c64eb960bf12c2752626\n1\n63232c50adda9be616197bdc16996a8130078ba3c20817aafcbac53d79b1c575\n",
+      "acceptance": "",
+      "record": "wang-pc-installer-trust-record/1\nd7c6ae03ba1dda350117afcc75ab182797e281169441cfc4efce80a46698ed34\na785c3ce3d6029b880223bec65d3dd3b0427029d592bf55d57d00bb8727561d90d4d51f9b9444c7ae54d82ccb568b57c0362130b8331687051542375d21dae0d\n\nwang-pc-installer-trust/1\norg.example.fixture\nmacos-arm64\nuser\nAOT\n1.3.0\n10\n17e4af2d07ae9d398f2662395a2015c668df2f84b915559c9e22db697ff45551\n5b32137b8fa6a490f72b4809e93244102ced5ad08f86c64eb960bf12c2752626\n1\n63232c50adda9be616197bdc16996a8130078ba3c20817aafcbac53d79b1c575\n",
+      "recordSha256": "b4327edd90671611ae935d88b996cdb7f991f82a212d3db0022ad98eaed0e224",
+      "nextAnchor": "wang-pc-installer-trust-anchor/1\n10\nd926dca19da1e948a266e0e28a58ac8414f245155e7bf884c48da06b5187d85d\n5693b07b5dfb11d69cb02742d7aac1575f6965b65881e8463bb9ebbe5aeabe22\nwang-pc-installer-trust/1\norg.example.fixture\nmacos-arm64\nuser\nAOT\n1.3.0\n10\n17e4af2d07ae9d398f2662395a2015c668df2f84b915559c9e22db697ff45551\n5b32137b8fa6a490f72b4809e93244102ced5ad08f86c64eb960bf12c2752626\n1\n63232c50adda9be616197bdc16996a8130078ba3c20817aafcbac53d79b1c575\n",
+      "nextAnchorSha256": "5768d65f7262b4ec471476ff6de10799a8cc7ebb0b2a892a5912d2c2de2ab62b"
+    },
+    "fork": {
+      "nextPolicy": "wang-pc-installer-trust/1\norg.example.fixture\nmacos-arm64\nuser\nAOT\n2.0.0\n8\naf37d57d3cd0d7c4227c1c5c6ab4d553d0bceda01ab706446cadd6757c6064ce\n63232c50adda9be616197bdc16996a8130078ba3c20817aafcbac53d79b1c575\n0\n",
+      "oldSignature": "ca3f2af402bdd7f2cdcfe89ba587a5084c5455c505ba85441ba43a0be237d4f8e459246466b6111a13cbe1d64c5c6968a2f8170d71a51e2ef43917fa2a5c3c0e",
+      "newSignature": "",
+      "transcript": "wang-pc-installer-trust-transition/1\ned25519\nd9a7b2e09902a5784136e07cbb927f88f0ff529eee17660a038490e9d8465eac\nwang-pc-installer-trust/1\norg.example.fixture\nmacos-arm64\nuser\nAOT\n2.0.0\n8\naf37d57d3cd0d7c4227c1c5c6ab4d553d0bceda01ab706446cadd6757c6064ce\n63232c50adda9be616197bdc16996a8130078ba3c20817aafcbac53d79b1c575\n0\n",
+      "acceptance": "",
+      "record": "wang-pc-installer-trust-record/1\nd9a7b2e09902a5784136e07cbb927f88f0ff529eee17660a038490e9d8465eac\nca3f2af402bdd7f2cdcfe89ba587a5084c5455c505ba85441ba43a0be237d4f8e459246466b6111a13cbe1d64c5c6968a2f8170d71a51e2ef43917fa2a5c3c0e\n\nwang-pc-installer-trust/1\norg.example.fixture\nmacos-arm64\nuser\nAOT\n2.0.0\n8\naf37d57d3cd0d7c4227c1c5c6ab4d553d0bceda01ab706446cadd6757c6064ce\n63232c50adda9be616197bdc16996a8130078ba3c20817aafcbac53d79b1c575\n0\n",
+      "recordSha256": "1607d3d81649b41a8318a8752ea76be5870533ee44cf582b6cf312445d620cbf",
+      "nextAnchor": "wang-pc-installer-trust-anchor/1\n8\nc979d6a08cd82a87345f017c0082d6091e90d123b22bea12496988c685b9f164\ne8546134d9247a30a041d832336aef5c9d2471883ae166c0be091b315c32d810\nwang-pc-installer-trust/1\norg.example.fixture\nmacos-arm64\nuser\nAOT\n2.0.0\n8\naf37d57d3cd0d7c4227c1c5c6ab4d553d0bceda01ab706446cadd6757c6064ce\n63232c50adda9be616197bdc16996a8130078ba3c20817aafcbac53d79b1c575\n0\n",
+      "nextAnchorSha256": "40be6d02c2d17fb511d7331b7fc93cb4f18aa65817a70200b1c286e18a83e806"
+    }
+  },
+  "badPolicies": {
+    "floor": "wang-pc-installer-trust/1\norg.example.fixture\nmacos-arm64\nuser\nAOT\n1.0.0\n10\n17e4af2d07ae9d398f2662395a2015c668df2f84b915559c9e22db697ff45551\n5b32137b8fa6a490f72b4809e93244102ced5ad08f86c64eb960bf12c2752626\n1\n63232c50adda9be616197bdc16996a8130078ba3c20817aafcbac53d79b1c575\n",
+    "revocation": "wang-pc-installer-trust/1\norg.example.fixture\nmacos-arm64\nuser\nAOT\n1.3.0\n10\n17e4af2d07ae9d398f2662395a2015c668df2f84b915559c9e22db697ff45551\n5b32137b8fa6a490f72b4809e93244102ced5ad08f86c64eb960bf12c2752626\n0\n",
+    "skip": "wang-pc-installer-trust/1\norg.example.fixture\nmacos-arm64\nuser\nAOT\n1.3.0\n11\n17e4af2d07ae9d398f2662395a2015c668df2f84b915559c9e22db697ff45551\n5b32137b8fa6a490f72b4809e93244102ced5ad08f86c64eb960bf12c2752626\n1\n63232c50adda9be616197bdc16996a8130078ba3c20817aafcbac53d79b1c575\n",
+    "audience": "wang-pc-installer-trust/1\norg.example.fixture\nwindows-x64\nuser\nAOT\n1.3.0\n10\n17e4af2d07ae9d398f2662395a2015c668df2f84b915559c9e22db697ff45551\n5b32137b8fa6a490f72b4809e93244102ced5ad08f86c64eb960bf12c2752626\n1\n63232c50adda9be616197bdc16996a8130078ba3c20817aafcbac53d79b1c575\n",
+    "unrevokedRotation": "wang-pc-installer-trust/1\norg.example.fixture\nmacos-arm64\nuser\nAOT\n1.2.0\n9\n17e4af2d07ae9d398f2662395a2015c668df2f84b915559c9e22db697ff45551\n5b32137b8fa6a490f72b4809e93244102ced5ad08f86c64eb960bf12c2752626\n0\n",
+    "activeRevoked": "wang-pc-installer-trust/1\norg.example.fixture\nmacos-arm64\nuser\nAOT\n1.3.0\n10\n17e4af2d07ae9d398f2662395a2015c668df2f84b915559c9e22db697ff45551\n5b32137b8fa6a490f72b4809e93244102ced5ad08f86c64eb960bf12c2752626\n2\n5b32137b8fa6a490f72b4809e93244102ced5ad08f86c64eb960bf12c2752626\n63232c50adda9be616197bdc16996a8130078ba3c20817aafcbac53d79b1c575\n"
+  }
+}

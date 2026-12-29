@@ -53,3 +53,95 @@ pub fn VerifyManifestSignature(manifest:installer.Manifest,policy:PublisherTrust
     if(!Result.UnwrapOr(result,false)){return rejection("signature_mismatch","rejected",m,p,r,k,envelope.TranscriptSha256);}
     return new ManifestVerification{Verified:true,Error:"",Status:"verified",ManifestSha256:m,PolicySha256:p,PolicyRevision:r,KeyId:k,TranscriptSha256:envelope.TranscriptSha256,ExecutionSupported:false};
 }
+
+// Signed append-only publisher policy history. Canonical anchors are integrity
+// descriptions only; their authority MUST be provisioned/protected independently.
+pub class TrustAnchor { readonly Ok:bool; readonly Error:string; readonly Revision:int64; readonly PolicyCanonical:string; readonly PolicySha256:string; readonly HeadSha256:string; readonly Canonical:string; readonly Sha256:string; }
+pub class TransitionTranscript { readonly Ok:bool; readonly Error:string; readonly PriorAnchorSha256:string; readonly NextPolicySha256:string; readonly Rotation:bool; readonly OldAuthorityMessage:string; readonly NewAuthorityMessage:string; readonly TranscriptSha256:string; }
+pub class JournalAdvance { readonly Ok:bool; readonly Error:string; readonly ExpectedAnchorSha256:string; readonly RecordCanonical:string; readonly RecordSha256:string; readonly RecordName:string; readonly NextAnchorCanonical:string; readonly NextAnchorSha256:string; readonly ProtectedCommitSupported:bool; }
+pub class JournalVerification { readonly Ok:bool; readonly Error:string; readonly Count:int32; readonly AnchorSha256:string; readonly VerifiedRelativeToProtectedAnchor:bool; readonly ProtectedCommitSupported:bool; }
+class ParsedTransition { readonly Ok:bool; readonly Error:string; readonly PriorAnchorSha256:string; readonly OldSignatureHex:string; readonly NewSignatureHex:string; readonly NextPolicyCanonical:string; }
+const MaximumJournalRecord:int32=9000;
+const MaximumJournalEntries:int32=64;
+const MaximumJournalBytes:int32=524288;
+fn activeKey(p:PublisherTrustPolicy)->bool{if(!p.Ok){return false;}for i in 0..p.RevokedKeyIds.Len(){if(p.RevokedKeyIds.Get(i)==p.KeyId){return false;}}return true;}
+fn anchorError(code:string)->TrustAnchor{return new TrustAnchor{Ok:false,Error:code,Revision:0,PolicyCanonical:"",PolicySha256:"",HeadSha256:"",Canonical:"",Sha256:""};}
+fn anchorFor(policy:string,head:string)->TrustAnchor{
+    const p=ParsePublisherTrustPolicy(policy);if(!activeKey(p)||!hex(head,64)){return anchorError("anchor_shape");}
+    const canonical="wang-pc-installer-trust-anchor/1\n"+ToString(p.Revision)+"\n"+p.Sha256+"\n"+head+"\n"+p.Canonical;
+    return new TrustAnchor{Ok:true,Error:"",Revision:p.Revision,PolicyCanonical:p.Canonical,PolicySha256:p.Sha256,HeadSha256:head,Canonical:canonical,Sha256:Crypto.Sha256(canonical)};
+}
+// Caller independently authorizes the initial policy. Never trust a genesis
+// merely because an untrusted local file contains it.
+pub fn BuildTrustGenesis(provisionedPolicy:string)->TrustAnchor{
+    const p=ParsePublisherTrustPolicy(provisionedPolicy);if(!activeKey(p)){return anchorError("genesis_policy");}
+    return anchorFor(p.Canonical,Crypto.Sha256("wang-pc-installer-trust-genesis/1\n"+p.Canonical));
+}
+fn tailLines(lines:[string],first:int32)->string{var text="";for i in first..lines.Len(){if(i>first){text+="\n";}text+=lines.Get(i);}return text;}
+pub fn ParseTrustAnchor(canonical:string)->TrustAnchor{
+    if(canonical.Len()<1||canonical.Len()>9000){return anchorError("anchor_size");}
+    const lines=canonical.Split("\n");if(lines.Len()<15||lines.Get(0)!="wang-pc-installer-trust-anchor/1"){return anchorError("anchor_header");}
+    const a=anchorFor(tailLines(lines,4),lines.Get(3));if(!a.Ok||a.Canonical!=canonical){return anchorError("anchor_noncanonical");}return a;
+}
+fn transcriptError(code:string)->TransitionTranscript{return new TransitionTranscript{Ok:false,Error:code,PriorAnchorSha256:"",NextPolicySha256:"",Rotation:false,OldAuthorityMessage:"",NewAuthorityMessage:"",TranscriptSha256:""};}
+fn hasRevoked(p:PublisherTrustPolicy,keyId:string)->bool{for i in 0..p.RevokedKeyIds.Len(){if(p.RevokedKeyIds.Get(i)==keyId){return true;}}return false;}
+// Strict single-step revision and non-decreasing floor, never un-revoke.
+// Rotation requires old key authorized, new key active, old key revoked in
+// successor and separate new-key proof of possession over the exact transcript.
+pub fn PrepareTrustTransition(priorAnchor:string,nextPolicy:string)->TransitionTranscript{
+    const a=ParseTrustAnchor(priorAnchor);const next=ParsePublisherTrustPolicy(nextPolicy);if(!a.Ok||!activeKey(next)){return transcriptError("transition_shape");}
+    const prev=ParsePublisherTrustPolicy(a.PolicyCanonical);
+    if(!activeKey(prev)||a.Revision==9223372036854775807||next.Revision!=a.Revision+1){return transcriptError("revision_not_next");}
+    if(prev.ProductId!=next.ProductId||prev.Target!=next.Target||prev.Scope!=next.Scope||prev.ArtifactKind!=next.ArtifactKind){return transcriptError("audience_change");}
+    if(installer.CompareVersions(next.MinimumVersion,prev.MinimumVersion)<0){return transcriptError("floor_rollback");}
+    for i in 0..prev.RevokedKeyIds.Len(){if(!hasRevoked(next,prev.RevokedKeyIds.Get(i))){return transcriptError("revocation_rollback");}}
+    const rotation=next.KeyId!=prev.KeyId;if(rotation&&!hasRevoked(next,prev.KeyId)){return transcriptError("retired_key_not_revoked");}
+    const message="wang-pc-installer-trust-transition/1\ned25519\n"+a.Sha256+"\n"+next.Canonical;
+    const digest=Crypto.Sha256(message);var acceptance="";if(rotation){acceptance="wang-pc-installer-trust-acceptance/1\ned25519\n"+digest+"\n"+next.KeyId+"\n";}
+    return new TransitionTranscript{Ok:true,Error:"",PriorAnchorSha256:a.Sha256,NextPolicySha256:next.Sha256,Rotation:rotation,OldAuthorityMessage:message,NewAuthorityMessage:acceptance,TranscriptSha256:digest};
+}
+fn parsedError(code:string)->ParsedTransition{return new ParsedTransition{Ok:false,Error:code,PriorAnchorSha256:"",OldSignatureHex:"",NewSignatureHex:"",NextPolicyCanonical:""};}
+fn parseRecord(canonical:string)->ParsedTransition{
+    if(canonical.Len()<1||canonical.Len()>MaximumJournalRecord){return parsedError("record_size");}const l=canonical.Split("\n");if(l.Len()<15||l.Get(0)!="wang-pc-installer-trust-record/1"||!hex(l.Get(1),64)||!hex(l.Get(2),128)||(l.Get(3)!=""&&!hex(l.Get(3),128))){return parsedError("record_shape");}
+    const next=ParsePublisherTrustPolicy(tailLines(l,4));if(!next.Ok){return parsedError("next_policy_shape");}
+    const rebuilt="wang-pc-installer-trust-record/1\n"+l.Get(1)+"\n"+l.Get(2)+"\n"+l.Get(3)+"\n"+next.Canonical;if(rebuilt!=canonical){return parsedError("record_noncanonical");}
+    return new ParsedTransition{Ok:true,Error:"",PriorAnchorSha256:l.Get(1),OldSignatureHex:l.Get(2),NewSignatureHex:l.Get(3),NextPolicyCanonical:next.Canonical};
+}
+fn advanceError(code:string)->JournalAdvance{return new JournalAdvance{Ok:false,Error:code,ExpectedAnchorSha256:"",RecordCanonical:"",RecordSha256:"",RecordName:"",NextAnchorCanonical:"",NextAnchorSha256:"",ProtectedCommitSupported:false};}
+fn verifyTransitionSignature(key:string,message:string,sig:string)->string{
+    const result=Crypto.VerifyEd25519(Crypto.HexDecodeBytes(key),message.AsBytes(),Crypto.HexDecodeBytes(sig));if(!Result.IsOk(result)){return "verifier_unavailable";}if(!Result.UnwrapOr(result,false)){return "signature_mismatch";}return "";
+}
+// Pure signed transition admission; never commits the independently protected
+// anchor. The returned filename is a deterministic single revision cache slot,
+// not a safe path or persistence authority. Durable anchor CAS is unsupported.
+pub fn AdvanceTrustJournal(priorAnchor:string,recordCanonical:string)->JournalAdvance{
+    const a=ParseTrustAnchor(priorAnchor);const r=parseRecord(recordCanonical);if(!a.Ok||!r.Ok){return advanceError("anchor_or_record_shape");}
+    if(r.PriorAnchorSha256!=a.Sha256){return advanceError("predecessor_mismatch");}
+    const t=PrepareTrustTransition(a.Canonical,r.NextPolicyCanonical);if(!t.Ok){return advanceError(t.Error);}
+    if((t.Rotation&&r.NewSignatureHex=="")||(!t.Rotation&&r.NewSignatureHex!="")){return advanceError("acceptance_shape");}
+    const prev=ParsePublisherTrustPolicy(a.PolicyCanonical);const next=ParsePublisherTrustPolicy(r.NextPolicyCanonical);
+    const first=verifyTransitionSignature(prev.PublicKeyHex,t.OldAuthorityMessage,r.OldSignatureHex);if(first!=""){return advanceError("old_"+first);}
+    if(t.Rotation){const second=verifyTransitionSignature(next.PublicKeyHex,t.NewAuthorityMessage,r.NewSignatureHex);if(second!=""){return advanceError("new_"+second);}}
+    const recordSha=Crypto.Sha256(recordCanonical);const head=Crypto.Sha256("wang-pc-installer-trust-head/1\n"+a.HeadSha256+"\n"+recordSha+"\n");
+    const candidate=anchorFor(next.Canonical,head);if(!candidate.Ok){return advanceError("candidate_anchor");}
+    return new JournalAdvance{Ok:true,Error:"",ExpectedAnchorSha256:a.Sha256,RecordCanonical:recordCanonical,RecordSha256:recordSha,RecordName:"transition-"+ToString(candidate.Revision)+".record",NextAnchorCanonical:candidate.Canonical,NextAnchorSha256:candidate.Sha256,ProtectedCommitSupported:false};
+}
+pub fn BuildTrustRecord(priorAnchor:string,nextPolicy:string,oldSignatureHex:string,newSignatureHex:string)->JournalAdvance{
+    const a=ParseTrustAnchor(priorAnchor);if(!a.Ok){return advanceError("anchor_shape");}
+    if(nextPolicy.Len()>MaximumPolicyBytes||!hex(oldSignatureHex,128)||(newSignatureHex!=""&&!hex(newSignatureHex,128))){return advanceError("record_shape");}
+    const canonical="wang-pc-installer-trust-record/1\n"+a.Sha256+"\n"+oldSignatureHex+"\n"+newSignatureHex+"\n"+nextPolicy;
+    return AdvanceTrustJournal(a.Canonical,canonical);
+}
+fn journalError(code:string)->JournalVerification{return new JournalVerification{Ok:false,Error:code,Count:0,AnchorSha256:"",VerifiedRelativeToProtectedAnchor:false,ProtectedCommitSupported:false};}
+// Reconstruct bounded journal from independently provisioned checkpoint and
+// compare to independently protected expected final anchor. A journal alone
+// cannot detect privileged rollback/truncation if the expected anchor is rolled
+// back too. This verifier has no protected store or persistence side effect.
+pub fn VerifyTrustJournal(provisionedAnchor:string,records:List<string>,protectedExpectedFinalAnchor:string)->JournalVerification{
+    const genesis=ParseTrustAnchor(provisionedAnchor);const expected=ParseTrustAnchor(protectedExpectedFinalAnchor);
+    if(!genesis.Ok||!expected.Ok||records.Len()>MaximumJournalEntries||expected.Revision<genesis.Revision){return journalError("journal_scope");}
+    var total:int32=0;var current=genesis.Canonical;var digest=genesis.Sha256;
+    for i in 0..records.Len(){const record=records.Get(i);if(record.Len()>MaximumJournalRecord||record.Len()>MaximumJournalBytes-total){return journalError("journal_limit");}total+=record.Len();const step=AdvanceTrustJournal(current,record);if(!step.Ok){return journalError(step.Error);}current=step.NextAnchorCanonical;digest=step.NextAnchorSha256;}
+    if(digest!=expected.Sha256||current!=expected.Canonical){return journalError("protected_anchor_mismatch");}
+    return new JournalVerification{Ok:true,Error:"",Count:records.Len(),AnchorSha256:digest,VerifiedRelativeToProtectedAnchor:true,ProtectedCommitSupported:false};
+}

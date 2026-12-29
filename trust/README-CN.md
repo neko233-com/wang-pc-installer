@@ -32,3 +32,24 @@ Mac arm64后续：原精确冷根+trust源码922d638、lock c5f21498不变，公
 运行时空PATH验证相同独立签名与所有反例，ExecutionSupported=false。精确compiler/Mach-O
 见英文。此合成清单受众是Windows x64而执行宿主Mac arm64，不代表Windows执行或Mac安装。
 Mac x64/Windows安装器信任验收独立，无签名/写信任库/实际安装。
+
+## 签名信任日志及独立保护锚边界
+
+BuildTrustGenesis / ParseTrustAnchor 仅构造规范完整性检查点，初始策略与当前期望锚必须
+由调用者独立授权/保护，候选清单、本地日志或自造锚不提供信任。PrepareTrustTransition
+严格相同受众、版本+1、最低版本不降低、撤销超集，轮换必须撤销旧key、新key活动且独立
+签署接受正文（绑定旧授权正文摘要及新key ID）。非轮换禁止额外接受签名。
+BuildTrustRecord / AdvanceTrustJournal 真实Ed验证旧授权及新key接受、精确前锚，
+输出规范记录、哈希、单一版本缓存文件名、CAS预期旧锚摘要及候选新锚。
+ProtectedCommitSupported始终false，不持久写保护锚。VerifyTrustJournal 在<=64条/
+512KiB、每条<=9000字节内复验链且完全匹配独立保护期望锚，拒绝重放、有效签名分叉、
+截断/错序、回滚。VerifiedRelativeToProtectedAnchor仅证明匹配调用者提供的独立锚，
+不证明其存储已保护；特权攻击同时回滚日志和期望锚无法由本地日志识别。
+无OS密钥库/可信单调计数/持久CAS、掉电保证、目录祖先防护或多文件原子提交。
+
+独立合成新旧私钥已删，五份公开签名真实独立验证，实际stock0 VM/WBC各2/2，
+严格正反链、轮换、新旧签名、降版本、撤销、受众、分叉/重放/截断等。
+Mac arm64实际原生严格7/238/42及空PATH/干净HOME，独立0700临时目录435字节0600
+缓存记录仅新建，竞争有效签名分叉同版本AlreadyExists、原字节不变，实际同一受检
+私有描述符读取及链/反例验证。精确哈希见英文。仅缓存证明，不是实际保护锚持久CAS、
+掉电/祖先稳定、安全存储或安装。默认不需要OpenSSL等外部工具，维护者公开测试可选。

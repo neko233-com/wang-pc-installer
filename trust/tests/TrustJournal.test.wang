@@ -1,0 +1,26 @@
+import "../src/Lib.wang" as trust;
+import "../integration/JournalGolden.wang" as g;
+@Test
+fn IndependentSignedJournalAndRotation(){
+    const a=trust.BuildTrustGenesis(g.GenesisPolicy);Assert(a.Ok&&a.Canonical==g.GenesisAnchor&&a.Sha256==g.GenesisSha256);
+    const t=trust.PrepareTrustTransition(a.Canonical,g.RaiseNextPolicy);Assert(t.Ok&&!t.Rotation&&t.OldAuthorityMessage==g.RaiseTranscript&&t.NewAuthorityMessage=="");
+    const first=trust.BuildTrustRecord(a.Canonical,g.RaiseNextPolicy,g.RaiseOldSignature,"");Assert(first.Ok&&first.RecordCanonical==g.RaiseRecord&&first.RecordSha256==g.RaiseRecordSha256&&first.NextAnchorCanonical==g.RaiseNextAnchor&&first.NextAnchorSha256==g.RaiseNextAnchorSha256&&!first.ProtectedCommitSupported&&first.ExpectedAnchorSha256==a.Sha256&&first.RecordName=="transition-8.record");
+    const t2=trust.PrepareTrustTransition(first.NextAnchorCanonical,g.RotateNextPolicy);Assert(t2.Ok&&t2.Rotation&&t2.OldAuthorityMessage==g.RotateTranscript&&t2.NewAuthorityMessage==g.RotateAcceptance);
+    const second=trust.AdvanceTrustJournal(first.NextAnchorCanonical,g.RotateRecord);Assert(second.Ok&&second.NextAnchorCanonical==g.RotateNextAnchor&&second.NextAnchorSha256==g.RotateNextAnchorSha256);
+    const third=trust.AdvanceTrustJournal(second.NextAnchorCanonical,g.LaterRecord);Assert(third.Ok&&third.NextAnchorCanonical==g.LaterNextAnchor&&third.NextAnchorSha256==g.LaterNextAnchorSha256);
+    const rows:List<string> = List.New();rows.Push(g.RaiseRecord);rows.Push(g.RotateRecord);rows.Push(g.LaterRecord);
+    const verified=trust.VerifyTrustJournal(g.GenesisAnchor,rows,g.LaterNextAnchor);Assert(verified.Ok&&verified.Count==3&&verified.VerifiedRelativeToProtectedAnchor&&!verified.ProtectedCommitSupported&&verified.AnchorSha256==g.LaterNextAnchorSha256);
+}
+@Test
+fn RejectForkRollbackAndInvalidAuthority(){
+    const prior=g.RotateNextAnchor;AssertEq(trust.PrepareTrustTransition(prior,g.BadFloor).Error,"floor_rollback");AssertEq(trust.PrepareTrustTransition(prior,g.BadRevocation).Error,"revocation_rollback");AssertEq(trust.PrepareTrustTransition(prior,g.BadSkip).Error,"revision_not_next");AssertEq(trust.PrepareTrustTransition(prior,g.BadAudience).Error,"audience_change");Assert(!trust.PrepareTrustTransition(prior,g.BadActiveRevoked).Ok);AssertEq(trust.PrepareTrustTransition(g.RaiseNextAnchor,g.BadUnrevokedRotation).Error,"retired_key_not_revoked");
+    AssertEq(trust.BuildTrustRecord(g.GenesisAnchor,g.RaiseNextPolicy,g.ForkOldSignature,"").Error,"old_signature_mismatch");
+    AssertEq(trust.BuildTrustRecord(g.RaiseNextAnchor,g.RotateNextPolicy,g.RotateOldSignature,g.RotateOldSignature).Error,"new_signature_mismatch");
+    AssertEq(trust.BuildTrustRecord(g.RaiseNextAnchor,g.RotateNextPolicy,g.RotateOldSignature,"").Error,"acceptance_shape");
+    AssertEq(trust.AdvanceTrustJournal(g.RaiseNextAnchor,g.RaiseRecord).Error,"predecessor_mismatch");
+    const fork=trust.AdvanceTrustJournal(g.GenesisAnchor,g.ForkRecord);Assert(fork.Ok&&fork.NextAnchorSha256==g.ForkNextAnchorSha256);
+    const rows:List<string> = List.New();rows.Push(g.ForkRecord);const f=trust.VerifyTrustJournal(g.GenesisAnchor,rows,g.RaiseNextAnchor);Assert(!f.Ok&&f.Error=="protected_anchor_mismatch");
+    rows.Set(0,g.RaiseRecord);Assert(!trust.VerifyTrustJournal(g.GenesisAnchor,rows,g.LaterNextAnchor).Ok);rows.Push(g.RaiseRecord);AssertEq(trust.VerifyTrustJournal(g.GenesisAnchor,rows,g.LaterNextAnchor).Error,"predecessor_mismatch");
+    const many:List<string> = List.New();for i in 0..65{many.Push(g.RaiseRecord);}AssertEq(trust.VerifyTrustJournal(g.GenesisAnchor,many,g.LaterNextAnchor).Error,"journal_scope");
+    Assert(!trust.ParseTrustAnchor(g.GenesisAnchor.Replace("\n7\n","\n07\n")).Ok);
+}

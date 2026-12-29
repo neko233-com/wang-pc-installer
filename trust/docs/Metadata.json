@@ -66,6 +66,116 @@
         "summary": "真实Ed25519与明确受众策略验签。",
         "details": "形状、版本、身份、下限、活动key、撤销、签名与精确领域正文；不执行、不自动信任。"
       }
+    },
+    {
+      "id": "wang-pc-installer-trust::class:TrustAnchor",
+      "en": {
+        "summary": "Canonical trust checkpoint description.",
+        "details": "Revision, policy/head hashes, canonical data and anchor digest. Shape only; caller independently protects/provisions anchor."
+      },
+      "zh-CN": {
+        "summary": "规范信任检查点描述。",
+        "details": "版本、策略/链头哈希、规范数据及摘要。仅结构，调用者独立保护/提供锚。"
+      }
+    },
+    {
+      "id": "wang-pc-installer-trust::class:TransitionTranscript",
+      "en": {
+        "summary": "Exact old-authority and optional rotation acceptance messages.",
+        "details": "Predecessor anchor hash, next policy digest, rotation flag, domain-separated messages and transcript hash. No signing."
+      },
+      "zh-CN": {
+        "summary": "精确旧授权与可选轮换接受正文。",
+        "details": "前锚哈希、新策略摘要、轮换标志、领域分离正文与哈希，不签名。"
+      }
+    },
+    {
+      "id": "wang-pc-installer-trust::class:JournalAdvance",
+      "en": {
+        "summary": "Pure signed transition proposal and CAS expectation.",
+        "details": "Expected anchor digest, exact canonical record/name/hash and proposed next anchor. ProtectedCommitSupported=false always."
+      },
+      "zh-CN": {
+        "summary": "纯签名变更提案及CAS预期。",
+        "details": "预期锚摘要、精确记录/名称/摘要及候选新锚；始终不支持保护提交。"
+      }
+    },
+    {
+      "id": "wang-pc-installer-trust::class:JournalVerification",
+      "en": {
+        "summary": "Bounded journal matches independently expected anchor.",
+        "details": "Exact count/hash, VerifiedRelativeToProtectedAnchor only means supplied expected anchor match, not protection proof; no commit."
+      },
+      "zh-CN": {
+        "summary": "有界日志匹配独立期望锚。",
+        "details": "条数/摘要，匹配独立期望锚不代表保护已证明，无提交。"
+      }
+    },
+    {
+      "id": "wang-pc-installer-trust::function:BuildTrustGenesis",
+      "en": {
+        "summary": "Construct integrity descriptor for independently provisioned genesis policy.",
+        "details": "Reject malformed/revoked active key; deterministic domain-separated chain head. Cannot establish authority from local file."
+      },
+      "zh-CN": {
+        "summary": "为独立提供初始策略构造完整性描述。",
+        "details": "拒绝非法/撤销活动key，确定性领域分离链头，不从本地文件建立信任。"
+      }
+    },
+    {
+      "id": "wang-pc-installer-trust::function:ParseTrustAnchor",
+      "en": {
+        "summary": "Strict bounded canonical anchor reconstruction.",
+        "details": "Exact shape, policy and head hashes, revision/canonical bytes. No independently protected storage verification."
+      },
+      "zh-CN": {
+        "summary": "严格有界规范锚重建。",
+        "details": "精确结构、策略/链头摘要、版本与规范字节，不验证独立保护存储。"
+      }
+    },
+    {
+      "id": "wang-pc-installer-trust::function:PrepareTrustTransition",
+      "en": {
+        "summary": "Validate next policy and construct signed transition messages.",
+        "details": "Same audience, exact revision+1, nondecreasing floor, revocation superset; rotation retires old key and requires separate new proof."
+      },
+      "zh-CN": {
+        "summary": "校验后继策略并构造签名正文。",
+        "details": "同受众、版本+1、下限不降、撤销超集，轮换旧key撤销并需新key独立证明。"
+      }
+    },
+    {
+      "id": "wang-pc-installer-trust::function:BuildTrustRecord",
+      "en": {
+        "summary": "Assemble and actually verify a canonical signed transition.",
+        "details": "Old authority verifies exact transcript, rotation new authority acceptance. Returns pure candidate/cache record, no protected state write."
+      },
+      "zh-CN": {
+        "summary": "构造并真实验签规范策略变更。",
+        "details": "旧授权真实验证正文，轮换需新授权确认。返回候选/缓存记录，无保护状态写入。"
+      }
+    },
+    {
+      "id": "wang-pc-installer-trust::function:AdvanceTrustJournal",
+      "en": {
+        "summary": "Verify exact predecessor and one signed policy change.",
+        "details": "Reject noncanonical or mismatched predecessor, rollback, forbidden rotation or actual signature failure. No durable CAS."
+      },
+      "zh-CN": {
+        "summary": "验证精确前锚与单次签名策略变更。",
+        "details": "拒绝非规范/前锚不匹配、回滚、非法轮换或真实验签失败，无持久CAS。"
+      }
+    },
+    {
+      "id": "wang-pc-installer-trust::function:VerifyTrustJournal",
+      "en": {
+        "summary": "Verify bounded signed history relative to independently protected expected head.",
+        "details": "<=64 records/512KiB, exact chain and final anchor, reject replay/fork/truncation. Cannot protect against rollback of both journal and expected anchor."
+      },
+      "zh-CN": {
+        "summary": "相对于独立保护期望链头验证有界签名历史。",
+        "details": "<=64条/512KiB，精确链与最终锚，拒绝重放/分叉/截断。不能抵御日志及期望锚同时被回滚。"
+      }
     }
   ]
 }

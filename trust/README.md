@@ -106,3 +106,81 @@ This fixture's manifest audience is Windows x64; host is Mac arm64,
 not Windows execution or macOS installation. Native macOS x64/Windows
 installer trust acceptance separate, no protected trust store mutation,
 signing or installer apply.
+
+## Signed trust journal and protected-anchor boundary
+
+`BuildTrustGenesis(provisionedPolicy)` and `ParseTrustAnchor` construct
+canonical integrity descriptions only. The caller MUST independently
+authorize/protect the provisioned checkpoint and current expected anchor;
+a local journal file, caller-created anchor, or candidate manifest does not
+supply authority. Genesis domain hash includes exact policy. Anchor includes
+revision, canonical policy and digest, chain head and exact canonical SHA256.
+
+`PrepareTrustTransition(priorAnchor,nextPolicy)` validates exact same
+product/target/scope/artifact audience, revision+1 (no overflow), monotonic
+minimum version and revocation superset. A rotated active key requires
+old key revoked in successor and new key not revoked. Old authority signs
+domain-separated exact previous anchor hash and next canonical policy; new
+authority signs a separate acceptance message binding exact transcript hash
+and successor key ID, proving possession. Nonrotation forbids extra new
+signature. No signing private key in library. `BuildTrustRecord` and
+`AdvanceTrustJournal` actually verify old Ed25519 signature (and new proof
+on rotation), exact predecessor hash and canonical record shape. Candidate
+head includes previous chain head and complete record SHA; returns exact
+expected anchor digest for eventual CAS, proposed next canonical anchor,
+record bytes/hash and single-revision filename (only a cache slot, scoped
+one product/audience per directory). `ProtectedCommitSupported=false`
+always; no persistent protected anchor write, no apply.
+
+`VerifyTrustJournal(provisionedAnchor,records,protectedExpectedFinalAnchor)`
+reconstructs <=64 records/512KiB aggregate, <=9000 bytes each, compares the
+exact final canonical anchor/digest. Valid signed fork, replay, reordered/
+truncated or stale records fail relative to independently expected anchor.
+`VerifiedRelativeToProtectedAnchor=true` means exact match to the separately
+supplied anchor, **not** proof that storage is protected. A privileged actor
+who rolls back both journal and protected anchor can evade local history
+checking. No OS secure store/remote monotonic counter/durable CAS, power-loss
+commit, root/ancestor identity or multi-file atomic transaction. Do not use
+ordinary replace/rename or local file-only anchor as trust authority.
+
+### Exact scoped proof
+
+Independent synthetic old/new Ed25519 keys generated only in optional
+maintainer OpenSSL3 private scratch, both private keys deleted. Public
+`JournalGolden.json` / deterministic `JournalGolden.wang`; five independent
+public signatures verified for raise, rotation (old+new), later, and valid
+alternate fork. Exact candidate anchors and transcripts independently derived.
+Actual pure stock0 VM/WBC2/2 each, positive exact chain and negative floor,
+revocation, revision, audience, active/retired key, wrong old/new signatures,
+missing acceptance, replay, individually valid signed fork relative to
+expected anchor, truncation, cap and canonical rejection. Root dependency
+exact public source at `25d4b50c9270875ccbfa958104f5005a05af05c3` isolated
+local adapter; compiler public core495e8e7f SHA256
+`13d2b4c4cded37d5eb0b22e5f315c7496b8c3f7ef8d158d824357cf8a46dfec4`.
+
+Actual native Mac arm64 fixture `JournalStorageProbe.wang`, strict
+7 modules/238 functions/42 structs, zero diagnostics, clean HOME/empty PATH
+stock0 build/runtime Mach-O SHA256
+`82113dbb9818117cf10a3ce8324da924283000c6b26f13c0f26bbf7a22c27985`.
+Owned temporary mode0700 directory, one 435-byte new-only cache record mode0600.
+Exclusive publish, competing independently signed valid fork same revision
+slot refused AlreadyExists and original bytes/hash unchanged. Actual
+same-held private descriptor read with owner/mode/ACL/current scope checks and
+exact SHA; valid chain/revocation/signature/alternate fork/truncation checks.
+Genesis anchor SHA `d9a7b2e09902a5784136e07cbb927f88f0ff529eee17660a038490e9d8465eac`,
+record `538073a14faec67b69f733b98eaa4ec26a76b7c995f121e78ebb15c5dd0d3a98`,
+expected final anchor `5768d65f7262b4ec471476ff6de10799a8cc7ebb0b2a892a5912d2c2de2ab62b`.
+No protected anchor ever persisted; existing new-only file publication
+guarantees occupied refusal and complete visible data only, not power-loss
+durability, hostile ancestor replacement or protected CAS. Mac private reader
+proves same descriptor custody, not all parent permissions or immutable
+same-size writes. ProtectedCommitSupported=false; no managed installer.
+
+    CWANG=0 wang test tests/TrustJournal.test.wang --strict -j1
+    CWANG=0 wang test tests/TrustJournal.test.wang --strict --wbc -j1
+
+Optional maintainer public signature verification only:
+`python3 -B integration/GenerateJournalGolden.py --openssl /explicit/openssl3 --fixture integration/JournalGolden.json --wang-constants integration/JournalGolden.wang`.
+Explicit `--new-fixture` only creates new public synthetic test data and
+refuses existing paths, never a real signing workflow. Native storage probe
+requires own empty private scratch directory; never point at user trust store.

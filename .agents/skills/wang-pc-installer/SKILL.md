@@ -23,3 +23,5 @@ description: Build and inspect bounded Windows/macOS installer manifests and pur
 - `trust/` optional separate child actual verified explicit publisher trust in stock0 VM/WBC/Linux amd64 target and actual Mac arm64 cold verifier (core495e8e7f). Root PrepareEd25519Transcript and signature CLI remain shape-only, no apply; Mac x64/Win installer trust acceptance separate. Use trust child exact policy, never pass an arbitrary verified boolean.
 
 - Optional `dmg/signed/` combines exact independently provisioned root/dmg/trust dependencies, true Ed verification, canonical plist and arm64 AOT structure. Actual synthetic native package, signed hash-correct conflicting negatives and read-only mount/detach. No installation or execution.
+
+- Trust signed journal verifies exact predecessor, revision/floor and rotation old/new proofs, revocation superset, replay/fork/truncation relative independently protected anchor. Actual Mac stock0 new-only private cache, not protected store. ProtectedCommitSupported=false.
