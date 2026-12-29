@@ -220,3 +220,69 @@ resource, signed bad Info declaration and bad layout rejected in scoped
 VM/WBC2/2 each; affected original identity2/2 each. Tiny owned metadata and
 malformed synthetic app copies removed; no resource bytes read in native
 metadata check, no large image, app execution, OS signing or install.
+
+### Actual full signed GUI artifact stream (ordinary Mac new-only publication)
+
+Requires public Wang core
+`3f3aa8251f4b3e7d12450ec7fe82bc0de60fe297` incremental SHA and ordinary
+cooperating Mac writer, exact frozen stock0 compiler SHA256
+`b0b70e536c15cfb93a9718e68f0fd65470ee0edc696f9b744ae5f0246e9d0c5e`.
+`VerifySignedHfsx16Stream` re-verifies independent expected anchor/revision,
+publisher signature and layout, binds canonical Info and actual emitted
+Mach-O prefix hash to held metadata admission, then hashes each declared
+file over the exact cursor-emitted bytes (including empty-file declared
+SHA), no complete payload/image allocation. Separate incremental raw and
+image SHA states, computed raw/volume CRC and canonical tail, mandatory
+independently expected image digest. Any wrong file digest or image digest
+fails closed. No image emitted to disk in Verify. The prior
+`PrepareSignedHfsx16`/ `CheckSignedHfsx16` metadata-only flags remain false.
+
+`PublishSignedHfsx16StreamNew` uses the same complete integrity checks and
+ordinary **cooperating owner-private Mac arm64 directory** held writer,
+one new-only artifact. Expected image digest must match before commit;
+existing destination is refused. Explicit cleanup attempts on any
+precommit failure, but an uncooperative same-UID mutation/unknown cleanup
+can leave a stage: do not infer cleanup or delete unknown leaves from
+a failure receipt. No replay, abort or delete after the commit attempt;
+inspect commit/visibility/path/warning separately. On success
+`WholePayloadVerified=true`, exact image/raw SHA, committed/known/stable
+true, **durable=false**, ExecutionSupported/ProtectedCommitSupported=false.
+This is manifest-publisher trust + exact artifact integrity, **not OS
+code signing, notarization, system installation, app execution or protected
+monotonic activation**. No hostile same-UID guarantee; independent consumer
+reverify expected digest before use. Existing strict anonymous Linux writer
+is not substituted for this Mac profile.
+
+Actual stock0 native Mac arm64 `integration/PublishLargeSigned.wang`,
+strict12 modules/441 functions/85 structs, Mach-O SHA256
+`110363691d8d52e676f7b59a91843e2ae59175c2acbdf977940a5f9142382433`.
+Clean HOME / empty PATH, already-authorized common project root-relative
+read inputs, exact tiny owned Info and reconstructed synthetic app,
+existing pinned 10,559,284-byte public font and 4,388-byte OFL unchanged.
+Run with five ordered arguments after mode `verify` or `publish`:
+Info, app, font, license, exact new destination in owned 0700 directory.
+Actual verify mode passed full stream, signed wrong font SHA and wrong
+expected image refusal, no file output. Actual publish mode produced **one**
+16,814,167-byte DMG, no overwrite, repeated destination refused, no
+residual uncommitted stage, all four independent input SHA before/after
+unchanged. Raw SHA256
+`933640c0e68986f2e99f72e114dd5519931260d31b3d5781895d9af7dc47d85c`;
+independently verified actual image SHA256
+`4f56826a54f69e9a2d5fbc09e804390bab0f70602fff1768d79e4612d68a3466`
+equals previous full virtual oracle. Manifest/anchor/layout exact as prior
+signed metadata check. Native receipt committed=true, visibilityKnown=true,
+pathStable=true, durable=false, warning DurabilityUnconfirmed.
+Independent file streaming SHA/region CRC/plist/koly verify of actual
+file, raw CRC3db5fc58, region7101098c/66ac5588/6bf8130a, master e4508472;
+optional OS maintainer `hdiutil verify` confirmed all four CRC, image format
+UDRO. One read-only/nobrowse/noautoopen mount of exact owned image verified
+all four actual file byte digests and modes (sole AOT entry0755, all other
+files0644, directories0755), then exact returned device detached. Image SHA
+unchanged and exact owned output + two tiny staged inputs cleaned. No app
+launch, OS signing, registration or installation. No second image written.
+Reproducible standalone independent read-only checker
+`integration/VerifyPublishedLargeImage.py --image /exact/known/fixture.dmg`
+checks same pinned hashes/CRC/region layout; does not mount or write.
+Scoped VM/WBC preflight1/1 each refused wrong expected shape, anchor,
+signature and source scope before attempted publication; no interpreted
+large stream or unmanaged target claim.

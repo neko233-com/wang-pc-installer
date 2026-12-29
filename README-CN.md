@@ -53,4 +53,4 @@ trust新增签名StageOnly下限提升前暂存意图、真实签名前/目标�
 
 独立 [Agent preview CLI](trust/cli/README.md) 子包实际签名暂存/代次/意图/恢复只读JSON，严格参数/独立期望摘要版本/强制dry-run、权威/物理/动作/启动全false，Mac stock0原生外部38/38输入不变及可选同目录sh/PS1/CMD（Mac sh实际2/2），根CLI仍形状，无保护CAS或托管安装。
 
-[有界GUI分发配方](dmg/README-CN.md) 支持固定16MiB HFSX、声明载荷<=12MiB及256KiB窗口；实际已有固定字体/OFL验证，未生成/发布大镜像，无信任/安装证明，增量SHA与持有写入器待完成.
+[有界GUI分发配方](dmg/README-CN.md) 支持固定16MiB HFSX、声明载荷<=12MiB及256KiB窗口；[签名流子包](dmg/signed/README-CN.md) 已实际完整验证各载荷/原始/镜像SHA并发布一个Mac普通协作new-only 16,814,167字节镜像，含固定字体/OFL与合成AOT应用，独立CRC/只读挂载/文件模式/卸载通过。无托管安装、应用运行、OS签名、持久化或保护提交。

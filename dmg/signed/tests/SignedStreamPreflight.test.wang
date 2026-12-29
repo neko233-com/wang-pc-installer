@@ -1,0 +1,12 @@
+import "../src/Lib.wang" as signed;
+import "../integration/LargeGolden.wang" as g;
+const Image:string="4f56826a54f69e9a2d5fbc09e804390bab0f70602fff1768d79e4612d68a3466";
+fn refused(r:signed.SignedStreamPublication,code:string){Assert(!r.Ok&&r.Error==code&&!r.WholePayloadVerified&&!r.PublicationSupported&&!r.Committed&&!r.ExecutionSupported&&!r.ProtectedCommitSupported&&r.ImageSha256=="");}
+@Test
+fn ExpectedDigestAndAnchorBeforeWriter(){
+ const paths:List<string> = List.New();
+ refused(signed.VerifySignedHfsx16Stream("GuiFixture",g.ValidManifest,g.ValidAnchor,g.ValidAnchorSha,7,g.KeyId,g.ValidSignature,paths,"bad"),"expected_image_digest");
+ refused(signed.PublishSignedHfsx16StreamNew("GuiFixture",g.ValidManifest,g.ValidAnchor,g.FloorAnchorSha,7,g.KeyId,g.ValidSignature,paths,Image,"never-created.dmg"),"protected_anchor_mismatch");
+ refused(signed.PublishSignedHfsx16StreamNew("GuiFixture",g.ValidManifest,g.ValidAnchor,g.ValidAnchorSha,7,g.KeyId,g.WrongInfoSignature,paths,Image,"never-created.dmg"),"signature_mismatch");
+ refused(signed.PublishSignedHfsx16StreamNew("GuiFixture",g.ValidManifest,g.ValidAnchor,g.ValidAnchorSha,7,g.KeyId,g.ValidSignature,paths,Image,"never-created.dmg"),"source_scope");
+}

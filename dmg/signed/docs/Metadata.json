@@ -99,6 +99,39 @@
         "summary": "复验签名大配方及有界应用元数据",
         "details": "精确有序读取路径数、持有规范Info字节及<=65568B入口前缀，读前后大小及Mach-O结构检查；资源未读、入口完整SHA未证明。"
       }
+    },
+    {
+      "id": "wang-pc-installer-signed-dmg::class:SignedStreamPublication",
+      "en": {
+        "summary": "Signed stream verification and ordinary publication receipt",
+        "details": "Exact manifest/anchor/layout and raw/image digests after full input validation; explicit commit/visibility/path/durability flags, no execution/protected commit."
+      },
+      "zh-CN": {
+        "summary": "签名流验证及普通发布回执",
+        "details": "完整输入验证后精确清单/锚/布局及原始/镜像摘要；明确提交/可见性/路径/持久化标记，无执行或保护提交。"
+      }
+    },
+    {
+      "id": "wang-pc-installer-signed-dmg::function:VerifySignedHfsx16Stream",
+      "en": {
+        "summary": "Verify exact signed complete stream without writing",
+        "details": "Rechecks independent anchor and metadata, each declared file SHA, raw/image SHA/CRC, mandatory exact expected image digest; no output image."
+      },
+      "zh-CN": {
+        "summary": "不写入验证精确签名完整流",
+        "details": "复验独立锚及元数据、各文件SHA、原始/镜像SHA/CRC，强制精确期望镜像摘要；无输出镜像。"
+      }
+    },
+    {
+      "id": "wang-pc-installer-signed-dmg::function:PublishSignedHfsx16StreamNew",
+      "en": {
+        "summary": "Publish one verified new-only ordinary Mac artifact",
+        "details": "Same complete stream guard plus <=256KiB held source windows and cooperating private-directory writer. Expected image SHA before commit, no overwrite/retry after uncertainty, durable false. No app launch/install or protected authority."
+      },
+      "zh-CN": {
+        "summary": "发布一个验证后的Mac普通new-only产物",
+        "details": "同完整流验证、<=256KiB持有源窗口及私有目录协作写入。提交前期望镜像SHA，无覆盖或不确定后重试，持久化false；无运行/安装或保护授权。"
+      }
     }
   ]
 }

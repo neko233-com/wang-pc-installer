@@ -25,4 +25,5 @@
 - [ ] Full frozen Windows and Mac acceptance from exact compiler/dependencies, transaction fault injection and scoped disposable samples. No Linux installer, real user migration or unsupported target claim.
 
 - [x] Realistic GUI-sized fixed 16MiB HFSX/APM streaming recipe and bounded UDIF tail, actual existing font/OFL held-window verification; no large image/output or managed install.
-- [ ] Generic incremental SHA and held streaming new-only publishing for large signed GUI DMG/MSI.
+- [x] Generic incremental SHA and ordinary cooperating Mac held streaming new-only publishing for large signed GUI DMG: one actual 16.814MB image, independent readonly verify/detach, no managed installation.
+- [ ] Windows MSI large signed held-stream publication and actual managed lifecycle; independently protected trust/activation and OS signing separate.

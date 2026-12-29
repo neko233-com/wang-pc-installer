@@ -1,0 +1,27 @@
+import "../src/Lib.wang" as signed;
+import "LargeGolden.wang" as g;
+const ExpectedImage:string="4f56826a54f69e9a2d5fbc09e804390bab0f70602fff1768d79e4612d68a3466";
+const ExpectedRaw:string="933640c0e68986f2e99f72e114dd5519931260d31b3d5781895d9af7dc47d85c";
+fn verified(r:signed.SignedStreamPublication)->bool{
+ return r.Ok&&r.WholePayloadVerified&&!r.ExecutionSupported&&!r.ProtectedCommitSupported&&!r.Durable&&r.ManifestSha256==g.ValidManifestSha&&r.AnchorSha256==g.ValidAnchorSha&&r.LayoutSha256=="168f4a23e9f9ec1a567656843b996ce36370ac9c7f86b59ec104d18aef819e09"&&r.RawSha256==ExpectedRaw&&r.ImageSha256==ExpectedImage&&r.ImageBytes==16814167;
+}
+fn main()->int32{
+ const a=Os.Args();if(a.Len()!=6){return 2;}
+ const sources:List<string> = List.New();for i in 1..5{sources.Push(a.Get(i));}
+ if(a.Get(0)=="verify"){
+  const r=signed.VerifySignedHfsx16Stream("GuiFixture",g.ValidManifest,g.ValidAnchor,g.ValidAnchorSha,7,g.KeyId,g.ValidSignature,sources,ExpectedImage);
+  if(!verified(r)||r.Status!="verified_stream"||r.PublicationSupported||r.Committed){return 3;}
+  const wrong=signed.VerifySignedHfsx16Stream("GuiFixture",g.UnverifiedResourceManifest,g.ValidAnchor,g.ValidAnchorSha,7,g.KeyId,g.UnverifiedResourceSignature,sources,ExpectedImage);
+  if(wrong.Ok||wrong.Error!="file_integrity"||wrong.WholePayloadVerified||wrong.PublicationSupported||wrong.Committed){return 3;}
+  const digest=signed.VerifySignedHfsx16Stream("GuiFixture",g.ValidManifest,g.ValidAnchor,g.ValidAnchorSha,7,g.KeyId,g.ValidSignature,sources,ExpectedRaw);
+  if(digest.Ok||digest.Error!="image_digest_mismatch"||digest.WholePayloadVerified||digest.PublicationSupported||digest.Committed){return 3;}
+  Io.Println("verified exact full signed virtual stream; wrong resource SHA and wrong expected image refused; no write");return 0;
+ }
+ if(a.Get(0)!="publish"){return 2;}
+ const r=signed.PublishSignedHfsx16StreamNew("GuiFixture",g.ValidManifest,g.ValidAnchor,g.ValidAnchorSha,7,g.KeyId,g.ValidSignature,sources,ExpectedImage,a.Get(5));
+ if(!verified(r)||r.Status!="published"||!r.PublicationSupported||!r.Committed||!r.VisibilityKnown||!r.PathStable||r.Durable){Io.Println(r.Error+" "+r.Status+" "+r.Warning);return 3;}
+ const repeated=signed.PublishSignedHfsx16StreamNew("GuiFixture",g.ValidManifest,g.ValidAnchor,g.ValidAnchorSha,7,g.KeyId,g.ValidSignature,sources,ExpectedImage,a.Get(5));
+ if(repeated.Ok||repeated.Error!="AlreadyExists"||repeated.Committed){return 3;}
+ Io.Println(r.ManifestSha256+" "+r.AnchorSha256+" "+r.LayoutSha256+" "+r.RawSha256+" "+r.ImageSha256+" "+ToString(r.ImageBytes)+" "+r.Warning);
+ Io.Println("ordinary new-only signed artifact published, repeat refused, no execution or protected commit");return 0;
+}

@@ -135,3 +135,102 @@ pub fn PrepareSignedHfsx16(volumeName:string,canonicalManifest:string,anchorCano
 pub fn CheckSignedHfsx16(volumeName:string,canonicalManifest:string,anchorCanonical:string,expectedAnchorSha256:string,expectedRevision:int64,keyId:string,signatureHex:string,sourcePaths:List<string>)->SignedHfsx16Plan{
     return signedLarge(volumeName,canonicalManifest,anchorCanonical,expectedAnchorSha256,expectedRevision,keyId,signatureHex,true,sourcePaths);
 }
+
+// Full streamed integrity admission and optional ordinary Mac no-replace
+// publication. This block requires the new incremental SHA/writer provider.
+pub class SignedStreamPublication {
+    readonly Ok:bool; readonly Error:string; readonly Status:string; readonly ManifestSha256:string; readonly AnchorSha256:string; readonly LayoutSha256:string; readonly RawSha256:string; readonly ImageSha256:string; readonly ImageBytes:int64;
+    readonly WholePayloadVerified:bool; readonly PublicationSupported:bool; readonly Committed:bool; readonly VisibilityKnown:bool; readonly PathStable:bool; readonly Durable:bool; readonly Warning:string; readonly ExecutionSupported:bool; readonly ProtectedCommitSupported:bool;
+}
+fn streamPublication(ok:bool,error:string,status:string,m:string,a:string,l:string,raw:string,image:string,size:int64,whole:bool,pubSupported:bool,committed:bool,known:bool,stable:bool,warning:string)->SignedStreamPublication{
+    return new SignedStreamPublication{Ok:ok,Error:error,Status:status,ManifestSha256:m,AnchorSha256:a,LayoutSha256:l,RawSha256:raw,ImageSha256:image,ImageBytes:size,WholePayloadVerified:whole,PublicationSupported:pubSupported,Committed:committed,VisibilityKnown:known,PathStable:stable,Durable:false,Warning:warning,ExecutionSupported:false,ProtectedCommitSupported:false};
+}
+fn failedStream(code:string)->SignedStreamPublication{return streamPublication(false,code,"refused","","","","","",0,false,false,false,true,false,"");}
+fn imageDigestShape(s:string)->bool{if(s.Len()!=64){return false;}const b=s.AsBytes();for i in 0..b.Len(){if(!((b[i]>=48&&b[i]<=57)||(b[i]>=97&&b[i]<=102))){return false;}}return true;}
+class SignedImageAssembly {
+    private readonly proof:SignedHfsx16Plan;private readonly layout:dmg.HfsStreamPlan;private readonly cursor:dmg.HfsStreamCursor;
+    private readonly infoPath:string;private readonly entryPath:string;private readonly shouldWrite:bool;private readonly expectedImage:string;
+    private writer:int64;private raw:int64;private image:int64;private file:int64;private fileIndex:int32;private fileOffset:int64;
+    fn fail(code:string)->SignedStreamPublication{
+        if(self.file>0){Crypto.Sha256Abort(self.file);self.file=0;}if(self.raw>0){Crypto.Sha256Abort(self.raw);self.raw=0;}if(self.image>0){Crypto.Sha256Abort(self.image);self.image=0;}
+        self.cursor.Abort();if(self.writer>0){fs.abort_byte_writer(self.writer);self.writer=0;}
+        return failedStream(code);
+    }
+    fn skipEmpty()->bool{
+        while(self.fileIndex<self.layout.Files.Len()&&self.layout.Files.Get(self.fileIndex).Size==0){
+            const f=self.layout.Files.Get(self.fileIndex);if(f.ExpectedSha256!="e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"){return false;}self.fileIndex+=1;
+        }
+        return true;
+    }
+    fn fileChunk(offset:int64,data:bytes)->bool{
+        if(!self.skipEmpty()||self.fileIndex>=self.layout.Files.Len()){return false;}const f=self.layout.Files.Get(self.fileIndex);
+        if(offset!=f.RawOffset+self.fileOffset||data.Len()==0||(data.Len() as int64)>f.Size-self.fileOffset){return false;}
+        if(self.file==0){
+            if(self.fileOffset!=0){return false;}const start=Crypto.Sha256Begin(f.Size);if(!Result.IsOk(start)){return false;}self.file=Result.UnwrapOr(start,0 as int64);
+            // Bind the metadata admission to the bytes actually entering this
+            // stream rather than relying on a previous reopened pathname.
+            if(f.Path==self.infoPath&&(data.Len() as int64!=f.Size||Crypto.Sha256Hex(Crypto.HexEncode(data))!=self.proof.InfoSha256)){return false;}
+            if(f.Path==self.entryPath){
+                var n:int32=65568;if(f.Size<65568){n=f.Size as int32;}if(n>data.Len()||Crypto.Sha256Hex(Crypto.HexEncode(data.Slice(0,n)))!=self.proof.EntryPrefixSha256){return false;}
+            }
+        }
+        const end=self.fileOffset+(data.Len() as int64);const wrote=Crypto.Sha256Append(self.file,self.fileOffset,data);
+        if(!Result.IsOk(wrote)||Result.UnwrapOr(wrote,-1 as int64)!=end){return false;}self.fileOffset=end;
+        if(end==f.Size){
+            const digest=Crypto.Sha256Finish(self.file);self.file=0;if(!Result.IsOk(digest)||Result.UnwrapOr(digest,"")!=f.ExpectedSha256){return false;}
+            self.fileIndex+=1;self.fileOffset=0;
+        }
+        return true;
+    }
+    fn writeChunk(offset:int64,data:bytes,rawPart:bool)->bool{
+        const end=offset+(data.Len() as int64);
+        if(rawPart){const r=Crypto.Sha256Append(self.raw,offset,data);if(!Result.IsOk(r)||Result.UnwrapOr(r,-1 as int64)!=end){return false;}}
+        const image=Crypto.Sha256Append(self.image,offset,data);if(!Result.IsOk(image)||Result.UnwrapOr(image,-1 as int64)!=end){return false;}
+        if(self.shouldWrite){const written=fs.append_byte_writer(self.writer,offset,data);if(!Result.IsOk(written)||Result.UnwrapOr(written,-1 as int64)!=end){self.writer=0;return false;}}
+        return true;
+    }
+    fn run(destination:string)->SignedStreamPublication{
+        const raw=Crypto.Sha256Begin(self.layout.RawBytes);if(!Result.IsOk(raw)){return self.fail("raw_digest_open");}self.raw=Result.UnwrapOr(raw,0 as int64);
+        const image=Crypto.Sha256Begin(self.layout.ImageBytes);if(!Result.IsOk(image)){return self.fail("image_digest_open");}self.image=Result.UnwrapOr(image,0 as int64);
+        if(self.shouldWrite){const w=fs.open_cooperating_byte_writer(destination,self.layout.ImageBytes);if(!Result.IsOk(w)){return self.fail(Result.ErrorOr(w,"writer_open"));}self.writer=Result.UnwrapOr(w,0 as int64);}
+        var at:int64=0;
+        while(at<self.layout.RawBytes){
+            const c=self.cursor.Next(at);if(!c.Ok||c.Offset!=at||c.Data.Len()==0||c.Data.Len()>262144||c.Complete){return self.fail("raw_cursor");}
+            if(c.Kind=="file"){if(!self.fileChunk(at,c.Data)){return self.fail("file_integrity");}}
+            if(!self.writeChunk(at,c.Data,true)){return self.fail("stream_append");}at+=c.Data.Len() as int64;
+        }
+        if(!self.skipEmpty()||self.fileIndex!=self.layout.Files.Len()||self.file!=0){return self.fail("file_completion");}
+        const receipt=self.cursor.Receipt();if(!receipt.Ok||!receipt.RawComplete||receipt.EmittedBytes!=self.layout.RawBytes){return self.fail("raw_completion");}
+        const rawResult=Crypto.Sha256Finish(self.raw);self.raw=0;if(!Result.IsOk(rawResult)){return self.fail("raw_digest");}const rawSha=Result.UnwrapOr(rawResult,"");
+        if(!self.cursor.PrepareTail(rawSha,receipt.RawCrc32,receipt.VolumeCrc32)){return self.fail("tail_prepare");}
+        const tail=self.cursor.Next(at);if(!tail.Ok||!tail.Complete||tail.Kind!="tail"||tail.Offset!=at||tail.Data.Len()!=self.layout.UdifTailBytes||!self.writeChunk(at,tail.Data,false)){return self.fail("tail_append");}
+        at+=tail.Data.Len() as int64;if(at!=self.layout.ImageBytes||!self.cursor.Receipt().ImageComplete){return self.fail("image_completion");}
+        const final=Crypto.Sha256Finish(self.image);self.image=0;if(!Result.IsOk(final)){return self.fail("image_digest");}const imageSha=Result.UnwrapOr(final,"");
+        if(imageSha!=self.expectedImage){return self.fail("image_digest_mismatch");}
+        if(!self.shouldWrite){return streamPublication(true,"","verified_stream",self.proof.ManifestSha256,self.proof.AnchorSha256,self.proof.LayoutSha256,rawSha,imageSha,at,true,false,false,true,false,"");}
+        // Commit consumes even on refusal. Never abort/retry after attempt or
+        // infer visibility from an I/O error.
+        const id=self.writer;self.writer=0;const result=fs.commit_byte_writer(id);
+        if(!Json.AsBool(Json.Get(result,"ok"))){return streamPublication(false,Json.AsString(Json.Get(result,"kind")),"publication_refused",self.proof.ManifestSha256,self.proof.AnchorSha256,self.proof.LayoutSha256,rawSha,imageSha,at,true,true,false,true,false,"");}
+        const v=Json.Get(result,"value");const committed=Json.AsBool(Json.Get(v,"committed"));const known=Json.AsBool(Json.Get(v,"visibilityKnown"));const stable=Json.AsBool(Json.Get(v,"pathStable"));const warning=Json.AsString(Json.Get(v,"warning"));
+        const valid=committed&&known&&stable&&Json.AsString(Json.Get(v,"acceptedBytes"))==ToString(at);
+        var status="publication_unconfirmed";var error="publication_unconfirmed";if(valid){status="published";error="";}
+        return streamPublication(valid,error,status,self.proof.ManifestSha256,self.proof.AnchorSha256,self.proof.LayoutSha256,rawSha,imageSha,at,true,true,committed,known,stable,warning);
+    }
+}
+fn runSignedImage(volumeName:string,canonicalManifest:string,anchorCanonical:string,expectedAnchorSha256:string,expectedRevision:int64,keyId:string,signatureHex:string,sourcePaths:List<string>,expectedImageSha256:string,destination:string,publish:bool)->SignedStreamPublication{
+    if(!imageDigestShape(expectedImageSha256)){return failedStream("expected_image_digest");}
+    const proof=CheckSignedHfsx16(volumeName,canonicalManifest,anchorCanonical,expectedAnchorSha256,expectedRevision,keyId,signatureHex,sourcePaths);
+    if(!proof.Ok||!proof.BundleMetadataChecked){return failedStream(proof.Error);}
+    const layout=dmg.PlanManifestHfsx16(volumeName,canonicalManifest);if(!layout.Ok||layout.LayoutSha256!=proof.LayoutSha256||layout.ManifestSha256!=proof.ManifestSha256){return failedStream("layout_scope");}
+    const cursor=dmg.OpenHfsx16Stream(volumeName,canonicalManifest,sourcePaths);if(!cursor.Ready()){return failedStream("cursor_open");}
+    const m=installer.ParseCanonicalManifest(canonicalManifest);const info=m.EntryPath.Split("/").Get(0)+"/Contents/Info.plist";
+    const assembly=new SignedImageAssembly{proof:proof,layout:layout,cursor:cursor,infoPath:info,entryPath:m.EntryPath,shouldWrite:publish,expectedImage:expectedImageSha256,writer:0,raw:0,image:0,file:0,fileIndex:0,fileOffset:0};
+    return assembly.run(destination);
+}
+pub fn VerifySignedHfsx16Stream(volumeName:string,canonicalManifest:string,anchorCanonical:string,expectedAnchorSha256:string,expectedRevision:int64,keyId:string,signatureHex:string,sourcePaths:List<string>,expectedImageSha256:string)->SignedStreamPublication{
+    return runSignedImage(volumeName,canonicalManifest,anchorCanonical,expectedAnchorSha256,expectedRevision,keyId,signatureHex,sourcePaths,expectedImageSha256,"",false);
+}
+pub fn PublishSignedHfsx16StreamNew(volumeName:string,canonicalManifest:string,anchorCanonical:string,expectedAnchorSha256:string,expectedRevision:int64,keyId:string,signatureHex:string,sourcePaths:List<string>,expectedImageSha256:string,destination:string)->SignedStreamPublication{
+    return runSignedImage(volumeName,canonicalManifest,anchorCanonical,expectedAnchorSha256,expectedRevision,keyId,signatureHex,sourcePaths,expectedImageSha256,destination,true);
+}
