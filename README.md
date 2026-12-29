@@ -6,6 +6,12 @@ No MSI or DMG artifacts are generated yet; no system installation, registry,
 privilege elevation, file deletion, automatic update or executable patching.
 Linux is a development/test target only, not an installer product target.
 
+For an actual Windows x64 per-user single-file installer (unsigned, no admin,
+no WiX/MSI, no Store registration), see [setup/README.md](setup/README.md):
+`pack`, `install`, `uninstall`, and `inspect` with XPRESS compression, HKCU
+file association, Start Menu shortcut, Add/Remove Programs entry, and clean
+uninstall. The root library remains planning-only.
+
 ## First implemented scope
 
 - `BuildUserManifest` defaults to per-user. `BuildManifest` accepts explicit

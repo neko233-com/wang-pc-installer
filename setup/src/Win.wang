@@ -1,0 +1,360 @@
+// Native Windows helpers for the setup engine: bounded file I/O, XPRESS
+// compression, HKCU registry writes, IShellLinkW shortcuts and launch.
+import os;
+
+pub class ReadResult { Ok:bool; Hex:string; }
+
+pub fn DriveRoot(path:string)->string {
+    if (path.Len() >= 3 && path.Substr(1, 1) == ":") { return path.Substr(0, 3); }
+    const cwd = Fs.Cwd();
+    if (cwd.Len() >= 3 && cwd.Substr(1, 1) == ":") { return cwd.Substr(0, 3); }
+    return "C:\\";
+}
+fn UseRoot(path:string) { const _ = Sys.FsSetRoot(DriveRoot(path)); }
+
+pub fn Join(dir:string, name:string)->string {
+    var d = dir;
+    while (d.Len() > 1 && (d.EndsWith("\\") || d.EndsWith("/"))) { d = d.Substr(0, d.Len() - 1); }
+    return d + "\\" + name.Replace("/", "\\");
+}
+fn LastIdx(s:string, needle:string)->int32 {
+    var last: int32 = -1;
+    var pos: int32 = 0;
+    while (pos <= s.Len()) {
+        const idx = s.Substr(pos, s.Len() - pos).IndexOf(needle);
+        if (idx < 0) { break; }
+        last = pos + idx;
+        pos = last + 1;
+    }
+    return last;
+}
+pub fn Parent(path:string)->string {
+    const norm = path.Replace("/", "\\");
+    const pos = LastIdx(norm, "\\");
+    if (pos <= 0) { return ""; }
+    if (pos == 2 && path.Substr(1, 1) == ":") { return path.Substr(0, 3); }
+    return path.Substr(0, pos);
+}
+pub fn BaseName(path:string)->string {
+    const norm = path.Replace("\\", "/");
+    const pos = LastIdx(norm, "/");
+    return path.Substr(pos + 1, path.Len() - pos - 1);
+}
+
+pub fn Exists(path:string)->bool {
+    if (path == "") { return false; }
+    UseRoot(path);
+    return Fs.Exists(path);
+}
+pub fn EnsureDir(path:string)->bool {
+    if (path == "") { return true; }
+    UseRoot(path);
+    const r = Sys.FsMkdirAll(path);
+    return Json.Get(r, "ok").AsBool();
+}
+pub fn ReadHex(path:string)->ReadResult {
+    if (path == "" || path.Len() > 4096) { return new ReadResult { Ok:false, Hex:"" }; }
+    UseRoot(path);
+    const res = Sys.FsReadBytes(path);
+    if (!Json.Get(res, "ok").AsBool()) { return new ReadResult { Ok:false, Hex:"" }; }
+    return new ReadResult { Ok:true, Hex:Json.Get(res, "value").AsString() };
+}
+pub fn WriteHex(path:string, hex:string)->bool {
+    if (path == "" || path.Len() > 4096 || hex.Len() % 2 != 0) { return false; }
+    const parent = Parent(path);
+    if (parent != "" && !EnsureDir(parent)) { return false; }
+    UseRoot(path);
+    const res = Sys.FsWriteByteBufAtomic(path, Crypto.HexDecodeBytes(hex));
+    return Json.Get(res, "ok").AsBool();
+}
+pub fn WriteText(path:string, text:string)->bool {
+    return WriteHex(path, Crypto.HexEncode(text.AsBytes()));
+}
+pub fn ReadText(path:string)->string {
+    const rr = ReadHex(path);
+    if (!rr.Ok) { return ""; }
+    return Crypto.HexDecodeBytes(rr.Hex).AsString();
+}
+pub fn SizeOf(path:string)->int64 {
+    UseRoot(path);
+    const r = Sys.FsStat(path, false);
+    if (!Json.Get(r, "ok").AsBool()) { return -1; }
+    return Json.Get(Json.Get(r, "value"), "size").AsI64();
+}
+
+fn Kernel(name:string)->ptr { return Ptr.Resolve("kernel32.dll", name); }
+fn User(name:string)->ptr { return Ptr.Resolve("user32.dll", name); }
+fn Advapi(name:string)->ptr { return Ptr.Resolve("advapi32.dll", name); }
+fn Shell32(name:string)->ptr { return Ptr.Resolve("shell32.dll", name); }
+fn Ole(name:string)->ptr { return Ptr.Resolve("ole32.dll", name); }
+
+pub fn Wide(s:string)->ptr {
+    const src = Ptr.ToCstr(s);
+    const convert = Kernel("MultiByteToWideChar");
+    const n = Ptr.CallI32(convert, 65001, 0, src, -1, 0, 0);
+    const buf = Ptr.Alloc(n * 2 + 4);
+    Ptr.CallI32(convert, 65001, 0, src, -1, buf, n);
+    Ptr.Free(src);
+    return buf;
+}
+pub fn Utf8(p:ptr)->string {
+    if (Ptr.IsNull(p)) { return ""; }
+    const convert = Kernel("WideCharToMultiByte");
+    const n = Ptr.CallI32(convert, 65001, 0, p, -1, 0, 0, 0, 0);
+    if (n < 1) { return ""; }
+    const buf = Ptr.Alloc(n + 1);
+    Ptr.CallI32(convert, 65001, 0, p, -1, buf, n, 0, 0);
+    const result = Ptr.ReadCstr(buf);
+    Ptr.Free(buf);
+    return result;
+}
+
+pub fn SelfPath()->string {
+    const buf = Ptr.Alloc(65536);
+    const n = Ptr.CallI32(Kernel("GetModuleFileNameW"), 0, buf, 32768);
+    var path = "";
+    if (n > 0 && n < 32768) { path = Utf8(buf); }
+    Ptr.Free(buf);
+    return path;
+}
+pub fn HideStandaloneConsole() {
+    const list = Ptr.Alloc(8);
+    if (Ptr.CallI32(Kernel("GetConsoleProcessList"), list, 2) == 1 &&
+        Ptr.LoadI32(list) == Ptr.CallI32(Kernel("GetCurrentProcessId"))) {
+        const console = Ptr.CallPtr(Kernel("GetConsoleWindow"));
+        if (!Ptr.IsNull(console)) { Ptr.CallI32(User("ShowWindow"), console, 0); }
+    }
+    Ptr.Free(list);
+}
+pub fn ErrorBox(title:string, text:string) {
+    const t = Wide(text); const h = Wide(title);
+    Ptr.CallI32(User("MessageBoxW"), 0, t, h, 0x10);
+    Ptr.Free(t); Ptr.Free(h);
+}
+pub fn Launch(exe:string, args:string, workDir:string)->bool {
+    const op = Wide("open"); const x = Wide(exe);
+    const a = Wide(args); const d = Wide(workDir);
+    var r: int64 = 0;
+    if (args == "") { r = Ptr.CallI64(Shell32("ShellExecuteW"), 0, op, x, 0, d, 1); }
+    else { r = Ptr.CallI64(Shell32("ShellExecuteW"), 0, op, x, a, d, 1); }
+    Ptr.Free(op); Ptr.Free(x); Ptr.Free(a); Ptr.Free(d);
+    return r > 32;
+}
+
+pub fn DeleteFile(path:string)->bool {
+    const w = Wide(path);
+    const ok = Ptr.CallI32(Kernel("DeleteFileW"), w) != 0;
+    const missing = Ptr.CallI32(Kernel("GetLastError")) == 2;
+    Ptr.Free(w);
+    return ok || missing;
+}
+pub fn RemoveDir(path:string)->bool {
+    const w = Wide(path);
+    const ok = Ptr.CallI32(Kernel("RemoveDirectoryW"), w) != 0;
+    const missing = Ptr.CallI32(Kernel("GetLastError")) == 2;
+    Ptr.Free(w);
+    return ok || missing;
+}
+pub fn DelayDelete(path:string)->bool {
+    const w = Wide(path);
+    const ok = Ptr.CallI32(Kernel("MoveFileExW"), w, 0, 4) != 0;
+    Ptr.Free(w);
+    return ok;
+}
+pub fn SleepMs(ms:int32) { Ptr.CallI32(Kernel("Sleep"), ms); }
+pub fn Pid()->int64 { return Ptr.CallI32(Kernel("GetCurrentProcessId")); }
+pub fn NotifyAssocChanged() { Ptr.CallVoid(Shell32("SHChangeNotify"), 0x08000000, 0, 0, 0); }
+
+// --- XPRESS (format 3) buffer compression through ntdll ---
+const BytesPerWord = 16777216;
+
+fn BytesToPtr(hex:string, n:int64)->ptr {
+    const data = Crypto.HexDecodeBytes(hex);
+    const p = Ptr.Alloc(n + 32);
+    var i: int64 = 0;
+    while (i + 4 <= n) {
+        const w = (data[i as int32] as int64) + (data[(i + 1) as int32] as int64) * 256 +
+            (data[(i + 2) as int32] as int64) * 65536 + (data[(i + 3) as int32] as int64) * BytesPerWord;
+        Ptr.StoreI32(Ptr.Add(p, i as int32), w as int32);
+        i += 4;
+    }
+    if (i < n) {
+        var w: int64 = 0; var m: int64 = 1; var j = i;
+        while (j < n) { w += (data[j as int32] as int64) * m; m *= 256; j += 1; }
+        Ptr.StoreI32(Ptr.Add(p, i as int32), w as int32);
+    }
+    return p;
+}
+fn PtrHex(p:ptr, n:int64)->string {
+    const out = Bytes.New(n as int32);
+    var i: int64 = 0;
+    while (i + 4 <= n) {
+        var w: int64 = Ptr.LoadI32(Ptr.Add(p, i as int32)) as int64;
+        if (w < 0) { w += 4294967296; }
+        out[i as int32] = (w % 256) as int32;
+        out[(i + 1) as int32] = ((w / 256) % 256) as int32;
+        out[(i + 2) as int32] = ((w / 65536) % 256) as int32;
+        out[(i + 3) as int32] = ((w / BytesPerWord) % 256) as int32;
+        i += 4;
+    }
+    while (i < n) { out[i as int32] = Ptr.LoadU8(Ptr.Add(p, i as int32)) as int32; i += 1; }
+    return Crypto.HexEncode(out);
+}
+
+pub fn CompressHex(rawHex:string, rawSize:int64)->string {
+    if (rawSize < 64 || rawSize > 134217728) { return ""; }
+    const src = BytesToPtr(rawHex, rawSize);
+    const cap = rawSize + 65536;
+    const dst = Ptr.Alloc(cap);
+    const sizes = Ptr.Alloc(16);
+    Ptr.StoreI32(sizes, 0); Ptr.StoreI32(Ptr.Add(sizes, 4), 0);
+    const ntdll = Ptr.Resolve("ntdll.dll", "RtlCompressBuffer");
+    const ws = Ptr.Resolve("ntdll.dll", "RtlGetCompressionWorkSpaceSize");
+    const r1 = Ptr.CallI32(ws, 3, Ptr.Add(sizes, 8), Ptr.Add(sizes, 12));
+    var result = "";
+    if (r1 == 0) {
+        const workSize: int64 = Ptr.LoadI32(Ptr.Add(sizes, 8)) as int64;
+        if (workSize > 0 && workSize < 16777216) {
+            const work = Ptr.Alloc(workSize + 64);
+            const r2 = Ptr.CallI32(ntdll, 3, src, rawSize as int32, dst, cap as int32, 4096, Ptr.Add(sizes, 4), work);
+            const outLen: int64 = Ptr.LoadI32(Ptr.Add(sizes, 4)) as int64;
+            if (r2 == 0 && outLen > 0 && outLen < rawSize) { result = PtrHex(dst, outLen); }
+            Ptr.Free(work);
+        }
+    }
+    Ptr.Free(src); Ptr.Free(dst); Ptr.Free(sizes);
+    return result;
+}
+
+pub fn DecompressHex(compHex:string, rawSize:int64)->string {
+    if (rawSize < 1 || rawSize > 134217728) { return ""; }
+    const compSize: int64 = (compHex.Len() / 2) as int64;
+    const src = BytesToPtr(compHex, compSize);
+    const dst = Ptr.Alloc(rawSize + 32);
+    const outSize = Ptr.Alloc(8);
+    Ptr.StoreI32(outSize, 0);
+    const r = Ptr.CallI32(Ptr.Resolve("ntdll.dll", "RtlDecompressBuffer"), 3, dst, rawSize as int32, src, compSize as int32, outSize);
+    const got: int64 = Ptr.LoadI32(outSize) as int64;
+    var result = "";
+    if (r == 0 && got == rawSize) { result = PtrHex(dst, rawSize); }
+    Ptr.Free(src); Ptr.Free(dst); Ptr.Free(outSize);
+    return result;
+}
+
+// --- HKCU registry helpers ---
+const HKCU: int64 = -2147483647;
+const KEY_ALL_ACCESS: int32 = 983103;
+
+fn RegOpenCreate(subkey:string)->ptr {
+    const w = Wide(subkey);
+    const out = Ptr.Alloc(8);
+    Ptr.StorePtr(out, Ptr.Null());
+    const r = Ptr.CallI32(Advapi("RegCreateKeyW"), HKCU, w, out);
+    Ptr.Free(w);
+    if (r != 0) { Ptr.Free(out); return Ptr.Null(); }
+    return out;
+}
+fn RegCloseHandle(holder:ptr) {
+    if (Ptr.IsNull(holder)) { return; }
+    const h = Ptr.LoadPtr(holder);
+    if (!Ptr.IsNull(h)) { Ptr.CallI32(Advapi("RegCloseKey"), h); }
+    Ptr.Free(holder);
+}
+
+pub fn RegSetSz(subkey:string, name:string, value:string)->bool {
+    const holder = RegOpenCreate(subkey);
+    if (Ptr.IsNull(holder)) { return false; }
+    const h = Ptr.LoadPtr(holder);
+    const nw = Wide(name);
+    const vw = Wide(value);
+    const chars = Ptr.CallI32(Kernel("lstrlenW"), vw);
+    var namePtr = nw;
+    if (name == "") { namePtr = Ptr.Null(); }
+    const r = Ptr.CallI32(Advapi("RegSetValueExW"), h, namePtr, 0, 1, vw, (chars + 1) * 2);
+    Ptr.Free(nw); Ptr.Free(vw);
+    RegCloseHandle(holder);
+    return r == 0;
+}
+pub fn RegSetDword(subkey:string, name:string, value:int32)->bool {
+    const holder = RegOpenCreate(subkey);
+    if (Ptr.IsNull(holder)) { return false; }
+    const h = Ptr.LoadPtr(holder);
+    const nw = Wide(name);
+    const buf = Ptr.Alloc(4);
+    Ptr.StoreI32(buf, value);
+    const r = Ptr.CallI32(Advapi("RegSetValueExW"), h, nw, 0, 4, buf, 4);
+    Ptr.Free(nw); Ptr.Free(buf);
+    RegCloseHandle(holder);
+    return r == 0;
+}
+fn RegResultOk(code:int64)->bool { return code == 0 || code == 2; }
+
+pub fn RegDeleteTree(subkey:string)->bool {
+    if (subkey == "") { return true; }
+    const w = Wide(subkey);
+    const r = Ptr.CallI32(Advapi("RegDeleteTreeW"), HKCU, w);
+    Ptr.Free(w);
+    return RegResultOk(r);
+}
+pub fn RegDeleteValue(subkey:string, name:string)->bool {
+    const w = Wide(subkey);
+    const nw = Wide(name);
+    const r = Ptr.CallI32(Advapi("RegDeleteKeyValueW"), HKCU, w, nw);
+    Ptr.Free(w); Ptr.Free(nw);
+    return RegResultOk(r);
+}
+pub fn RegDeleteKeyIfEmpty(subkey:string)->bool {
+    const w = Wide(subkey);
+    const r = Ptr.CallI32(Advapi("RegDeleteKeyW"), HKCU, w);
+    Ptr.Free(w);
+    return RegResultOk(r);
+}
+
+// --- IShellLinkW shortcut creation ---
+fn Guid(s:string)->ptr {
+    const src = Wide(s);
+    const dest = Ptr.Alloc(16);
+    Ptr.CallI32(Ole("CLSIDFromString"), src, dest);
+    Ptr.Free(src);
+    return dest;
+}
+fn Method(obj:ptr, index:int)->ptr { return Ptr.LoadPtr(Ptr.Add(Ptr.LoadPtr(obj), index * 8)); }
+
+pub fn CreateShortcut(lnkPath:string, targetExe:string, args:string, workDir:string, desc:string, iconPath:string)->bool {
+    const parent = Parent(lnkPath);
+    if (parent != "" && !EnsureDir(parent)) { return false; }
+    const init = Ptr.CallI32(Ole("CoInitializeEx"), 0, 2);
+    const cls = Guid(r"{00021401-0000-0000-C000-000000000046}");
+    const iid = Guid(r"{000214F9-0000-0000-C000-000000000046}");
+    const pfIid = Guid(r"{0000010b-0000-0000-C000-000000000046}");
+    const result = Ptr.Alloc(8);
+    Ptr.StorePtr(result, Ptr.Null());
+    var ok = false;
+    if (Ptr.CallI32(Ole("CoCreateInstance"), cls, 0, 1, iid, result) == 0) {
+        const link = Ptr.LoadPtr(result);
+        if (!Ptr.IsNull(link)) {
+            if (desc != "") { const w = Wide(desc); Ptr.CallI32(Method(link, 7), link, w); Ptr.Free(w); }
+            const wd = Wide(workDir); Ptr.CallI32(Method(link, 9), link, wd); Ptr.Free(wd);
+            if (args != "") { const wa = Wide(args); Ptr.CallI32(Method(link, 11), link, wa); Ptr.Free(wa); }
+            const wi = Wide(iconPath); Ptr.CallI32(Method(link, 17), link, wi, 0); Ptr.Free(wi);
+            const wt = Wide(targetExe); Ptr.CallI32(Method(link, 20), link, wt); Ptr.Free(wt);
+            const pfOut = Ptr.Alloc(8);
+            Ptr.StorePtr(pfOut, Ptr.Null());
+            if (Ptr.CallI32(Method(link, 0), link, pfIid, pfOut) == 0) {
+                const pf = Ptr.LoadPtr(pfOut);
+                if (!Ptr.IsNull(pf)) {
+                    const wl = Wide(lnkPath);
+                    const sr = Ptr.CallI32(Method(pf, 6), pf, wl, 1);
+                    Ptr.Free(wl);
+                    if (sr == 0) { ok = true; }
+                    Ptr.CallI32(Method(pf, 2), pf);
+                }
+            }
+            Ptr.Free(pfOut);
+            Ptr.CallI32(Method(link, 2), link);
+        }
+    }
+    Ptr.Free(result); Ptr.Free(cls); Ptr.Free(iid); Ptr.Free(pfIid);
+    if (init == 0 || init == 1) { Ptr.CallVoid(Ole("CoUninitialize")); }
+    return ok;
+}

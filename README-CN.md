@@ -37,6 +37,7 @@ uninstall；后四者必须显式--dry-run，默认结构化JSON，exit0仅检�
 含空格的同目录sh包装器；全部输入哈希不变。首轮复制包装器到noexec失败，改只读挂载后通过。
 Win64 PE仅链接，CMD/PS1未实际执行；macOS arm64完整CLI stock链接固定槽容量不足，未回退。
 MSI子库见 [msi](msi/README.md)，真实安装生命周期尚未签收。
+Windows 实际可用的 per-user 单文件安装器引擎见 [setup](setup/README.md)：`pack` / `install` / `uninstall` / `inspect`，XPRESS 压缩、HKCU 文件关联与开始菜单快捷方式、ARP 条目、无签名、无需管理员或官方登记，已在 Windows x64 实机完成安装/卸载/重装烟测。
 目录前缀大小写一致性：清单或新旧并集内 Data/A 与 data/B 现在明确拒绝，不静默合并。当前受影响纯VM/WBC各8/8、CLI VM19/19；此前原生20/20为历史精确阶段。
 可扩容Apple stock编译器已解决此前本CLI固定槽容量缺口：精确root e56a8b5实际Mac arm64只读CLI20/20（含空格sh包装路径），无安装。DMG子库 [dmg](dmg/README.md) 纯Wang原始APM UDIF容器经真实OS校验并只读挂载自有测试.app后卸载；历史原始HFS由可选维护者OS工具测试输入。新增纯Wang有界HFSX v5/APM构造，固定2MiB卷、最多32条/1MiB数据，实际stock0 Mac原生、独立只读fsck和挂载四个文件（含空文件）及权限一致后卸载，无执行或安装。托管安装与更广泛文件系统仍待验收。
 独立 [trust](trust/README.md) 子包已实现独立提供信任策略和真实Ed25519验签，stock0 VM/WBC/Linux amd64及实际Mac arm64冷消费正反验证；根CLI仍仅形状，Mac x64/Win安装器信任验收独立。无需签名私钥在运行时，不实际安装。

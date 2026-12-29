@@ -1,0 +1,5 @@
+[package]
+name = "wang-pc-installer-setup"
+version = "0.1.0"
+entry = "src/Main.wang"
+description = "Native single-file per-user Windows setup engine built by Wang"
