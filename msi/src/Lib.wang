@@ -240,3 +240,59 @@ pub fn BuildLocalizedProviderRequest(spec:LocalizedProductSpec,files:List<Locali
  const wire=writer.snapshot();if(wire.Len()!=size){return requestFailure("localized_request_encoding");}
  return new ProviderRequest{Ok:true,Error:"",Wire:wire,Sha256:Crypto.Sha256Hex(Crypto.HexEncode(wire))};
 }
+
+// Fixed managed install sequence *data*, not execution authority. A future
+// owned provider must reconstruct, independently validate and refuse unknowns.
+pub class ManagedMsiProfile {
+ readonly Architecture:string; readonly Context:string; readonly UiMode:string;
+ readonly RestartPolicy:string; readonly OverwritePolicy:string; readonly Operation:string;
+}
+pub class StandardActionSequenceRow { readonly Action:string; readonly Condition:string; readonly Sequence:int32; }
+pub class CreateFolderRow { readonly Directory:string; readonly Component:string; }
+pub class ManagedMsiSequencePlan {
+ readonly Ok:bool; readonly Error:string; readonly CanExecute:bool;
+ readonly Operation:string; readonly ProductPlan:MsiPlan;
+ readonly Actions:List<StandardActionSequenceRow>; readonly Folders:List<CreateFolderRow>;
+ readonly LaunchConditions:List<LaunchConditionRow>; readonly FixedProperties:List<PropertyRow>;
+ readonly RequiredPreflight:List<string>;
+}
+fn sequenceFailure(reason:string)->ManagedMsiSequencePlan{return new ManagedMsiSequencePlan{Ok:false,Error:reason,CanExecute:false,Operation:"",ProductPlan:fail(reason),Actions:List.New(),Folders:List.New(),LaunchConditions:List.New(),FixedProperties:List.New(),RequiredPreflight:List.New()};}
+fn standardActions()->List<StandardActionSequenceRow>{
+ const rows:List<StandardActionSequenceRow> = List.New();
+ const names=["FindRelatedProducts","LaunchConditions","ValidateProductID","CostInitialize","FileCost","CostFinalize","InstallValidate","InstallInitialize","RemoveExistingProducts","ProcessComponents","UnpublishFeatures","RemoveRegistryValues","RemoveShortcuts","RemoveFiles","RemoveFolders","CreateFolders","InstallFiles","CreateShortcuts","WriteRegistryValues","RegisterUser","RegisterProduct","PublishFeatures","PublishProduct","InstallFinalize"];
+ const orders=[25,100,700,800,900,1000,1400,1500,1510,1600,1800,2600,3200,3500,3600,3700,4000,4500,5000,6000,6100,6300,6400,6600];
+ for i in 0..names.Len(){var condition="";if(i==0){condition="NOT Installed";}else if(i==8){condition="NOT Installed AND WANGOLD";}rows.Push(new StandardActionSequenceRow{Action:names[i],Condition:condition,Sequence:orders[i]});}
+ return rows;
+}
+// Profile is a requested operation and fixed policy, never an observation of
+// the actual filesystem/Windows Installer/store or permission to dispatch.
+pub fn BuildManagedMsiSequence(spec:LocalizedProductSpec,files:List<LocalizedFileSource>,profile:ManagedMsiProfile)->ManagedMsiSequencePlan{
+ if(profile.Architecture!="windows-x64"||profile.Context!="current-user"||profile.UiMode!="quiet"||profile.RestartPolicy!="never"||profile.OverwritePolicy!="reject-modified"){return sequenceFailure("unsupported_managed_profile");}
+ if(profile.Operation!="install"&&profile.Operation!="major-upgrade"&&profile.Operation!="repair"&&profile.Operation!="uninstall"){return sequenceFailure("unsupported_operation");}
+ const checked=BuildLocalizedPlan(spec,files);if(!checked.Ok){return sequenceFailure(checked.Error);}
+ const plan=checked.Plan;const folders:List<CreateFolderRow> = List.New();
+ var entryComponent="";for i in 0..files.Len(){if(files.Get(i).LongName==spec.EntryFileLongName){entryComponent=plan.Files.Get(i).Component;}}
+ if(entryComponent==""){return sequenceFailure("missing_entry");}
+ // Only product-owned directories, never Desktop or profile roots.
+ folders.Push(new CreateFolderRow{Directory:"INSTALLDIR",Component:entryComponent});if(spec.StartMenuShortcut.Enabled){folders.Push(new CreateFolderRow{Directory:"MENUDIR",Component:"StartMenuComponent"});}
+ const launch:List<LaunchConditionRow> = List.New();for i in 0..plan.LaunchConditions.Len(){launch.Push(plan.LaunchConditions.Get(i));}
+ launch.Push(new LaunchConditionRow{Condition:"NOT ALLUSERS",Description:"Only the current user context is supported."});
+ launch.Push(new LaunchConditionRow{Condition:"NOT RollbackDisabled",Description:"Windows Installer rollback must be enabled."});
+ const properties:List<PropertyRow> = List.New();properties.Push(new PropertyRow{Name:"REBOOT",Value:"ReallySuppress"});
+ // Requirements only; no public caller-supplied boolean is accepted as proof.
+ const preflight:List<string> = List.New();
+ preflight.Push("VerifyPublisherAndExactManifestArtifact");
+ preflight.Push("VerifyCurrentUserNoElevationOrPerMachineContext");
+ preflight.Push("VerifyHeldTargetNtfsLongNamesAndExactIdentityNoReparse");
+ preflight.Push("VerifyRollbackEnabledWithoutChangingPolicy");
+ preflight.Push("VerifyNoModifiedUnknownOrUnownedTargets");
+ preflight.Push("VerifyNoForcedOverwriteOrArbitraryInstallerProperties");
+ if(profile.Operation=="install"){preflight.Push("RequireAbsentProductAndRelatedProducts");}
+ else if(profile.Operation=="major-upgrade"){preflight.Push("RequireExactOneOlderOwnedRelatedProductAndStableUpgradeCode");}
+ else if(profile.Operation=="repair"){preflight.Push("RequireExactInstalledOwnedProductAndReceipt");}
+ else{preflight.Push("RequireExactInstalledOwnedProductAndReceiptForRemoval");}
+ preflight.Push("RequireExplicitAuthorizedDispatchAndSuppressRestart");
+ preflight.Push("VerifyExactPostconditionBeforeProtectedReceiptCommit");
+ preflight.Push("OnUnknownOutcomeReconcileNeverReplay");
+ return new ManagedMsiSequencePlan{Ok:true,Error:"",CanExecute:false,Operation:profile.Operation,ProductPlan:plan,Actions:standardActions(),Folders:folders,LaunchConditions:launch,FixedProperties:properties,RequiredPreflight:preflight};
+}

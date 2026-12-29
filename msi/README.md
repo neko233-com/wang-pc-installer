@@ -218,3 +218,43 @@ EN 553 B SHA256
 Both embed the exact 117-byte CAB. Current native WMSI1 C parser was
 independently verified to reject both WMSI2 wires; its original known
 WMSI1 positive still passed. No native localized path is enabled.
+
+### Fixed managed InstallExecuteSequence (pure planning only)
+
+`BuildManagedMsiSequence(spec,files,profile)` rebuilds checked localized
+product data and returns a fixed 24-row standard sequence, two optional
+product-owned CreateFolder rows (INSTALLDIR, own MENUDIR only), fixed
+LaunchConditions and property constraints, and explicit required preflight
+IDs. Requested profile allows only windows-x64/current-user/quiet/never
+restart/reject-modified with install, major-upgrade, repair or uninstall
+intent; unsupported modes fail empty. `CanExecute=false` always. The
+preflight list is not proof, does not accept caller observations as
+authority and dispatches nothing.
+
+FindRelatedProducts25 precedes LaunchConditions100 and costing. InstallValidate
+1400 precedes Initialize1500; RemoveExistingProducts1510 has fixed condition
+`NOT Installed AND WANGOLD` and is inside the transaction before
+ProcessComponents1600 (script-generating actions); Finalize6600 closes the
+sequence. This placement is intentional rollback design, not an actual
+rollback guarantee. Conditions include exact long names, no ALLUSERS and
+`NOT RollbackDisabled`; only fixed REBOOT=ReallySuppress, no arbitrary
+properties, force-all overwrite, service, custom action, reboot or application
+execution. Create/RemoveFolder scope never includes Desktop or profile root.
+
+A future managed provider must independently verify signature and exact
+manifest/artifact, current standard user and context, held owned NTFS target
+identity without reparse and actual long-name capability (SHORTFILENAMES
+alone cannot prove a volume supports long names), rollback policy enabled
+without changing it, exact operation-specific related/installed product
+state, no unowned or modified target files, explicit authorization, and
+postconditions before protected receipt commit. Never force REINSTALLMODE
+to overwrite modified user data. On unknown outcome, reconcile, never replay.
+Actual stock0 VM/WBC/Mac native pure tests2/2 each; no MSI sequence native
+table generation/install/repair/upgrade/uninstall actual proof.
+
+Official references: [standard execute sequence](https://learn.microsoft.com/en-us/windows/win32/msi/suggested-installexecutesequence),
+[FindRelatedProducts](https://learn.microsoft.com/en-us/windows/win32/msi/findrelatedproducts-action),
+[RemoveExistingProducts](https://learn.microsoft.com/en-us/windows/win32/msi/removeexistingproducts-action),
+[RollbackDisabled](https://learn.microsoft.com/en-us/windows/win32/msi/rollbackdisabled),
+[CreateFolder](https://learn.microsoft.com/en-us/windows/win32/msi/createfolder-table),
+[file version rules](https://learn.microsoft.com/en-us/windows/win32/msi/file-versioning-rules).

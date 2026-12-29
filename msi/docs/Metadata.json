@@ -297,6 +297,61 @@
         "summary": "编码独立精确的 WMSI0002 本地化请求。",
         "details": "重新校验产品和文件；固定 UTF8 语言、别名、快捷方式 flags/GUID 和精确 CAB，上限4,250,000字节。当前 WMSI1 原生拒绝2；无部分字节或验签。"
       }
+    },
+    {
+      "id": "wang-pc-installer-msi::class:ManagedMsiProfile",
+      "en": {
+        "summary": "Explicit requested managed MSI profile.",
+        "details": "Only per-user x64 quiet, never restart, reject modified target, four intents. Not an observed state."
+      },
+      "zh-CN": {
+        "summary": "显式请求的托管 MSI 配置。",
+        "details": "仅当前用户 x64 quiet、不重启、拒绝修改覆盖及四种意图，不是实际状态。"
+      }
+    },
+    {
+      "id": "wang-pc-installer-msi::class:StandardActionSequenceRow",
+      "en": {
+        "summary": "One fixed standard Windows Installer action.",
+        "details": "Name, exact condition and numeric order; never arbitrary custom actions."
+      },
+      "zh-CN": {
+        "summary": "固定标准 Windows Installer 动作。",
+        "details": "名称、精确条件和顺序；不允许任意自定义动作。"
+      }
+    },
+    {
+      "id": "wang-pc-installer-msi::class:CreateFolderRow",
+      "en": {
+        "summary": "One owned product folder component mapping.",
+        "details": "Only INSTALLDIR and optional own MENUDIR; never Desktop or profile root."
+      },
+      "zh-CN": {
+        "summary": "产品自有目录与组件映射。",
+        "details": "仅 INSTALLDIR 和可选自有 MENUDIR，不含桌面或用户根。"
+      }
+    },
+    {
+      "id": "wang-pc-installer-msi::class:ManagedMsiSequencePlan",
+      "en": {
+        "summary": "Checked pure sequence data, not execution authority.",
+        "details": "Typed action, owned folder, conditions, fixed properties and required preflight descriptors; CanExecute=false."
+      },
+      "zh-CN": {
+        "summary": "已校验的纯动作计划，非执行授权。",
+        "details": "标准动作、自有目录、条件、固定属性及预检描述；CanExecute=false。"
+      }
+    },
+    {
+      "id": "wang-pc-installer-msi::function:BuildManagedMsiSequence",
+      "en": {
+        "summary": "Rebuild checked product and fixed managed action sequence.",
+        "details": "24 exact standard rows; early related discovery, transactional removal position and rollback guard, no forced overwrite or native install."
+      },
+      "zh-CN": {
+        "summary": "重构校验产品及固定托管动作序列。",
+        "details": "24 条精确标准动作、前置相关产品检测、事务内移除与回滚约束；不强制覆盖或原生安装。"
+      }
     }
   ]
 }

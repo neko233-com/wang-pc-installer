@@ -21,3 +21,7 @@ Windows 真机维护者独立可行性验证：`integration/WindowsComAuthoringP
 另一个物理 NTFS 维护者测试 `WindowsNtfsCustodyProof.ps1` 使用当前令牌、受保护单一可继承 ACE，目录 flags3/protected，子文件 flags16/inherited，mask1F01FF；实际句柄身份/路径/卷/ACL 一致，重新验证后仅用句柄删除并确认不存在。无按路径盲删、全局权限变更或安装。两项是独立 OS 原语佐证，不是 Wang 原生 stock0 MSI 端到端成功；Wine ACL 拒绝仍如实保留，物理 stock PE 读回和生命周期仍待验证。维护者 PowerShell/C# 不属于用户 Wang 编译/运行依赖。
 
 `BuildLocalizedProviderRequest` 新增纯 WMSI0002 版本：24 字节头（magic8、总长u32、文件数/快捷方式flags/语言/代码页u16、保留u32零），固定计数 UTF8 产品/升级/包 GUID、版本、产品/厂商、短长目录、精确长入口；启用的开始菜单/桌面记录固定顺序（GUID/短名/长名），文件顺序短长名/GUID/大小u32，加 CAB 长度u32 和精确 CAB，无尾随，最大4,250,000字节。重新校验构造，不接受可改计划、任意 SQL/路径/动作；失败空字节、散列不是签名。实际 stock0 VM/WBC/Mac native 各2/2，独立 Python 两份金样本精确往返且1297负例拒绝，CN699B/EN553B，同一 CAB117；当前 WMSI1 C 解析器明确拒绝两份 WMSI2，原 WMSI1 正例仍通过。未启用本地化原生写入。
+
+`BuildManagedMsiSequence` 新增纯固定标准安装动作计划，重新校验本地化产品；仅 windows-x64/当前用户/quiet/不重启/拒绝修改覆盖，支持 install/major-upgrade/repair/uninstall 意图，其他拒绝且空结果，始终 CanExecute=false。24 行固定标准动作：FindRelatedProducts25 在 LaunchConditions100 前；Initialize1500 后 RemoveExistingProducts1510（NOT Installed AND WANGOLD）且在 ProcessComponents1600 生成脚本前，Finalize6600 收尾；是回滚设计，不是实际回滚保证。仅自有 INSTALLDIR/开始菜单子目录，不创建/移除桌面或用户根目录。固定 NOT SHORTFILENAMES、NOT ALLUSERS、NOT RollbackDisabled，REBOOT=ReallySuppress；无自定义动作、服务、强制覆盖、重启或应用执行。
+
+实际托管提供器仍需独立验签/精确制品、当前用户及无提升、持有目标 NTFS 身份及长名支持（不能单靠 SHORTFILENAMES）、启用回滚且不改系统策略、精确旧产品状态、无未知/已修改用户文件、明确授权和结果验收再提交保护收据。未知不重放、不用 REINSTALLMODE 强制替换用户修改。纯 stock0 VM/WBC/Mac native 各2/2；未生成真实标准序列表、未安装/修复/升级/卸载。

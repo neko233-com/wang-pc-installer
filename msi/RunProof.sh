@@ -24,6 +24,9 @@ python3 -B integration/VerifyProviderEnvelope.py "$work/request.txt"
 "$compiler" test tests/LocalizedEnvelope.test.wang --strict --wbc -j 1
 "$compiler" run integration/LocalizedEnvelope.wang > "$work/localized.txt"
 python3 -B integration/VerifyLocalizedEnvelope.py "$work/localized.txt"
+"$compiler" check tests/ManagedSequence.test.wang --ownership
+"$compiler" test tests/ManagedSequence.test.wang --strict -j 1
+"$compiler" test tests/ManagedSequence.test.wang --strict --wbc -j 1
 if [[ -n "${WANG_GATE_NATIVE_DIR:-}" ]]; then
   mkdir "$work/empty-path"
   compiler=$(command -v "$compiler")
