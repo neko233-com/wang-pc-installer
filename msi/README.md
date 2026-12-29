@@ -160,3 +160,35 @@ Locale pairs: 1033/1252 conservative ASCII and 2052/936 ASCII plus U+4E00–U+9F
 WMSI0001 remains the earlier ASCII contract, no localized native envelope. Compiler [stock0 candidate](https://github.com/neko233-com/wang-mig/blob/8b3b314023df0a2fff2bd960edaa42ee7736539c/docs/msi-stock-provider.md) cross-links but Wine ACL custody rejected with no MSI bytes. Physical Windows NTFS authoring, localized database codepage import and independent readback, standard sequence and lifecycle remain open. Pure VM/WBC and stock Mac native 4/4 each; adjacent legacy plan4/4 and envelope1/1 each VM/WBC on exact compiler f7ccb924. No user install or product migration.
 
 Official references: [Filename](https://learn.microsoft.com/en-us/windows/win32/msi/filename), [Directory](https://learn.microsoft.com/en-us/windows/win32/msi/directory-table), [Shortcut](https://learn.microsoft.com/en-us/windows/win32/msi/shortcut-table), [SHORTFILENAMES](https://learn.microsoft.com/en-us/windows/win32/msi/shortfilenames), [Database codepage](https://learn.microsoft.com/en-us/windows/win32/msi/setting-the-code-page-of-a-database), [Summary codepage](https://learn.microsoft.com/en-us/windows/win32/msi/codepage-summary).
+
+### Physical Windows independent localized reference (maintainer-only)
+
+`integration/LocalizedCabinet.wang` re-creates the 117-byte CAB from the
+localized synthetic plan; exact SHA256
+`ba64cfb76cb7b7798fc39f650a0f7a560a90f727deef0612adb6d4c7a4d52ad0`.
+On physical Windows, `integration/WindowsComLocalizedProof.ps1` used
+built-in Installer COM, fixed 12 tables and parameter-bound rows, a new
+owned temporary MSI and CAB only. It imported database `_ForceCodepage`
+936 prior to schema rows, committed, reopened read-only, exported actual
+codepage 936, verified language2052, Chinese product/vendor/file/shortcut
+and summary strings, exact long EXE/folder short|long pairs, compressed
++Vital16896, three files, five components, five HKCU rows, two independently
+owned shortcuts, only own Start Menu directory removal, long-name condition,
+no ALLUSERS, exact embedded CAB117 and OLE header. Actual database 20,480
+bytes, observed SHA256
+`3d5327f7367d04b6b0051824f16b2c819d80969b5d99eb34e8e087730b875050`;
+own artifacts cleaned. No installation or user product identity.
+
+Separate physical Windows `integration/WindowsNtfsCustodyProof.ps1`
+checked the provider's exact owner-token protected inheritable ACE on a
+uniquely owned NTFS directory and inherited child, exact held path/volume/
+identity; directory flags3 protected, child flags16 inherited, both
+mask1F01FF. Revalidated the same owner/identity/ACL and marked deletion via
+the held handle only; confirmed both absent. No path-based deletion or
+global security changes. Maintainer C# Add-Type/PInvoke is for this proof,
+not a Wang build/runtime requirement.
+
+These two positive, different Windows OS primitives do not establish
+end-to-end Wang stock MSI authoring; Wine candidate ACL red remains in the
+compiler receipt and physical stock PE actual generation/readback remains
+open. No installer execution, signing, standard sequence, ICE or lifecycle.

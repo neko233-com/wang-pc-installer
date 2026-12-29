@@ -15,3 +15,7 @@ Windows 真机维护者独立可行性验证：`integration/WindowsComAuthoringP
 `BuildLocalizedPlan` 显式稳定 ASCII 8.3 短名和精确长名，不自动创建别名或改名；额外固定 `NOT SHORTFILENAMES` 约束（实际标准安装动作仍待验证）。拒绝路径、ADS、管道符、前后空格/点、DOS 设备名和交叉大小写冲突。仍为 1–64 文件/4MiB，有界复制后复用原 CAB。语言 1033/1252 保守 ASCII、2052/936 ASCII+U+4E00–U+9FA5 共20,902 汉字，独立 CP936 往返检查通过，不做任意 Unicode 或最佳匹配替换。开始菜单及桌面快捷方式可独立选择，各自 GUID 和 HKCU keypath；仅可移除自己开始菜单子目录，绝不移除桌面目录。
 
 实际纯 VM/WBC/Mac stock0 native 各4/4，旧计划4/4及 WMSI0001 编码1/1 各 VM/WBC。WMSI0001 仍限原 ASCII。编译器 [stock0 原生候选收据](https://github.com/neko233-com/wang-mig/blob/8b3b314023df0a2fff2bd960edaa42ee7736539c/docs/msi-stock-provider.md) 已交叉链接，但 Wine ACL 验证拒绝，无 MSI 字节；物理 Windows NTFS、数据库中文代码页读回和安装生命周期未验证。
+
+物理 Windows 独立维护者收据：`LocalizedCabinet.wang` 从本地化合成计划生成精确 117B CAB；`WindowsComLocalizedProof.ps1` 用系统 Installer COM 导入并重新导出数据库 _ForceCodepage936、语言2052，独立读回中文产品/厂商/文件/两快捷方式和摘要、精确长 EXE/目录、Vital+压缩16896、3 文件/5 组件/5 HKCU 标记/2 快捷方式、长名约束、仅自己的开始菜单目录移除、无 ALLUSERS、CAB117 字节完全一致。真实 OLE MSI 20,480B，SHA256 `3d5327f7367d04b6b0051824f16b2c819d80969b5d99eb34e8e087730b875050`，自有临时文件清理。
+
+另一个物理 NTFS 维护者测试 `WindowsNtfsCustodyProof.ps1` 使用当前令牌、受保护单一可继承 ACE，目录 flags3/protected，子文件 flags16/inherited，mask1F01FF；实际句柄身份/路径/卷/ACL 一致，重新验证后仅用句柄删除并确认不存在。无按路径盲删、全局权限变更或安装。两项是独立 OS 原语佐证，不是 Wang 原生 stock0 MSI 端到端成功；Wine ACL 拒绝仍如实保留，物理 stock PE 读回和生命周期仍待验证。维护者 PowerShell/C# 不属于用户 Wang 编译/运行依赖。

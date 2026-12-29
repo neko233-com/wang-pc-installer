@@ -1,0 +1,12 @@
+import "../src/Lib.wang" as msi;
+import "./Fixture.wang" as fixture;
+fn main(){
+ const sources=fixture.Files(false);
+ const files:List<msi.LocalizedFileSource> = List.New();
+ const names=["LongExample233.exe","Empty.txt","数据文件.bin"];
+ const shorts=["LONGEX23.EXE","Empty.txt","DATA.BIN"];
+ for i in 0..sources.Len(){const row=sources.Get(i);const owned=Bytes.New(row.Data.Len());for j in 0..owned.Len(){owned[j]=row.Data[j];}files.Push(new msi.LocalizedFileSource{ShortName:shorts[i],LongName:names[i],ComponentCode:row.ComponentCode,Data:owned});}
+ const spec=new msi.LocalizedProductSpec{ProductCode:"\{11111111-1111-4111-8111-111111111111\}",UpgradeCode:"\{22222222-2222-4222-8222-222222222222\}",PackageCode:"\{33333333-3333-4333-8333-333333333333\}",ProductVersion:"1.2.3",ProductName:"长名称工具",Manufacturer:"测试厂商",InstallFolderShortName:"LONGEX23",InstallFolderLongName:"LongExample233",EntryFileLongName:"LongExample233.exe",ProductLanguage:2052,StartMenuShortcut:new msi.LocalizedShortcutSpec{Enabled:true,ShortName:"LONGEX23",LongName:"长名称工具",ComponentCode:"\{44444444-4444-4444-8444-444444444444\}"},DesktopShortcut:new msi.LocalizedShortcutSpec{Enabled:true,ShortName:"LONGEX23",LongName:"长名称工具",ComponentCode:"\{88888888-8888-4888-8888-888888888888\}"}};
+ const p=msi.BuildLocalizedPlan(spec,files);Assert(p.Ok&&!p.Plan.DatabaseSupported);AssertEq(p.Codepage,936);
+ AssertEq(p.Plan.CabinetSha256,"ba64cfb76cb7b7798fc39f650a0f7a560a90f727deef0612adb6d4c7a4d52ad0");Io.Println(Crypto.HexEncode(p.Plan.Cabinet));Io.Println(p.Plan.CabinetSha256);
+}
