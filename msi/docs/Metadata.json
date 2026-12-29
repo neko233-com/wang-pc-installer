@@ -231,6 +231,61 @@
         "summary": "从校验后的可信产品和文件编码 WMSI0001。",
         "details": "重新生成校验计划，固定计数 ASCII 字段、文件身份/大小和精确 CAB；上限 4,210,000 字节，无任意路径/SQL/动作。原生读取器仍需独立校验。"
       }
+    },
+    {
+      "id": "wang-pc-installer-msi::class:LocalizedFileSource",
+      "en": {
+        "summary": "Explicit stable short and exact long basename, bytes and component GUID.",
+        "details": "Caller keeps stable component identity; no filesystem scan."
+      },
+      "zh-CN": {
+        "summary": "显式稳定短名、精确长名、字节和组件 GUID。",
+        "details": "调用方保持组件身份稳定，不扫描文件系统。"
+      }
+    },
+    {
+      "id": "wang-pc-installer-msi::class:LocalizedShortcutSpec",
+      "en": {
+        "summary": "Independent optional shortcut alias, label and unique component GUID.",
+        "details": "Disabled requires empty fields; each enabled GUID must be unique."
+      },
+      "zh-CN": {
+        "summary": "独立可选快捷方式短长名和唯一组件 GUID。",
+        "details": "禁用字段为空，各启用 GUID 唯一。"
+      }
+    },
+    {
+      "id": "wang-pc-installer-msi::class:LocalizedProductSpec",
+      "en": {
+        "summary": "Explicit product, long folder, entry and locale/shortcut choices.",
+        "details": "1033/1252 ASCII or 2052/936 conservative Han; per-user only."
+      },
+      "zh-CN": {
+        "summary": "显式产品、长目录、入口、语言和快捷方式。",
+        "details": "1033/1252 ASCII 或 2052/936 保守汉字，仅当前用户。"
+      }
+    },
+    {
+      "id": "wang-pc-installer-msi::class:LocalizedMsiPlan",
+      "en": {
+        "summary": "Pure checked table plan with exact language/codepage; no native MSI.",
+        "details": "Contains typed rows and original uncompressed CAB; DatabaseSupported false."
+      },
+      "zh-CN": {
+        "summary": "精确语言/代码页的纯表计划；非原生 MSI。",
+        "details": "含类型化行和原有无压缩 CAB；DatabaseSupported 为 false。"
+      }
+    },
+    {
+      "id": "wang-pc-installer-msi::function:BuildLocalizedPlan",
+      "en": {
+        "summary": "Checked long aliases, conservative locale, separate shortcuts and bounded shared CAB; no native installation.",
+        "details": "Reject name and GUID collisions; fixed NOT SHORTFILENAMES, separate HKCU keypaths, no Desktop remove-directory."
+      },
+      "zh-CN": {
+        "summary": "校验长短名、保守语言、独立快捷方式及有界共用 CAB；无原生安装。",
+        "details": "拒绝名称与 GUID 冲突，固定长名约束，独立 HKCU keypath，不删除桌面目录。"
+      }
     }
   ]
 }

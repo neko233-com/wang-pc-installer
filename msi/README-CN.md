@@ -9,3 +9,9 @@
 Windows 真机维护者独立可行性验证：`integration/WindowsComAuthoringProof.ps1` 用系统内置 Windows Installer COM 产生 20480 字节真实 OLE MSI 数据库，精确嵌入 Wang 117 字节 CAB；重新打开只读验证产品/升级/包 GUID、版本、x64 摘要、无 ALLUSERS、3 文件/4 组件/4 HKCU 标记/2 升级行、CAB 字节完全一致。仅合成数据，清理自己临时文件，不安装、写注册表、重启或触及用户产品。这不是 Wang 原生 MSI 生成，也不是完整可执行安装包；动作序列、签名、ICE 和生命周期未验证。
 
 新增纯 `BuildProviderRequest` 固定 WMSI0001 编码（最大 4,210,000 字节），从原产品与文件重新校验构建，拒绝可编辑计划、任意 SQL、路径或动作。精确长度/字段/文件身份/大小/CAB，无尾随；SHA256 仅数据散列，不是验签或授权。文件属性新增必需 Vital 与压缩合计 16896；历史 Windows COM 可行性不推断新属性。VM/WBC 相关各2/2，独立 Python 精确510字节请求和 CAB 散列验证，API21/21。原生提供器和真实 MSI 动作序列仍待验证。
+
+## 本地化长文件名纯计划
+
+`BuildLocalizedPlan` 显式稳定 ASCII 8.3 短名和精确长名，不自动创建别名或改名；额外固定 `NOT SHORTFILENAMES` 约束（实际标准安装动作仍待验证）。拒绝路径、ADS、管道符、前后空格/点、DOS 设备名和交叉大小写冲突。仍为 1–64 文件/4MiB，有界复制后复用原 CAB。语言 1033/1252 保守 ASCII、2052/936 ASCII+U+4E00–U+9FA5 共20,902 汉字，独立 CP936 往返检查通过，不做任意 Unicode 或最佳匹配替换。开始菜单及桌面快捷方式可独立选择，各自 GUID 和 HKCU keypath；仅可移除自己开始菜单子目录，绝不移除桌面目录。
+
+实际纯 VM/WBC/Mac stock0 native 各4/4，旧计划4/4及 WMSI0001 编码1/1 各 VM/WBC。WMSI0001 仍限原 ASCII。编译器 [stock0 原生候选收据](https://github.com/neko233-com/wang-mig/blob/8b3b314023df0a2fff2bd960edaa42ee7736539c/docs/msi-stock-provider.md) 已交叉链接，但 Wine ACL 验证拒绝，无 MSI 字节；物理 Windows NTFS、数据库中文代码页读回和安装生命周期未验证。

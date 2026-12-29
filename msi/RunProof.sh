@@ -16,6 +16,9 @@ python3 -B integration/VerifyCabinet.py "$work/vm.txt"
 "$compiler" test tests/ProviderEnvelope.test.wang --strict --wbc -j 1
 "$compiler" run integration/ProviderEnvelope.wang > "$work/request.txt"
 python3 -B integration/VerifyProviderEnvelope.py "$work/request.txt"
+"$compiler" check tests/LocalizedPlan.test.wang --ownership
+"$compiler" test tests/LocalizedPlan.test.wang --strict -j 1
+"$compiler" test tests/LocalizedPlan.test.wang --strict --wbc -j 1
 if [[ -n "${WANG_GATE_NATIVE_DIR:-}" ]]; then
   mkdir "$work/empty-path"
   compiler=$(command -v "$compiler")

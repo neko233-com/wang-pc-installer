@@ -150,3 +150,13 @@ independent Python parser validates exact510-byte request SHA256
 `f05984ca073fe95b0a4522793e0df3cb4984158679fd95c729f6f4a1bba75eb0`
 and embedded CAB hash. Current compiler-backed bilingual API21/21 deterministic
 Check. No new Windows provider or live installation.
+
+## Localized long-name plan (pure)
+
+`BuildLocalizedPlan(LocalizedProductSpec,List<LocalizedFileSource>)` preserves explicit stable short aliases and exact long identities in MSI `short|long` fields (synthetic `LONGEX23.EXE|LongExample233.exe`). No environment-generated alias or silent rename. Fixed `NOT SHORTFILENAMES` records the long-name requirement; standard action sequencing is pending. Reject path separators, ADS, pipe, leading/trailing space/dot, device stems, and cross short/long case collisions. Same bounded CAB, 1–64 files and 4MiB payload; one bounded owner copy reuses the validated planner.
+
+Locale pairs: 1033/1252 conservative ASCII and 2052/936 ASCII plus U+4E00–U+9FA5 (20,902 Han scalars independently roundtrip through Python CP936). No arbitrary Unicode or best-fit. Exact codepage, language, summary template, labels, and optional independently GUID-owned Start Menu/Desktop shortcuts with HKCU keypaths. Neither/either/both choices; only the product-owned Start Menu subdirectory may be removed, never the Desktop folder.
+
+WMSI0001 remains the earlier ASCII contract, no localized native envelope. Compiler [stock0 candidate](https://github.com/neko233-com/wang-mig/blob/8b3b314023df0a2fff2bd960edaa42ee7736539c/docs/msi-stock-provider.md) cross-links but Wine ACL custody rejected with no MSI bytes. Physical Windows NTFS authoring, localized database codepage import and independent readback, standard sequence and lifecycle remain open. Pure VM/WBC and stock Mac native 4/4 each; adjacent legacy plan4/4 and envelope1/1 each VM/WBC on exact compiler f7ccb924. No user install or product migration.
+
+Official references: [Filename](https://learn.microsoft.com/en-us/windows/win32/msi/filename), [Directory](https://learn.microsoft.com/en-us/windows/win32/msi/directory-table), [Shortcut](https://learn.microsoft.com/en-us/windows/win32/msi/shortcut-table), [SHORTFILENAMES](https://learn.microsoft.com/en-us/windows/win32/msi/shortfilenames), [Database codepage](https://learn.microsoft.com/en-us/windows/win32/msi/setting-the-code-page-of-a-database), [Summary codepage](https://learn.microsoft.com/en-us/windows/win32/msi/codepage-summary).
