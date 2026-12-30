@@ -27,3 +27,5 @@
 - [x] Realistic GUI-sized fixed 16MiB HFSX/APM streaming recipe and bounded UDIF tail, actual existing font/OFL held-window verification; no large image/output or managed install.
 - [x] Generic incremental SHA and ordinary cooperating Mac held streaming new-only publishing for large signed GUI DMG: one actual 16.814MB image, independent readonly verify/detach, no managed installation.
 - [ ] Windows MSI large signed held-stream publication and actual managed lifecycle; independently protected trust/activation and OS signing separate.
+
+- [x] Canonical source migration on actual CWANG=0 b7c9c8a64b3e59d69c2d40139d49d520bb4056db38e4ac94c7d5b29cd414964b: 62 Wang source files and five dependency manifests (exact Git coordinates unchanged); 2,019 parsed qualifier/import spans, eight same-source local checked graphs preserve symbols and typed IR. 70/70 direct strict source checks including two test-only owner-copy helpers, 33 unique selected primary VM tests across eight packages including original signature/custody/golden assertions. No new platform/native/installation claim; no signed artifact changed.

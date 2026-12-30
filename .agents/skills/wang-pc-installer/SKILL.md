@@ -36,3 +36,7 @@ description: Build and inspect bounded Windows/macOS installer manifests and pur
 - Optional trust/cli signed Agent preview (stage/generation/intent/recovery) strict bounded canonical inputs and independently expected hashes/revision, mandatory dry-run JSON/exit, all physical/authority/actions/launch flags false. Actual Mac stock0 external38/38 no writes, optional sh/PS1/CMD. Root shape-only remains.
 
 - Optional `setup/signed/`: dual independently provisioned publisher-signed raw WPCI v1 container/target verification and StageOnly dry-run; 16 MiB/256 KiB windows, uncompressed only, no ownership or execution authority. Read `setup/signed/.agents/skills/wang-pc-installer-signed-setup/SKILL.md`.
+
+## Canonical Wang source naming
+
+Consumer dependency/import aliases use PascalCase (recommended `Installer`). Preserve exact distribution package names, Git origins, selectors, child subdirectories and lock pins; same-repository dependencies use `Installer`, `Trust` and `Dmg` where declared. No lowercase legacy aliases or implicit case folding. Keep all types top-level.

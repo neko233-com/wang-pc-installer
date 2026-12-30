@@ -1,6 +1,6 @@
-import "../src/Lib.wang" as msi;
-import "LocalizedEnvelopeFixture.wang" as fixture;
+import "../src/Lib.wang" as Msi;
+import "LocalizedEnvelopeFixture.wang" as Fixture;
 fn main(){
- const r=msi.BuildLocalizedProviderRequest(fixture.Spec(2052,true,true),fixture.Sources(2052));Assert(r.Ok);Io.Println(Crypto.HexEncode(r.Wire));Io.Println(r.Sha256);
- const a=msi.BuildLocalizedProviderRequest(fixture.Spec(1033,false,false),fixture.Sources(1033));Assert(a.Ok);Io.Println(Crypto.HexEncode(a.Wire));Io.Println(a.Sha256);
+ const r=Msi.BuildLocalizedProviderRequest(Fixture.Spec(2052,true,true),Fixture.Sources(2052));Assert(r.Ok);Io.Println(Crypto.HexEncode(r.Wire));Io.Println(r.Sha256);
+ const a=Msi.BuildLocalizedProviderRequest(Fixture.Spec(1033,false,false),Fixture.Sources(1033));Assert(a.Ok);Io.Println(Crypto.HexEncode(a.Wire));Io.Println(a.Sha256);
 }

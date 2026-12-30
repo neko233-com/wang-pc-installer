@@ -1,9 +1,9 @@
-import "../src/Lib.wang" as msi;
-import "../integration/LocalizedEnvelopeFixture.wang" as fixture;
-fn Profile(operation:string)->msi.ManagedMsiProfile{return new msi.ManagedMsiProfile{Architecture:"windows-x64",Context:"current-user",UiMode:"quiet",RestartPolicy:"never",OverwritePolicy:"reject-modified",Operation:operation};}
+import "../src/Lib.wang" as Msi;
+import "../integration/LocalizedEnvelopeFixture.wang" as Fixture;
+fn Profile(operation:string)->Msi.ManagedMsiProfile{return new Msi.ManagedMsiProfile{Architecture:"windows-x64",Context:"current-user",UiMode:"quiet",RestartPolicy:"never",OverwritePolicy:"reject-modified",Operation:operation};}
 @Test
 fn ExactStandardSequenceAndOwnFolders(){
- const p=msi.BuildManagedMsiSequence(fixture.Spec(2052,true,true),fixture.Sources(2052),Profile("major-upgrade"));
+ const p=Msi.BuildManagedMsiSequence(Fixture.Spec(2052,true,true),Fixture.Sources(2052),Profile("major-upgrade"));
  Assert(p.Ok&&!p.CanExecute&&!p.ProductPlan.DatabaseSupported);AssertEq(p.Operation,"major-upgrade");
  const actions=["FindRelatedProducts","LaunchConditions","ValidateProductID","CostInitialize","FileCost","CostFinalize","InstallValidate","InstallInitialize","RemoveExistingProducts","ProcessComponents","UnpublishFeatures","RemoveRegistryValues","RemoveShortcuts","RemoveFiles","RemoveFolders","CreateFolders","InstallFiles","CreateShortcuts","WriteRegistryValues","RegisterUser","RegisterProduct","PublishFeatures","PublishProduct","InstallFinalize"];
  const orders=[25,100,700,800,900,1000,1400,1500,1510,1600,1800,2600,3200,3500,3600,3700,4000,4500,5000,6000,6100,6300,6400,6600];
@@ -19,19 +19,19 @@ fn ExactStandardSequenceAndOwnFolders(){
 @Test
 fn OperationsAndProfileRejectBeforeAuthority(){
  for op in ["install","major-upgrade","repair","uninstall"]{
-  const p=msi.BuildManagedMsiSequence(fixture.Spec(1033,false,true),fixture.Sources(1033),Profile(op));Assert(p.Ok&&!p.CanExecute);AssertEq(p.Actions.Len(),24);AssertEq(p.Folders.Len(),1);AssertEq(p.Folders.Get(0).Directory,"INSTALLDIR");
+  const p=Msi.BuildManagedMsiSequence(Fixture.Spec(1033,false,true),Fixture.Sources(1033),Profile(op));Assert(p.Ok&&!p.CanExecute);AssertEq(p.Actions.Len(),24);AssertEq(p.Folders.Len(),1);AssertEq(p.Folders.Get(0).Directory,"INSTALLDIR");
   if(op=="install"){Assert(p.RequiredPreflight.Contains("RequireAbsentProductAndRelatedProducts"));}
   else if(op=="major-upgrade"){Assert(p.RequiredPreflight.Contains("RequireExactOneOlderOwnedRelatedProductAndStableUpgradeCode"));}
   else if(op=="repair"){Assert(p.RequiredPreflight.Contains("RequireExactInstalledOwnedProductAndReceipt"));}
   else{Assert(p.RequiredPreflight.Contains("RequireExactInstalledOwnedProductAndReceiptForRemoval"));}
  }
- for op in ["advertise","admin","patch","run","reboot","update"]{const p=msi.BuildManagedMsiSequence(fixture.Spec(1033,false,false),fixture.Sources(1033),Profile(op));Assert(!p.Ok&&!p.CanExecute&&p.Actions.Len()==0&&p.ProductPlan.Cabinet.Len()==0);}
- const bad:List<msi.ManagedMsiProfile> = List.New();
- bad.Push(new msi.ManagedMsiProfile{Architecture:"windows-arm64",Context:"current-user",UiMode:"quiet",RestartPolicy:"never",OverwritePolicy:"reject-modified",Operation:"install"});
- bad.Push(new msi.ManagedMsiProfile{Architecture:"windows-x64",Context:"per-machine",UiMode:"quiet",RestartPolicy:"never",OverwritePolicy:"reject-modified",Operation:"install"});
- bad.Push(new msi.ManagedMsiProfile{Architecture:"windows-x64",Context:"current-user",UiMode:"interactive",RestartPolicy:"never",OverwritePolicy:"reject-modified",Operation:"install"});
- bad.Push(new msi.ManagedMsiProfile{Architecture:"windows-x64",Context:"current-user",UiMode:"quiet",RestartPolicy:"force",OverwritePolicy:"reject-modified",Operation:"install"});
- bad.Push(new msi.ManagedMsiProfile{Architecture:"windows-x64",Context:"current-user",UiMode:"quiet",RestartPolicy:"never",OverwritePolicy:"force-all",Operation:"repair"});
- for i in 0..bad.Len(){const p=msi.BuildManagedMsiSequence(fixture.Spec(1033,false,false),fixture.Sources(1033),bad.Get(i));Assert(!p.Ok&&!p.CanExecute&&p.Error=="unsupported_managed_profile"&&p.Actions.Len()==0&&p.RequiredPreflight.Len()==0);}
- const invalid=msi.BuildManagedMsiSequence(fixture.Spec(1033,false,false),fixture.Sources(2052),Profile("install"));Assert(!invalid.Ok&&!invalid.CanExecute&&invalid.Actions.Len()==0);
+ for op in ["advertise","admin","patch","run","reboot","update"]{const p=Msi.BuildManagedMsiSequence(Fixture.Spec(1033,false,false),Fixture.Sources(1033),Profile(op));Assert(!p.Ok&&!p.CanExecute&&p.Actions.Len()==0&&p.ProductPlan.Cabinet.Len()==0);}
+ const bad:List<Msi.ManagedMsiProfile> = List.New();
+ bad.Push(new Msi.ManagedMsiProfile{Architecture:"windows-arm64",Context:"current-user",UiMode:"quiet",RestartPolicy:"never",OverwritePolicy:"reject-modified",Operation:"install"});
+ bad.Push(new Msi.ManagedMsiProfile{Architecture:"windows-x64",Context:"per-machine",UiMode:"quiet",RestartPolicy:"never",OverwritePolicy:"reject-modified",Operation:"install"});
+ bad.Push(new Msi.ManagedMsiProfile{Architecture:"windows-x64",Context:"current-user",UiMode:"interactive",RestartPolicy:"never",OverwritePolicy:"reject-modified",Operation:"install"});
+ bad.Push(new Msi.ManagedMsiProfile{Architecture:"windows-x64",Context:"current-user",UiMode:"quiet",RestartPolicy:"force",OverwritePolicy:"reject-modified",Operation:"install"});
+ bad.Push(new Msi.ManagedMsiProfile{Architecture:"windows-x64",Context:"current-user",UiMode:"quiet",RestartPolicy:"never",OverwritePolicy:"force-all",Operation:"repair"});
+ for i in 0..bad.Len(){const p=Msi.BuildManagedMsiSequence(Fixture.Spec(1033,false,false),Fixture.Sources(1033),bad.Get(i));Assert(!p.Ok&&!p.CanExecute&&p.Error=="unsupported_managed_profile"&&p.Actions.Len()==0&&p.RequiredPreflight.Len()==0);}
+ const invalid=Msi.BuildManagedMsiSequence(Fixture.Spec(1033,false,false),Fixture.Sources(2052),Profile("install"));Assert(!invalid.Ok&&!invalid.CanExecute&&invalid.Actions.Len()==0);
 }

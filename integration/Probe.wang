@@ -1,12 +1,12 @@
-import "../src/Lib.wang" as installer;
+import "../src/Lib.wang" as Installer;
 fn main(){
- const files:List<installer.PackageFile> = List.New();files.Push(new installer.PackageFile{Path:"App.exe",Size:4,Sha256:"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"});files.Push(new installer.PackageFile{Path:"Data/Readme.txt",Size:0,Sha256:"bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"});
- const manifest=installer.BuildUserManifest("com.example.fixture","1.0.0","windows-x64","AOT","App.exe","","",files);Assert(manifest.Ok&&installer.ParseCanonicalManifest(manifest.Canonical).Sha256==manifest.Sha256);
+ const files:List<Installer.PackageFile> = List.New();files.Push(new Installer.PackageFile{Path:"App.exe",Size:4,Sha256:"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"});files.Push(new Installer.PackageFile{Path:"Data/Readme.txt",Size:0,Sha256:"bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"});
+ const manifest=Installer.BuildUserManifest("com.example.fixture","1.0.0","windows-x64","AOT","App.exe","","",files);Assert(manifest.Ok&&Installer.ParseCanonicalManifest(manifest.Canonical).Sha256==manifest.Sha256);
  const key="000102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f";const sig="000102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f202122232425262728292a2b2c2d2e2f303132333435363738393a3b3c3d3e3f";
- const signature=installer.PrepareEd25519Transcript(manifest,key,Crypto.Sha256Hex(key),sig);Assert(signature.ShapeOk&&signature.VerificationStatus=="unsupported_verifier");
- const observations:List<installer.FileObservation> = List.New();observations.Push(new installer.FileObservation{Path:"App.exe",Kind:"missing",Size:0,Sha256:""});observations.Push(new installer.FileObservation{Path:"Data/Readme.txt",Kind:"missing",Size:0,Sha256:""});
- const plan=installer.PlanInstaller("install",installer.EmptyReceipt(0),manifest,0,observations,false);Assert(plan.Ok&&!plan.ExecutionSupported);
- Io.Println(installer.PlanJson(plan));Io.Println(signature.VerificationStatus+" "+signature.TranscriptSha256);
- const occupied:List<installer.FileObservation> = List.New();occupied.Push(new installer.FileObservation{Path:"App.exe",Kind:"file",Size:4,Sha256:"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"});occupied.Push(new installer.FileObservation{Path:"Data/Readme.txt",Kind:"missing",Size:0,Sha256:""});
- const blocked=installer.PlanInstaller("install",installer.EmptyReceipt(0),manifest,0,occupied,false);Assert(!blocked.Ok&&blocked.ConflictCount==1&&!blocked.ExecutionSupported);Io.Println(installer.PlanJson(blocked));
+ const signature=Installer.PrepareEd25519Transcript(manifest,key,Crypto.Sha256Hex(key),sig);Assert(signature.ShapeOk&&signature.VerificationStatus=="unsupported_verifier");
+ const observations:List<Installer.FileObservation> = List.New();observations.Push(new Installer.FileObservation{Path:"App.exe",Kind:"missing",Size:0,Sha256:""});observations.Push(new Installer.FileObservation{Path:"Data/Readme.txt",Kind:"missing",Size:0,Sha256:""});
+ const plan=Installer.PlanInstaller("install",Installer.EmptyReceipt(0),manifest,0,observations,false);Assert(plan.Ok&&!plan.ExecutionSupported);
+ Io.Println(Installer.PlanJson(plan));Io.Println(signature.VerificationStatus+" "+signature.TranscriptSha256);
+ const occupied:List<Installer.FileObservation> = List.New();occupied.Push(new Installer.FileObservation{Path:"App.exe",Kind:"file",Size:4,Sha256:"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"});occupied.Push(new Installer.FileObservation{Path:"Data/Readme.txt",Kind:"missing",Size:0,Sha256:""});
+ const blocked=Installer.PlanInstaller("install",Installer.EmptyReceipt(0),manifest,0,occupied,false);Assert(!blocked.Ok&&blocked.ConflictCount==1&&!blocked.ExecutionSupported);Io.Println(Installer.PlanJson(blocked));
 }

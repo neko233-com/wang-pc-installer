@@ -1,6 +1,6 @@
-import "../src/Preview.wang" as preview;
+import "../src/Preview.wang" as Preview;
 fn result(args:[string],code:int32,err:string)->void{
- const r=preview.PreviewCommand(args);AssertEq(r.ExitCode,code);const j=Json.Parse(r.OutputJson);
+ const r=Preview.PreviewCommand(args);AssertEq(r.ExitCode,code);const j=Json.Parse(r.OutputJson);
  AssertEq(Json.AsString(Json.Get(j,"schema")),"wang-installer-preview/1");AssertEq(Json.AsString(Json.Get(j,"error")),err);
  Assert(Json.AsBool(Json.Get(j,"dryRun"))&&!Json.AsBool(Json.Get(j,"executionSupported"))&&!Json.AsBool(Json.Get(j,"protectedCommitSupported"))&&!Json.AsBool(Json.Get(j,"actionsPerformed"))&&!Json.AsBool(Json.Get(j,"launchAllowed")));
 }
@@ -18,7 +18,7 @@ fn StrictOptionAdmission(){
 }
 @Test
 fn MachineSchemaDeterministicAndReadOnly(){
- const a=preview.PreviewCommand(["schema"]);const b=preview.PreviewCommand(["--schema"]);AssertEq(a.ExitCode,0);AssertEq(a.OutputJson,b.OutputJson);
+ const a=Preview.PreviewCommand(["schema"]);const b=Preview.PreviewCommand(["--schema"]);AssertEq(a.ExitCode,0);AssertEq(a.OutputJson,b.OutputJson);
  const j=Json.Parse(a.OutputJson);AssertEq(Json.AsString(Json.Get(j,"contract")),"wang-installer-preview/schema/1");
  Assert(a.OutputJson.Contains("stage-preview")&&a.OutputJson.Contains("generation-preview")&&a.OutputJson.Contains("intent-preview")&&a.OutputJson.Contains("recovery-preview")&&a.OutputJson.Contains("operation_not_uninstall")&&a.OutputJson.Contains("signed_floor_advance_required"));
  Assert(Json.AsBool(Json.Get(j,"independentAuthorityRequired"))&&!Json.AsBool(Json.Get(j,"protectedCommitSupported")));

@@ -1,11 +1,11 @@
-import "../src/Lib.wang" as setup;
-import "../integration/Golden.wang" as g;
-import installer;
+import "../src/Lib.wang" as Setup;
+import "../integration/Golden.wang" as Golden;
+import Installer;
 @Test fn ShapeAndIndependentExpectedAnchor() {
-    AssertEq(setup.CanonicalRawSetupRecipe(g.Candidate),g.Recipe);
-    AssertEq(setup.CanonicalRawSetupRecipe(g.ValidManifest),"");
-    const no:List<installer.FileObservation> = List.New();
-    const r=setup.VerifyRawSetupStage("never-read",g.ValidManifest,g.ValidSha,g.ValidSignature,g.Candidate,g.CandidateSha,g.CandidateSignature,g.Anchor,g.CandidateSha,7,g.KeyId,"","",0,no);
+    AssertEq(Setup.CanonicalRawSetupRecipe(Golden.Candidate),Golden.Recipe);
+    AssertEq(Setup.CanonicalRawSetupRecipe(Golden.ValidManifest),"");
+    const no:List<Installer.FileObservation> = List.New();
+    const r=Setup.VerifyRawSetupStage("never-read",Golden.ValidManifest,Golden.ValidSha,Golden.ValidSignature,Golden.Candidate,Golden.CandidateSha,Golden.CandidateSignature,Golden.Anchor,Golden.CandidateSha,7,Golden.KeyId,"","",0,no);
     Assert(!r.Ok&&!r.WholePayloadVerified&&!r.OwnershipVerified&&!r.ExecutionSupported&&!r.ProtectedCommitSupported);
     AssertEq(r.Error,"expected_scope");
 }

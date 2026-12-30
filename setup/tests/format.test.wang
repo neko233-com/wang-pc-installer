@@ -1,17 +1,17 @@
-import "../src/Format.wang" as fmt;
+import "../src/Format.wang" as Fmt;
 
 @Test fn HexHelpersRoundTripLittleEndian() {
-    Assert(fmt.U32Hex(305419896) == "78563412");
-    Assert(fmt.HexU32("78563412", 0) == 305419896);
-    Assert(fmt.U64Hex(287454020) == "4433221100000000");
-    Assert(fmt.HexU64("4433221100000000", 0) == 287454020);
-    Assert(fmt.HexSlice("00112233", 1, 2) == "1122");
-    Assert(fmt.HexUtf8(fmt.Utf8Hex("星港.dt")) == "星港.dt");
+    Assert(Fmt.U32Hex(305419896) == "78563412");
+    Assert(Fmt.HexU32("78563412", 0) == 305419896);
+    Assert(Fmt.U64Hex(287454020) == "4433221100000000");
+    Assert(Fmt.HexU64("4433221100000000", 0) == 287454020);
+    Assert(Fmt.HexSlice("00112233", 1, 2) == "1122");
+    Assert(Fmt.HexUtf8(Fmt.Utf8Hex("星港.dt")) == "星港.dt");
 }
 
 @Test fn RecipeParsesDefaultsLegacyAndRejectsUnsafePaths() {
     const text = "wang-pc-setup-recipe/1\nname\tOpenDataTable\nversion\t0.3.0\nexe\tOpenDataTable.exe\ninstall_dir\tOpenDataTable\next\t.dt\nlegacy_prog_id\tcom.neko233.opendatatable.odt\nlegacy_ext\t.odt\nfile\tOpenDataTable.exe\tC:\\build\\OpenDataTable.exe\nfile\texamples/星港远征/角色/英雄属性.dt\tC:\\repo\\英雄属性.dt\n";
-    const r = fmt.ParseRecipe(text);
+    const r = Fmt.ParseRecipe(text);
     Assert(r.Ok);
     Assert(r.ProductId == "opendatatable");
     Assert(r.Publisher == "unknown");
@@ -21,48 +21,48 @@ import "../src/Format.wang" as fmt;
     Assert(r.Files.Len() == 2);
     Assert(r.LegacyProgId == "com.neko233.opendatatable.odt");
     Assert(r.LegacyExt == ".odt");
-    Assert(!fmt.ParseRecipe("wang-pc-setup-recipe/1\nname\tA\nversion\t1\nexe\tA.exe\nfile\t../evil\tx\n").Ok);
-    Assert(!fmt.ParseRecipe("wang-pc-setup-recipe/1\nname\tA\nversion\t1\nexe\tA.exe\n").Ok);
-    Assert(!fmt.ParseRecipe("wang-pc-setup-recipe/1\nname\tA\nversion\t1\nexe\tsub/A.exe\nfile\tsub/A.exe\tx\n").Ok);
+    Assert(!Fmt.ParseRecipe("wang-pc-setup-recipe/1\nname\tA\nversion\t1\nexe\tA.exe\nfile\t../evil\tx\n").Ok);
+    Assert(!Fmt.ParseRecipe("wang-pc-setup-recipe/1\nname\tA\nversion\t1\nexe\tA.exe\n").Ok);
+    Assert(!Fmt.ParseRecipe("wang-pc-setup-recipe/1\nname\tA\nversion\t1\nexe\tsub/A.exe\nfile\tsub/A.exe\tx\n").Ok);
 }
 
 @Test fn PayloadRoundTripPreservesUnicodeTargetsAndHashes() {
     const recipeText = "wang-pc-setup-recipe/1\nname\tOpenDataTable\nversion\t0.3.0\nexe\tOpenDataTable.exe\ninstall_dir\tOpenDataTable\nfile\tOpenDataTable.exe\tbuild/OpenDataTable.exe\nfile\texamples/星港远征/角色/英雄属性.dt\texamples/英雄属性.dt\n";
-    const recipe = fmt.ParseRecipe(recipeText);
+    const recipe = Fmt.ParseRecipe(recipeText);
     Assert(recipe.Ok);
     const helloHex = "48656c6c6f";
-    const dtHex = fmt.Utf8Hex("ID\t名字\n1\t星港\n");
-    const files: List<fmt.BuiltFile> = List.New();
-    files.Push(new fmt.BuiltFile { Target:recipe.Files.Get(0).Target, RawSize:5, StoredHex:helloHex, StoredSize:5, Compression:fmt.CompressionRaw, Sha256:Crypto.Sha256(helloHex) });
-    files.Push(new fmt.BuiltFile { Target:recipe.Files.Get(1).Target, RawSize:(dtHex.Len() / 2) as int64, StoredHex:dtHex, StoredSize:(dtHex.Len() / 2) as int64, Compression:fmt.CompressionRaw, Sha256:Crypto.Sha256(dtHex) });
-    const payloadHex = fmt.BuildPayload(recipe, files);
+    const dtHex = Fmt.Utf8Hex("ID\t名字\n1\t星港\n");
+    const files: List<Fmt.BuiltFile> = List.New();
+    files.Push(new Fmt.BuiltFile { Target:recipe.Files.Get(0).Target, RawSize:5, StoredHex:helloHex, StoredSize:5, Compression:Fmt.CompressionRaw, Sha256:Crypto.Sha256(helloHex) });
+    files.Push(new Fmt.BuiltFile { Target:recipe.Files.Get(1).Target, RawSize:(dtHex.Len() / 2) as int64, StoredHex:dtHex, StoredSize:(dtHex.Len() / 2) as int64, Compression:Fmt.CompressionRaw, Sha256:Crypto.Sha256(dtHex) });
+    const payloadHex = Fmt.BuildPayload(recipe, files);
     Assert(payloadHex.Len() > 0);
-    const p = fmt.ParsePayload(payloadHex);
+    const p = Fmt.ParsePayload(payloadHex);
     Assert(p.Ok);
     AssertEq(p.Files.Len(), 2);
     AssertEq(p.Files.Get(0).Target, "OpenDataTable.exe");
     AssertEq(p.Files.Get(1).Target, "examples/星港远征/角色/英雄属性.dt");
     AssertEq(p.Files.Get(1).RawSize, (dtHex.Len() / 2) as int64);
-    AssertEq(fmt.HexSlice(payloadHex, p.Files.Get(0).DataOffset, p.Files.Get(0).StoredSize), helloHex);
-    AssertEq(fmt.HexSlice(payloadHex, p.Files.Get(1).DataOffset, p.Files.Get(1).StoredSize), dtHex);
+    AssertEq(Fmt.HexSlice(payloadHex, p.Files.Get(0).DataOffset, p.Files.Get(0).StoredSize), helloHex);
+    AssertEq(Fmt.HexSlice(payloadHex, p.Files.Get(1).DataOffset, p.Files.Get(1).StoredSize), dtHex);
     AssertEq(p.Sha256, Crypto.Sha256(payloadHex));
 }
 
 @Test fn FooterRoundTripAndTamperDetection() {
-    const payloadHex = fmt.Utf8Hex("WPCIPAY1-test-payload");
-    const stubHex = "9090" + fmt.Utf8Hex("stub-prefix-padding");
+    const payloadHex = Fmt.Utf8Hex("WPCIPAY1-test-payload");
+    const stubHex = "9090" + Fmt.Utf8Hex("stub-prefix-padding");
     var padded = stubHex;
     while (padded.Len() < 2048) { padded += "00"; }
     const offset: int64 = (padded.Len() / 2) as int64;
     const size: int64 = (payloadHex.Len() / 2) as int64;
     const sha = Crypto.Sha256(payloadHex);
-    const selfHex = padded + payloadHex + fmt.FooterHex(offset, size, sha);
-    const meta = fmt.ParseSetMetadata(selfHex);
+    const selfHex = padded + payloadHex + Fmt.FooterHex(offset, size, sha);
+    const meta = Fmt.ParseSetMetadata(selfHex);
     Assert(meta.Ok);
     AssertEq(meta.PayloadOffset, offset);
     AssertEq(meta.PayloadSize, size);
     AssertEq(meta.Sha256, sha);
-    AssertEq(fmt.HexSlice(selfHex, meta.PayloadOffset, meta.PayloadSize), payloadHex);
-    Assert(!fmt.ParseSetMetadata(selfHex + "00").Ok);
-    Assert(!fmt.ParseSetMetadata("00").Ok);
+    AssertEq(Fmt.HexSlice(selfHex, meta.PayloadOffset, meta.PayloadSize), payloadHex);
+    Assert(!Fmt.ParseSetMetadata(selfHex + "00").Ok);
+    Assert(!Fmt.ParseSetMetadata("00").Ok);
 }

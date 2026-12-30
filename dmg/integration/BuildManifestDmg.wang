@@ -1,18 +1,18 @@
 // Own synthetic inert app fixture, no host directory traversal or execution.
-import "../src/Lib.wang" as dmg;
-import installer;
-import fs;
-fn payload(path:string,text:string)->dmg.BundlePayload{return new dmg.BundlePayload{Path:path,Data:text.AsBytes()};}
+import "../src/Lib.wang" as Dmg;
+import Installer;
+import FileSystem;
+fn payload(path:string,text:string)->Dmg.BundlePayload{return new Dmg.BundlePayload{Path:path,Data:text.AsBytes()};}
 fn main()->int32{
  const args=Os.Args();if(args.Len()!=1){return 2;}
- const files:List<installer.PackageFile> = List.New();const payloads:List<dmg.BundlePayload> = List.New();
+ const files:List<Installer.PackageFile> = List.New();const payloads:List<Dmg.BundlePayload> = List.New();
  payloads.Push(payload("Fixture.app/Contents/Info.plist","<?xml version=\"1.0\"?><plist version=\"1.0\"><dict><key>CFBundleIdentifier</key><string>org.example.fixture</string><key>CFBundleExecutable</key><string>fixture</string><key>CFBundlePackageType</key><string>APPL</string></dict></plist>"));
  payloads.Push(payload("Fixture.app/Contents/MacOS/fixture","synthetic inert executable bytes\n"));
  payloads.Push(payload("Fixture.app/Contents/Resources/empty.txt",""));
  payloads.Push(payload("Fixture.app/Contents/Resources/marker.txt","wang-hfsx-fixture\n"));
- for i in 0..payloads.Len(){const p=payloads.Get(i);files.Push(new installer.PackageFile{Path:p.Path,Size:p.Data.Len() as int64,Sha256:Crypto.Sha256Hex(Crypto.HexEncode(p.Data))});}
- const manifest=installer.BuildUserManifest("org.example.fixture","1.0.0","macos-arm64","AOT","Fixture.app/Contents/MacOS/fixture","","",files);
- const image=dmg.BuildManifestDmg("WangFixture",manifest.Canonical,payloads);if(!image.Ok){Io.Println(image.Error);return 3;}
- const receipt=fs.write_byte_buf_new_atomic_result(args[0],image.Data);Io.Println(Json.Stringify(receipt));if(!Json.AsBool(Json.Get(receipt,"ok"))){return 3;}
+ for i in 0..payloads.Len(){const p=payloads.Get(i);files.Push(new Installer.PackageFile{Path:p.Path,Size:p.Data.Len() as int64,Sha256:Crypto.Sha256Hex(Crypto.HexEncode(p.Data))});}
+ const manifest=Installer.BuildUserManifest("org.example.fixture","1.0.0","macos-arm64","AOT","Fixture.app/Contents/MacOS/fixture","","",files);
+ const image=Dmg.BuildManifestDmg("WangFixture",manifest.Canonical,payloads);if(!image.Ok){Io.Println(image.Error);return 3;}
+ const receipt=FileSystem.write_byte_buf_new_atomic_result(args[0],image.Data);Io.Println(Json.Stringify(receipt));if(!Json.AsBool(Json.Get(receipt,"ok"))){return 3;}
  Io.Println(image.ManifestSha256+" "+image.RawSha256+" "+image.ImageSha256+" "+image.VerificationStatus);return 0;
 }

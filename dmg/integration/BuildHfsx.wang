@@ -1,16 +1,16 @@
 // Own synthetic fixture only; no host filesystem traversal or installation.
-import "../src/Lib.wang" as dmg;
-import fs;
-fn directory(parent:int32,name:string)->dmg.HfsEntry{return new dmg.HfsEntry{Parent:parent,Name:name,Directory:true,Executable:false,Data:Bytes.New(0)};}
-fn file(parent:int32,name:string,text:string,exe:bool)->dmg.HfsEntry{return new dmg.HfsEntry{Parent:parent,Name:name,Directory:false,Executable:exe,Data:text.AsBytes()};}
+import "../src/Lib.wang" as Dmg;
+import FileSystem;
+fn directory(parent:int32,name:string)->Dmg.HfsEntry{return new Dmg.HfsEntry{Parent:parent,Name:name,Directory:true,Executable:false,Data:Bytes.New(0)};}
+fn file(parent:int32,name:string,text:string,exe:bool)->Dmg.HfsEntry{return new Dmg.HfsEntry{Parent:parent,Name:name,Directory:false,Executable:exe,Data:text.AsBytes()};}
 fn main()->int32{
     const args=Os.Args();if(args.Len()!=1){return 2;}
-    const items:List<dmg.HfsEntry> = List.New();
+    const items:List<Dmg.HfsEntry> = List.New();
     items.Push(directory(-1,"Fixture.app"));items.Push(directory(0,"Contents"));items.Push(directory(1,"MacOS"));items.Push(directory(1,"Resources"));
     items.Push(file(1,"Info.plist","<?xml version=\"1.0\"?><plist version=\"1.0\"><dict><key>CFBundleIdentifier</key><string>org.example.fixture</string><key>CFBundleExecutable</key><string>fixture</string><key>CFBundlePackageType</key><string>APPL</string></dict></plist>",false));
     items.Push(file(2,"fixture","synthetic inert executable bytes\n",true));items.Push(file(3,"marker.txt","wang-hfsx-fixture\n",false));items.Push(file(3,"empty.txt","",false));
-    const raw=dmg.BuildHfsxRaw("WangFixture",items);if(!raw.Ok){Io.Println(raw.Error);return 3;}
-    const image=dmg.BuildRawUdif(raw.Raw,"apm-device");if(!image.Info.Ok){Io.Println(image.Info.Error);return 3;}
-    const receipt=fs.write_byte_buf_new_atomic_result(args[0],image.Data);Io.Println(Json.Stringify(receipt));if(!Json.AsBool(Json.Get(receipt,"ok"))){return 3;}
+    const raw=Dmg.BuildHfsxRaw("WangFixture",items);if(!raw.Ok){Io.Println(raw.Error);return 3;}
+    const image=Dmg.BuildRawUdif(raw.Raw,"apm-device");if(!image.Info.Ok){Io.Println(image.Info.Error);return 3;}
+    const receipt=FileSystem.write_byte_buf_new_atomic_result(args[0],image.Data);Io.Println(Json.Stringify(receipt));if(!Json.AsBool(Json.Get(receipt,"ok"))){return 3;}
     Io.Println(image.Info.RawSha256+" "+image.Info.ImageSha256);return 0;
 }

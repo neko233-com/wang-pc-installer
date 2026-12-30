@@ -4,5 +4,5 @@ version = "0.1.0"
 entry = "src/Main.wang"
 description = "Opt-in signed installer Agent dry-run stage and recovery CLI"
 [dependencies]
-installer = { git = "https://github.com/neko233-com/wang-pc-installer", branch = "main" }
-trust = { git_package = { origin = "https://github.com/neko233-com/wang-pc-installer", branch = "main", subdir = "trust" } }
+Installer = { git = "https://github.com/neko233-com/wang-pc-installer", branch = "main" }
+Trust = { git_package = { origin = "https://github.com/neko233-com/wang-pc-installer", branch = "main", subdir = "trust" } }

@@ -196,3 +196,7 @@ Separate explicitly approved exact signed synthetic developer fixture: reverifie
 [Agent preview optional CLI](trust/cli/README.md): actual signed stage/generation/intent/recovery JSON command previews, strict named arguments and independent expected digests/revision, mandatory dry-run, explicit false authority/physical/action/launch flags. Actual stock0 Mac native external38/38 exact unchanged inputs, optional sibling sh/PS1/CMD wrappers (Mac sh actual2/2), no managed install or protected CAS. Root shape-only CLI unchanged.
 
 The [DMG streaming recipe](dmg/README.md#realistic-bounded-gui-distribution-recipe-plan-only) supports realistic declared GUI size (fixed 16MiB HFSX, <=12MiB payload, 256KiB windows). The [signed stream child](dmg/signed/README.md#actual-full-signed-gui-artifact-stream-ordinary-mac-new-only-publication) now actually verifies all payload/raw/image SHA and publishes one ordinary cooperating Mac new-only 16,814,167-byte image containing the pinned font/OFL and synthetic AOT app. Independent checksum/readonly mount, exact payload modes and detach passed. No managed install, app launch, OS signing, durable or protected commit.
+
+## Canonical dependency names
+
+Use PascalCase keys in the consumer `[dependencies]` and exact matching imports: `Installer` for root, `Trust` for trust, `Dmg` for DMG, `SignedDmg`, `Msi`, `Setup`, `SignedSetup`, or `InstallerPreview` for the corresponding child. Distribution names and Git origin/member selectors are unchanged. Keep exact reviewed lock pins and use explicit `CWANG=0`.

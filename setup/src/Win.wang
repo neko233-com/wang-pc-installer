@@ -1,6 +1,6 @@
 // Native Windows helpers for the setup engine: bounded file I/O, XPRESS
 // compression, HKCU registry writes, IShellLinkW shortcuts and launch.
-import os;
+import OperatingSystem;
 
 pub class ReadResult { Ok:bool; Hex:string; }
 

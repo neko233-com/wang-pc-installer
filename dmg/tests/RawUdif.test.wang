@@ -1,20 +1,20 @@
 // Independently generated exact UDIF layout goldens.
-import "../src/Lib.wang" as dmg;
+import "../src/Lib.wang" as Dmg;
 fn raw()->bytes{const b=Bytes.New(1024);for i in 0..b.Len(){b[i]=(i*17+3)%256;}return b;}
 @Test
 fn RawUdifExactGolden(){
- const input=raw();const a=dmg.BuildRawUdif(input,"device");Assert(a.Info.Ok&&a.Info.RawBytes==1024&&a.Info.Sectors==2&&a.Data.Len()==2315);
+ const input=raw();const a=Dmg.BuildRawUdif(input,"device");Assert(a.Info.Ok&&a.Info.RawBytes==1024&&a.Info.Sectors==2&&a.Data.Len()==2315);
  AssertEq(a.Info.RawSha256,"f1305624e9a6d905a63dc5ec25bee729df52db7ce7ff2c25716dd91303e8a699");AssertEq(a.Info.ImageSha256,"319b57cc63d5d5aed2e58b6fd5572d20c09460e81b4148c38db0d4f5d8dee297");AssertEq(a.Info.DataCrc32,1407508897 as int64);AssertEq(a.Info.MasterCrc32,2963494655 as int64);
- const check=dmg.InspectRawUdif(a.Data);Assert(check.Ok&&check.ImageSha256==a.Info.ImageSha256);
- const extracted=dmg.ExtractRawUdif(a.Data);Assert(extracted.Info.Ok);AssertEq(Crypto.HexEncode(extracted.Data),Crypto.HexEncode(input));
- const b=dmg.BuildRawUdif(input,"partition");Assert(b.Info.Ok&&b.Info.Variant=="partition");AssertEq(b.Info.ImageSha256,"018cbde9b15f16eada2ba90ae8c8a81e29a2e9815e9a099f6d515496784b52f5");
+ const check=Dmg.InspectRawUdif(a.Data);Assert(check.Ok&&check.ImageSha256==a.Info.ImageSha256);
+ const extracted=Dmg.ExtractRawUdif(a.Data);Assert(extracted.Info.Ok);AssertEq(Crypto.HexEncode(extracted.Data),Crypto.HexEncode(input));
+ const b=Dmg.BuildRawUdif(input,"partition");Assert(b.Info.Ok&&b.Info.Variant=="partition");AssertEq(b.Info.ImageSha256,"018cbde9b15f16eada2ba90ae8c8a81e29a2e9815e9a099f6d515496784b52f5");
 }
 @Test
 fn NoPartialOnCorruptOrUnsupportedImage(){
- Assert(!dmg.BuildRawUdif(Bytes.New(0),"device").Info.Ok);Assert(!dmg.BuildRawUdif(Bytes.New(513),"device").Info.Ok);Assert(!dmg.BuildRawUdif(raw(),"other").Info.Ok);
- const a=dmg.BuildRawUdif(raw(),"device");a.Data[0]=99;const red=dmg.ExtractRawUdif(a.Data);Assert(!red.Info.Ok&&red.Data.Len()==0);
- const b=dmg.BuildRawUdif(raw(),"device");b.Data[b.Data.Len()-1]=1;Assert(!dmg.InspectRawUdif(b.Data).Ok);
- const c=dmg.BuildRawUdif(raw(),"device");c.Data[1024]=88;Assert(!dmg.InspectRawUdif(c.Data).Ok);
- const d=dmg.BuildRawUdif(raw(),"device");d.Data[d.Data.Len()-512+32]=255;Assert(!dmg.InspectRawUdif(d.Data).Ok);
- Assert(!dmg.InspectRawUdif(Bytes.New(1024)).Ok);
+ Assert(!Dmg.BuildRawUdif(Bytes.New(0),"device").Info.Ok);Assert(!Dmg.BuildRawUdif(Bytes.New(513),"device").Info.Ok);Assert(!Dmg.BuildRawUdif(raw(),"other").Info.Ok);
+ const a=Dmg.BuildRawUdif(raw(),"device");a.Data[0]=99;const red=Dmg.ExtractRawUdif(a.Data);Assert(!red.Info.Ok&&red.Data.Len()==0);
+ const b=Dmg.BuildRawUdif(raw(),"device");b.Data[b.Data.Len()-1]=1;Assert(!Dmg.InspectRawUdif(b.Data).Ok);
+ const c=Dmg.BuildRawUdif(raw(),"device");c.Data[1024]=88;Assert(!Dmg.InspectRawUdif(c.Data).Ok);
+ const d=Dmg.BuildRawUdif(raw(),"device");d.Data[d.Data.Len()-512+32]=255;Assert(!Dmg.InspectRawUdif(d.Data).Ok);
+ Assert(!Dmg.InspectRawUdif(Bytes.New(1024)).Ok);
 }

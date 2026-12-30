@@ -1,6 +1,6 @@
 // Actual official Ed25519 primitive, independently provisioned publisher policy.
 // No filesystem trust store, durable rollback state, signer key or installer apply.
-import installer;
+import Installer;
 const MaximumRevokedKeys:int32=64;
 const MaximumPolicyBytes:int32=8192;
 pub class PublisherTrustPolicy {
@@ -20,7 +20,7 @@ fn less(a:string,b:string)->bool{const x=a.AsBytes();const y=b.AsBytes();for i i
 fn invalidPolicy(code:string)->PublisherTrustPolicy{return new PublisherTrustPolicy{Ok:false,Error:code,ProductId:"",Target:"",Scope:"",ArtifactKind:"",MinimumVersion:"",Revision:0,PublicKeyHex:"",KeyId:"",RevokedKeyIds:List.New(),Canonical:"",Sha256:""};}
 // Explicit trusted policy configuration, never derived from an untrusted manifest.
 pub fn BuildPublisherTrustPolicy(productId:string,target:string,scope:string,artifactKind:string,minimumVersion:string,revision:int64,publicKeyHex:string,revoked:List<string>)->PublisherTrustPolicy{
-    if(!product(productId)||(target!="windows-x64"&&target!="macos-arm64"&&target!="macos-x64")||(scope!="user"&&scope!="system")||(artifactKind!="AOT"&&artifactKind!="WBC")||installer.CompareVersions(minimumVersion,minimumVersion)!=0||revision<=0||!hex(publicKeyHex,64)||revoked.Len()>MaximumRevokedKeys){return invalidPolicy("invalid_policy_scope");}
+    if(!product(productId)||(target!="windows-x64"&&target!="macos-arm64"&&target!="macos-x64")||(scope!="user"&&scope!="system")||(artifactKind!="AOT"&&artifactKind!="WBC")||Installer.CompareVersions(minimumVersion,minimumVersion)!=0||revision<=0||!hex(publicKeyHex,64)||revoked.Len()>MaximumRevokedKeys){return invalidPolicy("invalid_policy_scope");}
     const keyId=Crypto.Sha256Hex(publicKeyHex);const copied:List<string> = List.New();var prior="";
     var canonical="wang-pc-installer-trust/1\n"+productId+"\n"+target+"\n"+scope+"\n"+artifactKind+"\n"+minimumVersion+"\n"+ToString(revision)+"\n"+publicKeyHex+"\n"+keyId+"\n"+ToString(revoked.Len())+"\n";
     for i in 0..revoked.Len(){const key=revoked.Get(i);if(!hex(key,64)||(i>0&&!less(prior,key))){return invalidPolicy("revocation_order_or_key");}copied.Push(key);canonical+=key+"\n";prior=key;}
@@ -32,22 +32,22 @@ pub fn IsPublisherTrustPolicyShape(policy:PublisherTrustPolicy)->bool{
 }
 pub fn ParsePublisherTrustPolicy(canonical:string)->PublisherTrustPolicy{
     if(canonical.Len()<1||canonical.Len()>MaximumPolicyBytes){return invalidPolicy("policy_size");}const lines=canonical.Split("\n");if(lines.Len()<11||lines.Get(0)!="wang-pc-installer-trust/1"||lines.Get(lines.Len()-1)!=""){return invalidPolicy("policy_header");}
-    const revision=installer.ParseReceiptRevision(lines.Get(6));const count=installer.ParseReceiptRevision(lines.Get(9));if(revision<1||count<0||count>MaximumRevokedKeys as int64||lines.Len()!=11+(count as int32)){return invalidPolicy("policy_revision_or_count");}
+    const revision=Installer.ParseReceiptRevision(lines.Get(6));const count=Installer.ParseReceiptRevision(lines.Get(9));if(revision<1||count<0||count>MaximumRevokedKeys as int64||lines.Len()!=11+(count as int32)){return invalidPolicy("policy_revision_or_count");}
     const revoked:List<string> = List.New();for i in 0..(count as int32){revoked.Push(lines.Get(10+i));}const rebuilt=BuildPublisherTrustPolicy(lines.Get(1),lines.Get(2),lines.Get(3),lines.Get(4),lines.Get(5),revision,lines.Get(7),revoked);if(!rebuilt.Ok||rebuilt.KeyId!=lines.Get(8)||rebuilt.Canonical!=canonical){return invalidPolicy("policy_noncanonical");}return rebuilt;
 }
 fn rejection(code:string,status:string,manifestSha:string,policySha:string,revision:int64,keyId:string,transcriptSha:string)->ManifestVerification{return new ManifestVerification{Verified:false,Error:code,Status:status,ManifestSha256:manifestSha,PolicySha256:policySha,PolicyRevision:revision,KeyId:keyId,TranscriptSha256:transcriptSha,ExecutionSupported:false};}
 // Exact audience, policy revision, version floor, active key and revocation
 // enforced before actual Ed25519. A positive verification is not apply authority.
-pub fn VerifyManifestSignature(manifest:installer.Manifest,policy:PublisherTrustPolicy,expectedPolicyRevision:int64,claimedKeyId:string,signatureHex:string)->ManifestVerification{
-    if(!installer.IsManifestShape(manifest)){return rejection("invalid_manifest_shape","rejected","","",0,"","");}
+pub fn VerifyManifestSignature(manifest:Installer.Manifest,policy:PublisherTrustPolicy,expectedPolicyRevision:int64,claimedKeyId:string,signatureHex:string)->ManifestVerification{
+    if(!Installer.IsManifestShape(manifest)){return rejection("invalid_manifest_shape","rejected","","",0,"","");}
     if(!IsPublisherTrustPolicyShape(policy)){return rejection("invalid_policy_shape","rejected",manifest.Sha256,"",0,"","");}
     const m=manifest.Sha256;const p=policy.Sha256;const r=policy.Revision;const k=policy.KeyId;
     if(expectedPolicyRevision!=r){return rejection("stale_policy_revision","rejected",m,p,r,k,"");}
     if(manifest.ProductId!=policy.ProductId||manifest.Target!=policy.Target||manifest.Scope!=policy.Scope||manifest.ArtifactKind!=policy.ArtifactKind){return rejection("wrong_audience","rejected",m,p,r,k,"");}
-    if(installer.CompareVersions(manifest.Version,policy.MinimumVersion)<0){return rejection("version_below_floor","rejected",m,p,r,k,"");}
+    if(Installer.CompareVersions(manifest.Version,policy.MinimumVersion)<0){return rejection("version_below_floor","rejected",m,p,r,k,"");}
     if(claimedKeyId!=k){return rejection("wrong_signer","rejected",m,p,r,k,"");}
     for i in 0..policy.RevokedKeyIds.Len(){if(policy.RevokedKeyIds.Get(i)==k){return rejection("revoked_key","rejected",m,p,r,k,"");}}
-    const envelope=installer.PrepareEd25519Transcript(manifest,policy.PublicKeyHex,claimedKeyId,signatureHex);if(!envelope.ShapeOk){return rejection("invalid_signature_shape","rejected",m,p,r,k,"");}
+    const envelope=Installer.PrepareEd25519Transcript(manifest,policy.PublicKeyHex,claimedKeyId,signatureHex);if(!envelope.ShapeOk){return rejection("invalid_signature_shape","rejected",m,p,r,k,"");}
     const result=Crypto.VerifyEd25519(Crypto.HexDecodeBytes(policy.PublicKeyHex),envelope.Transcript.AsBytes(),Crypto.HexDecodeBytes(signatureHex));
     if(!Result.IsOk(result)){return rejection("verifier_error","unavailable",m,p,r,k,envelope.TranscriptSha256);}
     if(!Result.UnwrapOr(result,false)){return rejection("signature_mismatch","rejected",m,p,r,k,envelope.TranscriptSha256);}
@@ -93,7 +93,7 @@ pub fn PrepareTrustTransition(priorAnchor:string,nextPolicy:string)->TransitionT
     const prev=ParsePublisherTrustPolicy(a.PolicyCanonical);
     if(!activeKey(prev)||a.Revision==9223372036854775807||next.Revision!=a.Revision+1){return transcriptError("revision_not_next");}
     if(prev.ProductId!=next.ProductId||prev.Target!=next.Target||prev.Scope!=next.Scope||prev.ArtifactKind!=next.ArtifactKind){return transcriptError("audience_change");}
-    if(installer.CompareVersions(next.MinimumVersion,prev.MinimumVersion)<0){return transcriptError("floor_rollback");}
+    if(Installer.CompareVersions(next.MinimumVersion,prev.MinimumVersion)<0){return transcriptError("floor_rollback");}
     for i in 0..prev.RevokedKeyIds.Len(){if(!hasRevoked(next,prev.RevokedKeyIds.Get(i))){return transcriptError("revocation_rollback");}}
     const rotation=next.KeyId!=prev.KeyId;if(rotation&&!hasRevoked(next,prev.KeyId)){return transcriptError("retired_key_not_revoked");}
     const message="wang-pc-installer-trust-transition/1\ned25519\n"+a.Sha256+"\n"+next.Canonical;
@@ -155,37 +155,37 @@ fn generationError(code:string,op:string)->GenerationPlan{return new GenerationP
 // AOT only. For changed activation, the signed/protected minimum version MUST
 // already equal the candidate release so uninstall/reinstall cannot silently
 // go below the committed floor. No provider or filesystem mutation exists.
-fn prepareGeneration(operation:string,priorReceiptCanonical:string,expectedReceiptSha256:string,expectedReceiptRevision:int64,protectedAnchorCanonical:string,expectedAnchorSha256:string,candidateCanonical:string,keyId:string,signatureHex:string,observations:List<installer.FileObservation>,activation:bool)->GenerationPlan{
+fn prepareGeneration(operation:string,priorReceiptCanonical:string,expectedReceiptSha256:string,expectedReceiptRevision:int64,protectedAnchorCanonical:string,expectedAnchorSha256:string,candidateCanonical:string,keyId:string,signatureHex:string,observations:List<Installer.FileObservation>,activation:bool)->GenerationPlan{
     if(operation!="install"&&operation!="repair"&&operation!="update"&&operation!="uninstall"||(!activation&&operation=="uninstall")){return generationError("unsupported_operation",operation);}
     if(priorReceiptCanonical.Len()>200000||!hex(expectedReceiptSha256,64)||Crypto.Sha256(priorReceiptCanonical)!=expectedReceiptSha256){return generationError("receipt_digest_mismatch",operation);}
-    const read=installer.ParseReceiptText(priorReceiptCanonical);const a=ParseTrustAnchor(protectedAnchorCanonical);
+    const read=Installer.ParseReceiptText(priorReceiptCanonical);const a=ParseTrustAnchor(protectedAnchorCanonical);
     if(!read.Ok||read.Receipt.Revision!=expectedReceiptRevision){return generationError("receipt_revision_mismatch",operation);}
     if(!a.Ok||!hex(expectedAnchorSha256,64)||a.Sha256!=expectedAnchorSha256){return generationError("protected_anchor_mismatch",operation);}
     const policy=ParsePublisherTrustPolicy(a.PolicyCanonical);if(!policy.Ok||policy.Scope!="user"||policy.ArtifactKind!="AOT"){return generationError("generation_scope",operation);}
     if(read.Receipt.Present){const old=read.Receipt.Package;if(old.ProductId!=policy.ProductId||old.Target!=policy.Target||old.Scope!=policy.Scope||old.ArtifactKind!=policy.ArtifactKind){return generationError("receipt_audience_mismatch",operation);}}
-    const uninstall=operation=="uninstall";var candidate=installer.NoCandidate();var manifestSha="";var transcript="";
+    const uninstall=operation=="uninstall";var candidate=Installer.NoCandidate();var manifestSha="";var transcript="";
     if(uninstall){if(candidateCanonical!=""||keyId!=""||signatureHex!=""){return generationError("uninstall_has_candidate",operation);}}
     else{
-        candidate=installer.ParseCanonicalManifest(candidateCanonical);if(!candidate.Ok){return generationError("candidate_manifest",operation);}
+        candidate=Installer.ParseCanonicalManifest(candidateCanonical);if(!candidate.Ok){return generationError("candidate_manifest",operation);}
         const verification=VerifyManifestSignature(candidate,policy,a.Revision,keyId,signatureHex);if(!verification.Verified){return generationError(verification.Error,operation);}manifestSha=verification.ManifestSha256;transcript=verification.TranscriptSha256;
     }
-    const rootPlan=installer.PlanInstaller(operation,read.Receipt,candidate,expectedReceiptRevision,observations,false);
+    const rootPlan=Installer.PlanInstaller(operation,read.Receipt,candidate,expectedReceiptRevision,observations,false);
     if(!rootPlan.Ok){return generationError(rootPlan.Error,operation);}
     const changed=rootPlan.NextRevision!=expectedReceiptRevision;
-    if(activation&&changed&&!uninstall&&installer.CompareVersions(candidate.Version,policy.MinimumVersion)!=0){return generationError("advance_protected_floor_first",operation);}
+    if(activation&&changed&&!uninstall&&Installer.CompareVersions(candidate.Version,policy.MinimumVersion)!=0){return generationError("advance_protected_floor_first",operation);}
     var status="no_change";var receipt=priorReceiptCanonical;var generation="";var before="none";var after="none";
     const steps:List<string> = List.New();var stage=false;var retain=false;
     if(changed){
         before="active_receipt_unchanged";after="separate_authorized_transaction_only";
         if(uninstall){
-            status="deactivation_dry_run";const next=installer.EmptyReceipt(rootPlan.NextRevision);receipt=installer.ReceiptPreviewText(next);
+            status="deactivation_dry_run";const next=Installer.EmptyReceipt(rootPlan.NextRevision);receipt=Installer.ReceiptPreviewText(next);
             if(rootPlan.StopRequired){steps.Push("StopOwnedInstance");}
             steps.Push("CompareExchangeProtectedActiveReceipt");steps.Push("RemoveOnlyExactOwnedFilesAfterCommit");steps.Push("PreserveUserData");
         }else{
             status="generation_dry_run";stage=true;retain=read.Receipt.Present;
             // Copy canonical candidate through parser, not a borrowed caller object.
-            const next=new installer.InstalledReceipt{Present:true,Revision:rootPlan.NextRevision,Package:candidate};
-            receipt=installer.ReceiptPreviewText(next);generation="generation-"+ToString(rootPlan.NextRevision)+"-"+manifestSha;
+            const next=new Installer.InstalledReceipt{Present:true,Revision:rootPlan.NextRevision,Package:candidate};
+            receipt=Installer.ReceiptPreviewText(next);generation="generation-"+ToString(rootPlan.NextRevision)+"-"+manifestSha;
             steps.Push("StageNewGenerationExclusive");steps.Push("VerifyCompleteStagedManifest");
             if(activation){if(rootPlan.StopRequired){steps.Push("StopOwnedInstance");}steps.Push("CompareExchangeProtectedActiveReceipt");if(rootPlan.RestartRequired){steps.Push("RestartVerifiedGeneration");}if(retain){steps.Push("RetainPriorGeneration");}}else{status="stage_only_dry_run";steps.Push("AwaitProtectedActivationAuthority");after="none";}
             before="discard_exact_owned_staging_only_active_receipt_unchanged";
@@ -198,7 +198,7 @@ fn prepareGeneration(operation:string,priorReceiptCanonical:string,expectedRecei
 }
 
 // Activation planning requires current protected floor already equal release.
-pub fn PrepareGenerationPlan(operation:string,priorReceiptCanonical:string,expectedReceiptSha256:string,expectedReceiptRevision:int64,protectedAnchorCanonical:string,expectedAnchorSha256:string,candidateCanonical:string,keyId:string,signatureHex:string,observations:List<installer.FileObservation>)->GenerationPlan{
+pub fn PrepareGenerationPlan(operation:string,priorReceiptCanonical:string,expectedReceiptSha256:string,expectedReceiptRevision:int64,protectedAnchorCanonical:string,expectedAnchorSha256:string,candidateCanonical:string,keyId:string,signatureHex:string,observations:List<Installer.FileObservation>)->GenerationPlan{
  return prepareGeneration(operation,priorReceiptCanonical,expectedReceiptSha256,expectedReceiptRevision,protectedAnchorCanonical,expectedAnchorSha256,candidateCanonical,keyId,signatureHex,observations,true);
 }
 pub class GenerationStage { readonly Ok:bool; readonly Error:string; readonly Status:string; readonly AnchorSha256:string; readonly ExpectedReceiptSha256:string; readonly CandidateManifestSha256:string; readonly VerificationTranscriptSha256:string; readonly ProposedGenerationId:string; readonly ProposedActiveReceiptCanonical:string; readonly ProposedActiveReceiptSha256:string; readonly ProposedActivationRevision:int64; readonly StageRequired:bool; readonly FloorAdvanceRequired:bool; readonly Steps:List<string>; readonly Sha256:string; readonly ExecutionSupported:bool; readonly ProtectedCommitSupported:bool; }
@@ -206,11 +206,11 @@ fn stageError(code:string)->GenerationStage{return new GenerationStage{Ok:false,
 // Before any irreversible floor advance, verify the signed candidate relative
 // to current authority and plan an exclusive complete stage only. No stop,
 // activation or floor mutation. The proposed receipt is not an active receipt.
-pub fn PrepareGenerationStage(operation:string,priorReceiptCanonical:string,expectedReceiptSha256:string,expectedReceiptRevision:int64,protectedAnchorCanonical:string,expectedAnchorSha256:string,candidateCanonical:string,keyId:string,signatureHex:string,observations:List<installer.FileObservation>)->GenerationStage{
+pub fn PrepareGenerationStage(operation:string,priorReceiptCanonical:string,expectedReceiptSha256:string,expectedReceiptRevision:int64,protectedAnchorCanonical:string,expectedAnchorSha256:string,candidateCanonical:string,keyId:string,signatureHex:string,observations:List<Installer.FileObservation>)->GenerationStage{
     const p=prepareGeneration(operation,priorReceiptCanonical,expectedReceiptSha256,expectedReceiptRevision,protectedAnchorCanonical,expectedAnchorSha256,candidateCanonical,keyId,signatureHex,observations,false);
     if(!p.Ok){return stageError(p.Error);}
-    const a=ParseTrustAnchor(protectedAnchorCanonical);const policy=ParsePublisherTrustPolicy(a.PolicyCanonical);const m=installer.ParseCanonicalManifest(candidateCanonical);const steps:List<string> = List.New();for i in 0..p.Steps.Len(){steps.Push(p.Steps.Get(i));}
-    return new GenerationStage{Ok:true,Error:"",Status:p.Status,AnchorSha256:p.AnchorSha256,ExpectedReceiptSha256:p.ExpectedReceiptSha256,CandidateManifestSha256:p.ManifestSha256,VerificationTranscriptSha256:p.VerificationTranscriptSha256,ProposedGenerationId:p.GenerationId,ProposedActiveReceiptCanonical:p.NextReceiptCanonical,ProposedActiveReceiptSha256:p.NextReceiptSha256,ProposedActivationRevision:p.NextRevision,StageRequired:p.StageRequired,FloorAdvanceRequired:p.StageRequired&&installer.CompareVersions(m.Version,policy.MinimumVersion)>0,Steps:steps,Sha256:p.Sha256,ExecutionSupported:false,ProtectedCommitSupported:false};
+    const a=ParseTrustAnchor(protectedAnchorCanonical);const policy=ParsePublisherTrustPolicy(a.PolicyCanonical);const m=Installer.ParseCanonicalManifest(candidateCanonical);const steps:List<string> = List.New();for i in 0..p.Steps.Len(){steps.Push(p.Steps.Get(i));}
+    return new GenerationStage{Ok:true,Error:"",Status:p.Status,AnchorSha256:p.AnchorSha256,ExpectedReceiptSha256:p.ExpectedReceiptSha256,CandidateManifestSha256:p.ManifestSha256,VerificationTranscriptSha256:p.VerificationTranscriptSha256,ProposedGenerationId:p.GenerationId,ProposedActiveReceiptCanonical:p.NextReceiptCanonical,ProposedActiveReceiptSha256:p.NextReceiptSha256,ProposedActivationRevision:p.NextRevision,StageRequired:p.StageRequired,FloorAdvanceRequired:p.StageRequired&&Installer.CompareVersions(m.Version,policy.MinimumVersion)>0,Steps:steps,Sha256:p.Sha256,ExecutionSupported:false,ProtectedCommitSupported:false};
 }
 
 // Pure combined activation intent and recovery classification. Independent
@@ -223,7 +223,7 @@ fn intentError(code:string)->ActivationIntent{return new ActivationIntent{Ok:fal
 // real signed floor transition required only when needed. This constructs
 // intent BEFORE any irreversible floor change; physical stage verification
 // and actually protected combined CAS remain independently required.
-pub fn PrepareActivationIntent(operation:string,priorReceiptCanonical:string,expectedReceiptSha256:string,priorRevision:int64,priorAnchorCanonical:string,expectedPriorAnchorSha256:string,candidateCanonical:string,priorKeyId:string,priorSignatureHex:string,floorRecordCanonical:string,targetKeyId:string,targetSignatureHex:string,observations:List<installer.FileObservation>)->ActivationIntent{
+pub fn PrepareActivationIntent(operation:string,priorReceiptCanonical:string,expectedReceiptSha256:string,priorRevision:int64,priorAnchorCanonical:string,expectedPriorAnchorSha256:string,candidateCanonical:string,priorKeyId:string,priorSignatureHex:string,floorRecordCanonical:string,targetKeyId:string,targetSignatureHex:string,observations:List<Installer.FileObservation>)->ActivationIntent{
     const stage=PrepareGenerationStage(operation,priorReceiptCanonical,expectedReceiptSha256,priorRevision,priorAnchorCanonical,expectedPriorAnchorSha256,candidateCanonical,priorKeyId,priorSignatureHex,observations);
     if(!stage.Ok){return intentError(stage.Error);}if(!stage.StageRequired){return intentError("stage_required");}
     var targetAnchor=priorAnchorCanonical;var targetAnchorSha=stage.AnchorSha256;var floorSha="";
@@ -232,11 +232,11 @@ pub fn PrepareActivationIntent(operation:string,priorReceiptCanonical:string,exp
     const activation=PrepareGenerationPlan(operation,priorReceiptCanonical,expectedReceiptSha256,priorRevision,targetAnchor,targetAnchorSha,candidateCanonical,targetKeyId,targetSignatureHex,observations);
     if(!activation.Ok){return intentError(activation.Error);}
     if(!activation.StageRequired||activation.ManifestSha256!=stage.CandidateManifestSha256||activation.GenerationId!=stage.ProposedGenerationId||activation.NextReceiptSha256!=stage.ProposedActiveReceiptSha256){return intentError("activation_intent_mismatch");}
-    const prior=installer.ParseReceiptText(priorReceiptCanonical);const m=installer.ParseCanonicalManifest(candidateCanonical);
+    const prior=Installer.ParseReceiptText(priorReceiptCanonical);const m=Installer.ParseCanonicalManifest(candidateCanonical);
     var inactive="";var inactiveSha="";
     const priorPolicy=ParsePublisherTrustPolicy(ParseTrustAnchor(priorAnchorCanonical).PolicyCanonical);
-    if(prior.Receipt.Present&&(stage.FloorAdvanceRequired||installer.CompareVersions(prior.Receipt.Package.Version,priorPolicy.MinimumVersion)<0)){
-        const r=installer.EmptyReceipt(activation.NextRevision);inactive=installer.ReceiptPreviewText(r);inactiveSha=Crypto.Sha256(inactive);
+    if(prior.Receipt.Present&&(stage.FloorAdvanceRequired||Installer.CompareVersions(prior.Receipt.Package.Version,priorPolicy.MinimumVersion)<0)){
+        const r=Installer.EmptyReceipt(activation.NextRevision);inactive=Installer.ReceiptPreviewText(r);inactiveSha=Crypto.Sha256(inactive);
     }
     const canonical="wang-pc-installer-activation-intent/1\n"+stage.AnchorSha256+"\n"+targetAnchorSha+"\n"+expectedReceiptSha256+"\n"+activation.NextReceiptSha256+"\n"+inactiveSha+"\n"+ToString(priorRevision)+"\n"+ToString(activation.NextRevision)+"\n"+activation.ManifestSha256+"\n"+activation.GenerationId+"\n"+stage.Sha256+"\n"+activation.Sha256+"\n"+floorSha+"\n"+m.ProductId+"\n"+m.Target+"\n";
     return new ActivationIntent{Ok:true,Error:"",PriorAnchorSha256:stage.AnchorSha256,TargetAnchorSha256:targetAnchorSha,PriorReceiptSha256:expectedReceiptSha256,TargetReceiptSha256:activation.NextReceiptSha256,InactiveReceiptSha256:inactiveSha,InactiveReceiptCanonical:inactive,CandidateManifestSha256:activation.ManifestSha256,GenerationId:activation.GenerationId,StagePlanSha256:stage.Sha256,ActivationPlanSha256:activation.Sha256,FloorRecordSha256:floorSha,Canonical:canonical,Sha256:Crypto.Sha256(canonical),ProtectedCommitSupported:false,ExecutionSupported:false};
@@ -253,20 +253,20 @@ pub fn AssessActivationRecovery(intentCanonical:string,expectedProtectedIntentSh
     for i in 1..5{if(!hex(l.Get(i),64)){return recoveryError("intent_shape");}}
     if((l.Get(5)!=""&&!hex(l.Get(5),64))||!hex(l.Get(8),64)||!hex(l.Get(10),64)||!hex(l.Get(11),64)||(l.Get(12)!=""&&!hex(l.Get(12),64))){return recoveryError("intent_shape");}
     if((l.Get(1)==l.Get(2)&&l.Get(12)!="")||(l.Get(1)!=l.Get(2)&&l.Get(12)=="")||l.Get(3)==l.Get(4)){return recoveryError("intent_transition_shape");}
-    const priorRevision=installer.ParseReceiptRevision(l.Get(6));const targetRevision=installer.ParseReceiptRevision(l.Get(7));
+    const priorRevision=Installer.ParseReceiptRevision(l.Get(6));const targetRevision=Installer.ParseReceiptRevision(l.Get(7));
     if(priorRevision<0||priorRevision==9223372036854775807||targetRevision!=priorRevision+1||l.Get(9)!="generation-"+ToString(targetRevision)+"-"+l.Get(8)){return recoveryError("intent_revision");}
     const a=ParseTrustAnchor(observedAnchorCanonical);if(!a.Ok||a.Sha256!=expectedObservedAnchorSha256){return recoveryError("observed_anchor_mismatch");}
     if(observedReceiptCanonical.Len()>200000||Crypto.Sha256(observedReceiptCanonical)!=expectedObservedReceiptSha256){return recoveryError("observed_receipt_mismatch");}
-    const r=installer.ParseReceiptText(observedReceiptCanonical);if(!r.Ok){return recoveryError("observed_receipt_shape");}
+    const r=Installer.ParseReceiptText(observedReceiptCanonical);if(!r.Ok){return recoveryError("observed_receipt_shape");}
     const policy=ParsePublisherTrustPolicy(a.PolicyCanonical);if(!policy.Ok||policy.ProductId!=l.Get(13)||policy.Target!=l.Get(14)||policy.Scope!="user"||policy.ArtifactKind!="AOT"){return recoveryError("observed_audience");}
-    var below=false;if(r.Receipt.Present){const m=r.Receipt.Package;if(m.ProductId!=policy.ProductId||m.Target!=policy.Target||m.Scope!=policy.Scope||m.ArtifactKind!=policy.ArtifactKind){return recoveryError("observed_audience");}below=installer.CompareVersions(m.Version,policy.MinimumVersion)<0;}
+    var below=false;if(r.Receipt.Present){const m=r.Receipt.Package;if(m.ProductId!=policy.ProductId||m.Target!=policy.Target||m.Scope!=policy.Scope||m.ArtifactKind!=policy.ArtifactKind){return recoveryError("observed_audience");}below=Installer.CompareVersions(m.Version,policy.MinimumVersion)<0;}
     if(observedStageManifestSha256!=""&&!hex(observedStageManifestSha256,64)){return recoveryError("stage_observation_shape");}
     const stageMatches=observedStageManifestSha256==l.Get(8);
     const previous=a.Sha256==l.Get(1);const target=a.Sha256==l.Get(2);
     const priorReceipt=expectedObservedReceiptSha256==l.Get(3)&&r.Receipt.Revision==priorRevision;
     const targetReceipt=expectedObservedReceiptSha256==l.Get(4)&&r.Receipt.Revision==targetRevision;
     const inactive=l.Get(5)!=""&&expectedObservedReceiptSha256==l.Get(5)&&r.Receipt.Revision==targetRevision&&!r.Receipt.Present;
-    var inactiveCanonical="";if(l.Get(5)!=""){inactiveCanonical=installer.ReceiptPreviewText(installer.EmptyReceipt(targetRevision));if(Crypto.Sha256(inactiveCanonical)!=l.Get(5)){return recoveryError("inactive_intent_mismatch");}}
+    var inactiveCanonical="";if(l.Get(5)!=""){inactiveCanonical=Installer.ReceiptPreviewText(Installer.EmptyReceipt(targetRevision));if(Crypto.Sha256(inactiveCanonical)!=l.Get(5)){return recoveryError("inactive_intent_mismatch");}}
     var state="";var action="";var proposal="";var proposalSha="";
     if(previous&&priorReceipt){state="prior_authority_state";action="verify_or_stage_candidate_before_combined_cas";}
     else if(target&&targetReceipt){state="target_authority_state";action="reconcile_target_without_replaying_cas";if(!stageMatches){action="reconcile_missing_target_before_any_launch";}}

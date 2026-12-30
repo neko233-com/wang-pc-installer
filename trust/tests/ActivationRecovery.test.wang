@@ -1,5 +1,5 @@
-import "../integration/RecoveryChecks.wang" as c;
+import "../integration/RecoveryChecks.wang" as Checks;
 @Test
-fn StageOnlyBeforeIrreversibleFloor(){c.StageOnlyChecks();}
+fn StageOnlyBeforeIrreversibleFloor(){Checks.StageOnlyChecks();}
 @Test
-fn CombinedAndSeparatedCrashBoundaries(){c.RecoveryBoundaryChecks();}
+fn CombinedAndSeparatedCrashBoundaries(){Checks.RecoveryBoundaryChecks();}

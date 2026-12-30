@@ -1,28 +1,28 @@
-import "../src/Lib.wang" as dmg;
-import installer;
-fn describe(path:string,data:bytes)->installer.PackageFile{return new installer.PackageFile{Path:path,Size:data.Len() as int64,Sha256:Crypto.Sha256Hex(Crypto.HexEncode(data))};}
-fn payload(path:string,data:bytes)->dmg.BundlePayload{return new dmg.BundlePayload{Path:path,Data:data.Slice(0,data.Len())};}
-fn manifestOf(payloads:List<dmg.BundlePayload>,target:string,entry:string)->installer.Manifest{
- const files:List<installer.PackageFile> = List.New();for i in 0..payloads.Len(){const p=payloads.Get(i);files.Push(describe(p.Path,p.Data));}return installer.BuildUserManifest("org.example.fixture","1.0.0",target,"AOT",entry,"","",files);
+import "../src/Lib.wang" as Dmg;
+import Installer;
+fn describe(path:string,data:bytes)->Installer.PackageFile{return new Installer.PackageFile{Path:path,Size:data.Len() as int64,Sha256:Crypto.Sha256Hex(Crypto.HexEncode(data))};}
+fn payload(path:string,data:bytes)->Dmg.BundlePayload{return new Dmg.BundlePayload{Path:path,Data:data.Slice(0,data.Len())};}
+fn manifestOf(payloads:List<Dmg.BundlePayload>,target:string,entry:string)->Installer.Manifest{
+ const files:List<Installer.PackageFile> = List.New();for i in 0..payloads.Len(){const p=payloads.Get(i);files.Push(describe(p.Path,p.Data));}return Installer.BuildUserManifest("org.example.fixture","1.0.0",target,"AOT",entry,"","",files);
 }
-fn fixture()->List<dmg.BundlePayload>{
- const a:List<dmg.BundlePayload> = List.New();a.Push(payload("Fixture.app/Contents/Info.plist","info".AsBytes()));a.Push(payload("Fixture.app/Contents/MacOS/fixture","inert".AsBytes()));a.Push(payload("Fixture.app/Contents/Resources/empty.txt",Bytes.New(0)));return a;
+fn fixture()->List<Dmg.BundlePayload>{
+ const a:List<Dmg.BundlePayload> = List.New();a.Push(payload("Fixture.app/Contents/Info.plist","info".AsBytes()));a.Push(payload("Fixture.app/Contents/MacOS/fixture","inert".AsBytes()));a.Push(payload("Fixture.app/Contents/Resources/empty.txt",Bytes.New(0)));return a;
 }
 @Test
 fn ExactManifestBoundPreflight(){
  const inputs=fixture();const m=manifestOf(inputs,"macos-arm64","Fixture.app/Contents/MacOS/fixture");Assert(m.Ok);
- const r=dmg.CheckManifestBundle(m.Canonical,inputs);Assert(r.Ok&&r.VerificationStatus=="payload_integrity_only"&&r.ManifestSha256==m.Sha256&&r.FileCount==3&&r.EntryCount==7);
- const changed=inputs.Get(1);changed.Data[0]=88;Assert(!dmg.CheckManifestBundle(m.Canonical,inputs).Ok);
+ const r=Dmg.CheckManifestBundle(m.Canonical,inputs);Assert(r.Ok&&r.VerificationStatus=="payload_integrity_only"&&r.ManifestSha256==m.Sha256&&r.FileCount==3&&r.EntryCount==7);
+ const changed=inputs.Get(1);changed.Data[0]=88;Assert(!Dmg.CheckManifestBundle(m.Canonical,inputs).Ok);
 
 }
 @Test
 fn ManifestDmgRejectsMissingExtraPathAndAudience(){
  const inputs=fixture();const m=manifestOf(inputs,"macos-arm64","Fixture.app/Contents/MacOS/fixture");Assert(m.Ok);
- const empty:List<dmg.BundlePayload> = List.New();const missing=dmg.BuildManifestDmg("WangFixture",m.Canonical,empty);Assert(!missing.Ok&&missing.Data.Len()==0);
- inputs.Push(payload("Fixture.app/Contents/Resources/extra",Bytes.New(0)));Assert(!dmg.BuildManifestDmg("WangFixture",m.Canonical,inputs).Ok);
- const wrong=fixture();wrong.Set(1,payload("Fixture.app/Contents/MacOS/other","inert".AsBytes()));Assert(!dmg.BuildManifestDmg("WangFixture",m.Canonical,wrong).Ok);
- const traversed=fixture();traversed.Set(1,payload("Fixture.app/Contents/MacOS/../inert","inert".AsBytes()));Assert(!dmg.BuildManifestDmg("WangFixture",m.Canonical,traversed).Ok);
- Assert(!dmg.BuildManifestDmg("WangFixture",m.Canonical.Replace("macos-arm64","windows-x64"),fixture()).Ok);
- const noInfo:List<dmg.BundlePayload> = List.New();noInfo.Push(payload("Fixture.app/Contents/MacOS/fixture","inert".AsBytes()));const noInfoManifest=manifestOf(noInfo,"macos-arm64","Fixture.app/Contents/MacOS/fixture");Assert(noInfoManifest.Ok&&!dmg.BuildManifestDmg("WangFixture",noInfoManifest.Canonical,noInfo).Ok);
- const outside:List<dmg.BundlePayload> = List.New();outside.Push(payload("Elsewhere.txt",Bytes.New(0)));outside.Push(payload("Fixture.app/Contents/MacOS/fixture","inert".AsBytes()));const external=manifestOf(outside,"macos-arm64","Fixture.app/Contents/MacOS/fixture");Assert(external.Ok&&!dmg.BuildManifestDmg("WangFixture",external.Canonical,outside).Ok);
+ const empty:List<Dmg.BundlePayload> = List.New();const missing=Dmg.BuildManifestDmg("WangFixture",m.Canonical,empty);Assert(!missing.Ok&&missing.Data.Len()==0);
+ inputs.Push(payload("Fixture.app/Contents/Resources/extra",Bytes.New(0)));Assert(!Dmg.BuildManifestDmg("WangFixture",m.Canonical,inputs).Ok);
+ const wrong=fixture();wrong.Set(1,payload("Fixture.app/Contents/MacOS/other","inert".AsBytes()));Assert(!Dmg.BuildManifestDmg("WangFixture",m.Canonical,wrong).Ok);
+ const traversed=fixture();traversed.Set(1,payload("Fixture.app/Contents/MacOS/../inert","inert".AsBytes()));Assert(!Dmg.BuildManifestDmg("WangFixture",m.Canonical,traversed).Ok);
+ Assert(!Dmg.BuildManifestDmg("WangFixture",m.Canonical.Replace("macos-arm64","windows-x64"),fixture()).Ok);
+ const noInfo:List<Dmg.BundlePayload> = List.New();noInfo.Push(payload("Fixture.app/Contents/MacOS/fixture","inert".AsBytes()));const noInfoManifest=manifestOf(noInfo,"macos-arm64","Fixture.app/Contents/MacOS/fixture");Assert(noInfoManifest.Ok&&!Dmg.BuildManifestDmg("WangFixture",noInfoManifest.Canonical,noInfo).Ok);
+ const outside:List<Dmg.BundlePayload> = List.New();outside.Push(payload("Elsewhere.txt",Bytes.New(0)));outside.Push(payload("Fixture.app/Contents/MacOS/fixture","inert".AsBytes()));const external=manifestOf(outside,"macos-arm64","Fixture.app/Contents/MacOS/fixture");Assert(external.Ok&&!Dmg.BuildManifestDmg("WangFixture",external.Canonical,outside).Ok);
 }

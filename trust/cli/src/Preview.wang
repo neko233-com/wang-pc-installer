@@ -1,19 +1,19 @@
 // Read-only signed installer Agent preview. No writes, process operations,
 // privileged authority/provider calls or apply/launch path.
-import installer;
-import trust;
-import fs;
-import utf8;
+import Installer;
+import Trust;
+import FileSystem;
+import Utf8;
 class InputText { readonly Ok:bool; readonly Text:string; }
 pub class PreviewResult { readonly ExitCode:int32; readonly OutputJson:string; }
 fn failedInput()->InputText{return new InputText{Ok:false,Text:""};}
 fn readBounded(path:string,cap:int64)->InputText{
     if(path.Len()<1||path.Len()>4096){return failedInput();}
-    const opened=fs.open_byte_reader(path);if(!Result.IsOk(opened)){return failedInput();}const handle=Result.UnwrapOr(opened,0 as int64);
-    const before=fs.byte_reader_size(handle);const size=Result.UnwrapOr(before,-1 as int64);if(!Result.IsOk(before)||size<1||size>cap){fs.close_byte_reader(handle);return failedInput();}
-    const raw=fs.read_byte_reader_range(handle,0,size);const after=fs.byte_reader_size(handle);const closed=fs.close_byte_reader(handle);
+    const opened=FileSystem.open_byte_reader(path);if(!Result.IsOk(opened)){return failedInput();}const handle=Result.UnwrapOr(opened,0 as int64);
+    const before=FileSystem.byte_reader_size(handle);const size=Result.UnwrapOr(before,-1 as int64);if(!Result.IsOk(before)||size<1||size>cap){FileSystem.close_byte_reader(handle);return failedInput();}
+    const raw=FileSystem.read_byte_reader_range(handle,0,size);const after=FileSystem.byte_reader_size(handle);const closed=FileSystem.close_byte_reader(handle);
     if(!Result.IsOk(raw)||!Result.IsOk(after)||Result.UnwrapOr(after,-1 as int64)!=size||!Result.IsOk(closed)||!Result.UnwrapOr(closed,false)){return failedInput();}
-    const data=Result.UnwrapOr(raw,Bytes.New(0));if((data.Len() as int64)!=size||!utf8.valid(data)){return failedInput();}return new InputText{Ok:true,Text:data.AsString()};
+    const data=Result.UnwrapOr(raw,Bytes.New(0));if((data.Len() as int64)!=size||!Utf8.valid(data)){return failedInput();}return new InputText{Ok:true,Text:data.AsString()};
 }
 fn hex(s:string,length:int32)->bool{if(s.Len()!=length){return false;}const b=s.AsBytes();if(b.Len()!=length){return false;}for i in 0..b.Len(){if(!((b[i]>=48&&b[i]<=57)||(b[i]>=97&&b[i]<=102))){return false;}}return true;}
 fn base(ok:bool,code:string,command:string)->json{
@@ -28,19 +28,19 @@ fn refused(code:string,command:string)->PreviewResult{var status:int32=3;if(code
 fn option(args:[string],name:string)->string{for i in 1..args.Len(){if(args.Get(i)==name&&i+1<args.Len()){return args.Get(i+1);}}return "";}
 fn has(args:[string],name:string)->bool{for i in 1..args.Len(){if(args.Get(i)==name){return true;}}return false;}
 fn stepsJson(steps:List<string>)->json{const a=Json.Array();for i in 0..steps.Len(){Json.Push(a,Json.FromString(steps.Get(i)));}return a;}
-fn stageJson(p:trust.GenerationStage,obs:string)->PreviewResult{
+fn stageJson(p:Trust.GenerationStage,obs:string)->PreviewResult{
     if(!p.Ok){return refused(p.Error,"stage-preview");}
     const j=base(true,"","stage-preview");j.Put("status",Json.FromString(p.Status));j.Put("anchorSha256",Json.FromString(p.AnchorSha256));j.Put("expectedReceiptSha256",Json.FromString(p.ExpectedReceiptSha256));j.Put("observationsFileSha256",Json.FromString(obs));j.Put("candidateManifestSha256",Json.FromString(p.CandidateManifestSha256));j.Put("verificationTranscriptSha256",Json.FromString(p.VerificationTranscriptSha256));j.Put("proposedGenerationId",Json.FromString(p.ProposedGenerationId));j.Put("proposedActiveReceiptCanonical",Json.FromString(p.ProposedActiveReceiptCanonical));j.Put("proposedActiveReceiptSha256",Json.FromString(p.ProposedActiveReceiptSha256));j.Put("proposedActivationRevision",Json.FromString(ToString(p.ProposedActivationRevision)));j.Put("stageRequired",Json.FromBool(p.StageRequired));j.Put("floorAdvanceRequired",Json.FromBool(p.FloorAdvanceRequired));j.Put("steps",stepsJson(p.Steps));j.Put("planSha256",Json.FromString(p.Sha256));return finish(j,0);
 }
-fn generationJson(p:trust.GenerationPlan,obs:string)->PreviewResult{
+fn generationJson(p:Trust.GenerationPlan,obs:string)->PreviewResult{
     if(!p.Ok){return refused(p.Error,"generation-preview");}
     const j=base(true,"","generation-preview");j.Put("status",Json.FromString(p.Status));j.Put("operation",Json.FromString(p.Operation));j.Put("productId",Json.FromString(p.ProductId));j.Put("target",Json.FromString(p.Target));j.Put("anchorSha256",Json.FromString(p.AnchorSha256));j.Put("policyRevision",Json.FromString(ToString(p.PolicyRevision)));j.Put("expectedReceiptSha256",Json.FromString(p.ExpectedReceiptSha256));j.Put("observationsFileSha256",Json.FromString(obs));j.Put("nextReceiptCanonical",Json.FromString(p.NextReceiptCanonical));j.Put("nextReceiptSha256",Json.FromString(p.NextReceiptSha256));j.Put("expectedRevision",Json.FromString(ToString(p.ExpectedRevision)));j.Put("nextRevision",Json.FromString(ToString(p.NextRevision)));j.Put("rootPlanSha256",Json.FromString(p.RootPlanSha256));j.Put("manifestSha256",Json.FromString(p.ManifestSha256));j.Put("verificationTranscriptSha256",Json.FromString(p.VerificationTranscriptSha256));j.Put("generationId",Json.FromString(p.GenerationId));j.Put("stageRequired",Json.FromBool(p.StageRequired));j.Put("activationCasRequired",Json.FromBool(p.ActivationCasRequired));j.Put("stopRequired",Json.FromBool(p.StopRequired));j.Put("restartRequired",Json.FromBool(p.RestartRequired));j.Put("retainPriorGeneration",Json.FromBool(p.RetainPriorGeneration));j.Put("rollbackBeforeCas",Json.FromString(p.RollbackBeforeCas));j.Put("rollbackAfterCas",Json.FromString(p.RollbackAfterCas));j.Put("steps",stepsJson(p.Steps));j.Put("planSha256",Json.FromString(p.Sha256));return finish(j,0);
 }
-fn intentJson(p:trust.ActivationIntent,obs:string)->PreviewResult{
+fn intentJson(p:Trust.ActivationIntent,obs:string)->PreviewResult{
     if(!p.Ok){return refused(p.Error,"intent-preview");}
     const j=base(true,"","intent-preview");j.Put("status",Json.FromString("combined_intent_dry_run"));j.Put("priorAnchorSha256",Json.FromString(p.PriorAnchorSha256));j.Put("targetAnchorSha256",Json.FromString(p.TargetAnchorSha256));j.Put("priorReceiptSha256",Json.FromString(p.PriorReceiptSha256));j.Put("targetReceiptSha256",Json.FromString(p.TargetReceiptSha256));j.Put("inactiveReceiptSha256",Json.FromString(p.InactiveReceiptSha256));j.Put("inactiveReceiptCanonical",Json.FromString(p.InactiveReceiptCanonical));j.Put("candidateManifestSha256",Json.FromString(p.CandidateManifestSha256));j.Put("generationId",Json.FromString(p.GenerationId));j.Put("stagePlanSha256",Json.FromString(p.StagePlanSha256));j.Put("activationPlanSha256",Json.FromString(p.ActivationPlanSha256));j.Put("floorRecordSha256",Json.FromString(p.FloorRecordSha256));j.Put("observationsFileSha256",Json.FromString(obs));j.Put("intentCanonical",Json.FromString(p.Canonical));j.Put("intentSha256",Json.FromString(p.Sha256));return finish(j,0);
 }
-fn recoveryJson(p:trust.RecoveryAssessment)->PreviewResult{
+fn recoveryJson(p:Trust.RecoveryAssessment)->PreviewResult{
     if(!p.Recognized){return refused(p.Error,"recovery-preview");}
     const j=base(true,"","recovery-preview");j.Put("status",Json.FromString(p.State));j.Put("nextIntent",Json.FromString(p.NextIntent));j.Put("activeReceiptBelowFloor",Json.FromBool(p.ActiveReceiptBelowFloor));j.Put("stageDigestMatches",Json.FromBool(p.StageDigestMatches));j.Put("reverifyStageRequired",Json.FromBool(p.ReverifyStageRequired));j.Put("proposedInactiveReceiptCanonical",Json.FromString(p.ProposedInactiveReceiptCanonical));j.Put("proposedInactiveReceiptSha256",Json.FromString(p.ProposedInactiveReceiptSha256));j.Put("replayAllowed",Json.FromBool(false));j.Put("intentSha256",Json.FromString(p.IntentSha256));return finish(j,0);
 }
@@ -104,10 +104,10 @@ pub fn PreviewCommand(args:[string])->PreviewResult{
         if(!hex(ih,64)||!hex(ah,64)||!hex(rh,64)||(sh!=""&&!hex(sh,64))||!has(args,"--intent")||!has(args,"--observed-anchor")||!has(args,"--observed-receipt")){return error("required_expected_digests",2,command);}
         const ic=readBounded(option(args,"--intent"),2048);const ac=readBounded(option(args,"--observed-anchor"),9000);const rc=readBounded(option(args,"--observed-receipt"),196736);
         if(!ic.Ok||!ac.Ok||!rc.Ok){return error("canonical_input",3,command);}
-        return recoveryJson(trust.AssessActivationRecovery(ic.Text,ih,ac.Text,ah,rc.Text,rh,sh));
+        return recoveryJson(Trust.AssessActivationRecovery(ic.Text,ih,ac.Text,ah,rc.Text,rh,sh));
     }
     const op=option(args,"--operation");const uninstall=op=="uninstall";if(op!="install"&&op!="repair"&&op!="update"&&!uninstall||uninstall&&!generation){return error("operation_scope",2,command);}
-    const rev=installer.ParseReceiptRevision(option(args,"--expected-revision"));const rh=option(args,"--expected-receipt-sha256");const ah=option(args,"--expected-anchor-sha256");
+    const rev=Installer.ParseReceiptRevision(option(args,"--expected-revision"));const rh=option(args,"--expected-receipt-sha256");const ah=option(args,"--expected-anchor-sha256");
     if(rev<0||!hex(rh,64)||!hex(ah,64)||!has(args,"--receipt")||!has(args,"--anchor")||!has(args,"--observations")){return error("required_expected_digests",2,command);}
     const key=option(args,"--key-id");const sig=option(args,"--signature-hex");var candidate="";
     if(uninstall){if(has(args,"--candidate")||key!=""||sig!=""){return error("uninstall_has_candidate",2,command);}}
@@ -117,10 +117,10 @@ pub fn PreviewCommand(args:[string])->PreviewResult{
     }
     const rc=readBounded(option(args,"--receipt"),196736);const ac=readBounded(option(args,"--anchor"),9000);const oc=readBounded(option(args,"--observations"),524288);
     if(!rc.Ok||!ac.Ok||!oc.Ok){return error("canonical_input",3,command);}
-    const observations=installer.ParseObservationText(oc.Text);if(!observations.Ok){return error(observations.Error,3,command);}const obs=Crypto.Sha256(oc.Text);
-    if(stage){return stageJson(trust.PrepareGenerationStage(op,rc.Text,rh,rev,ac.Text,ah,candidate,key,sig,observations.Values),obs);}
-    if(generation){return generationJson(trust.PrepareGenerationPlan(op,rc.Text,rh,rev,ac.Text,ah,candidate,key,sig,observations.Values),obs);}
+    const observations=Installer.ParseObservationText(oc.Text);if(!observations.Ok){return error(observations.Error,3,command);}const obs=Crypto.Sha256(oc.Text);
+    if(stage){return stageJson(Trust.PrepareGenerationStage(op,rc.Text,rh,rev,ac.Text,ah,candidate,key,sig,observations.Values),obs);}
+    if(generation){return generationJson(Trust.PrepareGenerationPlan(op,rc.Text,rh,rev,ac.Text,ah,candidate,key,sig,observations.Values),obs);}
     const targetKey=option(args,"--target-key-id");const targetSig=option(args,"--target-signature-hex");if(!hex(targetKey,64)||!hex(targetSig,128)){return error("required_target_signature",2,command);}
     var floor="";if(has(args,"--floor-record")){const t=readBounded(option(args,"--floor-record"),9000);if(!t.Ok){return error("floor_record_input",3,command);}floor=t.Text;}
-    return intentJson(trust.PrepareActivationIntent(op,rc.Text,rh,rev,ac.Text,ah,candidate,key,sig,floor,targetKey,targetSig,observations.Values),obs);
+    return intentJson(Trust.PrepareActivationIntent(op,rc.Text,rh,rev,ac.Text,ah,candidate,key,sig,floor,targetKey,targetSig,observations.Values),obs);
 }

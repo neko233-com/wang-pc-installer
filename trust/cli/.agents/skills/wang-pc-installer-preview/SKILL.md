@@ -23,3 +23,7 @@ description: Run bounded read-only signed installer stage/generation/activation 
 - Actual Win64 stock0 current combined compiler7d276614 crossbuild exact cold lock ac9aaa35 refused fixed Ed-only PE user slot capacity (65536 per slot, RX16 reserved), no PE/COFF, no Wine/physical run or fallback. Scalable PE plus actual runtime exports needed; Windows preview unsupported at this exact build.
 
 - schema / --schema alone returns deterministic wang-installer-preview/schema/1 JSON, four command options/kinds/required conditions/forbidden conditions/caps and exit meanings from shared parser acceptance. Pure discovery no signature/inputs, unexpected options rejected; preview still mandatory --dry-run. GUI/Agent can generate args, not authority or execution. Actual stock0 Mac native41/41 with byte-exact repeated aliases/no writes, pure VM/WBC3/3; prior cold/wrapper exact binaries unchanged claims.
+
+## Canonical Wang source naming
+
+Consumer dependency/import aliases use PascalCase (recommended `InstallerPreview`). Preserve exact distribution package names, Git origins, selectors, child subdirectories and lock pins; same-repository dependencies use `Installer`, `Trust` and `Dmg` where declared. No lowercase legacy aliases or implicit case folding. Keep all types top-level.

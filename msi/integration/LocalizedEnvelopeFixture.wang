@@ -1,16 +1,16 @@
-import "../src/Lib.wang" as msi;
-import "Fixture.wang" as fixture;
-pub fn Spec(language:int32,menu:bool,desktop:bool)->msi.LocalizedProductSpec{
+import "../src/Lib.wang" as Msi;
+import "Fixture.wang" as Fixture;
+pub fn Spec(language:int32,menu:bool,desktop:bool)->Msi.LocalizedProductSpec{
  var name="Long Example";var maker="Test Vendor";if(language==2052){name="长名称工具";maker="测试厂商";}
  var menuShort="";var menuLong="";var menuCode="";var deskShort="";var deskLong="";var deskCode="";
  if(menu){menuShort="LONGEX23";menuLong=name;menuCode="\{44444444-4444-4444-8444-444444444444\}";}
  if(desktop){deskShort="LONGEX23";deskLong=name;deskCode="\{88888888-8888-4888-8888-888888888888\}";}
- return new msi.LocalizedProductSpec{ProductCode:"\{11111111-1111-4111-8111-111111111111\}",UpgradeCode:"\{22222222-2222-4222-8222-222222222222\}",PackageCode:"\{33333333-3333-4333-8333-333333333333\}",ProductVersion:"1.2.3",ProductName:name,Manufacturer:maker,InstallFolderShortName:"LONGEX23",InstallFolderLongName:"LongExample233",EntryFileLongName:"LongExample233.exe",ProductLanguage:language,StartMenuShortcut:new msi.LocalizedShortcutSpec{Enabled:menu,ShortName:menuShort,LongName:menuLong,ComponentCode:menuCode},DesktopShortcut:new msi.LocalizedShortcutSpec{Enabled:desktop,ShortName:deskShort,LongName:deskLong,ComponentCode:deskCode}};
+ return new Msi.LocalizedProductSpec{ProductCode:"\{11111111-1111-4111-8111-111111111111\}",UpgradeCode:"\{22222222-2222-4222-8222-222222222222\}",PackageCode:"\{33333333-3333-4333-8333-333333333333\}",ProductVersion:"1.2.3",ProductName:name,Manufacturer:maker,InstallFolderShortName:"LONGEX23",InstallFolderLongName:"LongExample233",EntryFileLongName:"LongExample233.exe",ProductLanguage:language,StartMenuShortcut:new Msi.LocalizedShortcutSpec{Enabled:menu,ShortName:menuShort,LongName:menuLong,ComponentCode:menuCode},DesktopShortcut:new Msi.LocalizedShortcutSpec{Enabled:desktop,ShortName:deskShort,LongName:deskLong,ComponentCode:deskCode}};
 }
-pub fn Sources(language:int32)->List<msi.LocalizedFileSource>{
- const sources=fixture.Files(false);const files:List<msi.LocalizedFileSource> = List.New();
+pub fn Sources(language:int32)->List<Msi.LocalizedFileSource>{
+ const sources=Fixture.Files(false);const files:List<Msi.LocalizedFileSource> = List.New();
  var last="Data.bin";if(language==2052){last="数据文件.bin";}
  const names=["LongExample233.exe","Empty.txt",last];const shorts=["LONGEX23.EXE","Empty.txt","DATA.BIN"];
- for i in 0..sources.Len(){const row=sources.Get(i);const owned=Bytes.New(row.Data.Len());for j in 0..owned.Len(){owned[j]=row.Data[j];}files.Push(new msi.LocalizedFileSource{ShortName:shorts[i],LongName:names[i],ComponentCode:row.ComponentCode,Data:owned});}
+ for i in 0..sources.Len(){const row=sources.Get(i);const owned=Bytes.New(row.Data.Len());for j in 0..owned.Len(){owned[j]=row.Data[j];}files.Push(new Msi.LocalizedFileSource{ShortName:shorts[i],LongName:names[i],ComponentCode:row.ComponentCode,Data:owned});}
  return files;
 }

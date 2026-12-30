@@ -1,19 +1,19 @@
-import "../src/Lib.wang" as msi;
-import "../integration/LocalizedEnvelopeFixture.wang" as fixture;
+import "../src/Lib.wang" as Msi;
+import "../integration/LocalizedEnvelopeFixture.wang" as Fixture;
 fn Read16(data:bytes,at:int32)->int32{return data[at]+256*data[at+1];}
 fn Read32(data:bytes,at:int32)->int32{return Read16(data,at)+65536*Read16(data,at+2);}
 @Test
 fn LocalizedCanonicalHeaderAndOptions(){
- const p=msi.BuildLocalizedProviderRequest(fixture.Spec(2052,true,true),fixture.Sources(2052));Assert(p.Ok);AssertEq(p.Wire.Slice(0,8).AsString(),"WMSI0002");AssertEq(Read32(p.Wire,8),p.Wire.Len());AssertEq(Read16(p.Wire,12),3);AssertEq(Read16(p.Wire,14),3);AssertEq(Read16(p.Wire,16),2052);AssertEq(Read16(p.Wire,18),936);AssertEq(Read32(p.Wire,20),0);AssertEq(p.Sha256.Len(),64);
- const q=msi.BuildLocalizedProviderRequest(fixture.Spec(2052,true,true),fixture.Sources(2052));AssertEq(p.Sha256,q.Sha256);AssertEq(Crypto.HexEncode(p.Wire),Crypto.HexEncode(q.Wire));
- const a=msi.BuildLocalizedProviderRequest(fixture.Spec(1033,false,false),fixture.Sources(1033));Assert(a.Ok);AssertEq(Read16(a.Wire,14),0);AssertEq(Read16(a.Wire,16),1033);AssertEq(Read16(a.Wire,18),1252);
- const menu=msi.BuildLocalizedProviderRequest(fixture.Spec(2052,true,false),fixture.Sources(2052));Assert(menu.Ok);AssertEq(Read16(menu.Wire,14),1);
- const desk=msi.BuildLocalizedProviderRequest(fixture.Spec(2052,false,true),fixture.Sources(2052));Assert(desk.Ok);AssertEq(Read16(desk.Wire,14),2);
+ const p=Msi.BuildLocalizedProviderRequest(Fixture.Spec(2052,true,true),Fixture.Sources(2052));Assert(p.Ok);AssertEq(p.Wire.Slice(0,8).AsString(),"WMSI0002");AssertEq(Read32(p.Wire,8),p.Wire.Len());AssertEq(Read16(p.Wire,12),3);AssertEq(Read16(p.Wire,14),3);AssertEq(Read16(p.Wire,16),2052);AssertEq(Read16(p.Wire,18),936);AssertEq(Read32(p.Wire,20),0);AssertEq(p.Sha256.Len(),64);
+ const q=Msi.BuildLocalizedProviderRequest(Fixture.Spec(2052,true,true),Fixture.Sources(2052));AssertEq(p.Sha256,q.Sha256);AssertEq(Crypto.HexEncode(p.Wire),Crypto.HexEncode(q.Wire));
+ const a=Msi.BuildLocalizedProviderRequest(Fixture.Spec(1033,false,false),Fixture.Sources(1033));Assert(a.Ok);AssertEq(Read16(a.Wire,14),0);AssertEq(Read16(a.Wire,16),1033);AssertEq(Read16(a.Wire,18),1252);
+ const menu=Msi.BuildLocalizedProviderRequest(Fixture.Spec(2052,true,false),Fixture.Sources(2052));Assert(menu.Ok);AssertEq(Read16(menu.Wire,14),1);
+ const desk=Msi.BuildLocalizedProviderRequest(Fixture.Spec(2052,false,true),Fixture.Sources(2052));Assert(desk.Ok);AssertEq(Read16(desk.Wire,14),2);
 }
 @Test
 fn LocalizedInvalidRequestsReturnNoBytes(){
- const unsupported=msi.BuildLocalizedProviderRequest(fixture.Spec(1041,true,true),fixture.Sources(1041));Assert(!unsupported.Ok&&unsupported.Wire.Len()==0&&unsupported.Sha256=="");
- const wrongLocale=msi.BuildLocalizedProviderRequest(fixture.Spec(1033,false,false),fixture.Sources(2052));Assert(!wrongLocale.Ok&&wrongLocale.Wire.Len()==0);
- const duplicates=fixture.Sources(2052);duplicates.Push(new msi.LocalizedFileSource{ShortName:"OTHER.BIN",LongName:"longexample233.exe",ComponentCode:"\{99999999-9999-4999-8999-999999999999\}",Data:b"x"});const collision=msi.BuildLocalizedProviderRequest(fixture.Spec(2052,true,true),duplicates);Assert(!collision.Ok&&collision.Wire.Len()==0);
- const oversize=fixture.Sources(2052);oversize.Push(new msi.LocalizedFileSource{ShortName:"BIG.BIN",LongName:"Oversize.bin",ComponentCode:"\{99999999-9999-4999-8999-999999999999\}",Data:Bytes.New(4194305)});const cap=msi.BuildLocalizedProviderRequest(fixture.Spec(2052,true,true),oversize);Assert(!cap.Ok&&cap.Wire.Len()==0&&cap.Sha256=="");
+ const unsupported=Msi.BuildLocalizedProviderRequest(Fixture.Spec(1041,true,true),Fixture.Sources(1041));Assert(!unsupported.Ok&&unsupported.Wire.Len()==0&&unsupported.Sha256=="");
+ const wrongLocale=Msi.BuildLocalizedProviderRequest(Fixture.Spec(1033,false,false),Fixture.Sources(2052));Assert(!wrongLocale.Ok&&wrongLocale.Wire.Len()==0);
+ const duplicates=Fixture.Sources(2052);duplicates.Push(new Msi.LocalizedFileSource{ShortName:"OTHER.BIN",LongName:"longexample233.exe",ComponentCode:"\{99999999-9999-4999-8999-999999999999\}",Data:b"x"});const collision=Msi.BuildLocalizedProviderRequest(Fixture.Spec(2052,true,true),duplicates);Assert(!collision.Ok&&collision.Wire.Len()==0);
+ const oversize=Fixture.Sources(2052);oversize.Push(new Msi.LocalizedFileSource{ShortName:"BIG.BIN",LongName:"Oversize.bin",ComponentCode:"\{99999999-9999-4999-8999-999999999999\}",Data:Bytes.New(4194305)});const cap=Msi.BuildLocalizedProviderRequest(Fixture.Spec(2052,true,true),oversize);Assert(!cap.Ok&&cap.Wire.Len()==0&&cap.Sha256=="");
 }

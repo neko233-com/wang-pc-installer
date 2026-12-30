@@ -1,5 +1,5 @@
-import "../integration/GenerationChecks.wang" as c;
+import "../integration/GenerationChecks.wang" as Checks;
 @Test
-fn SignedGenerationLifecycleDryRun(){c.PositiveGenerationChecks();}
+fn SignedGenerationLifecycleDryRun(){Checks.PositiveGenerationChecks();}
 @Test
-fn SignedGenerationFailClosed(){c.NegativeGenerationChecks();}
+fn SignedGenerationFailClosed(){Checks.NegativeGenerationChecks();}

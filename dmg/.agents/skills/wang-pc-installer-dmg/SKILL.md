@@ -26,3 +26,7 @@ description: Write and inspect bounded pure Wang raw UDIF v4 DMG containers, dis
 - Independent maintainer VirtualLargePlan + VirtualLargeStream actual complete virtual byte stream oracle, four exact payloads and 16,814,167B digest/CRC/UDIF verified, no large image output; requires exact known probe SHA and prior synthetic app, never executes app. Wang verification/publication false until native held stream provider.
 
 - OpenHfsx16Stream/Next(expectedOffset)/Receipt/PrepareTail/Abort: private consumptive recipe, <=256KiB bounded owned chunks, one held reader/file, exact size/read length, actual 74 raw chunks+tail and CRC matching virtual independent oracle. Source list copy, stale/no replay, terminal errors, explicitly abort incomplete cursor. Caller-declared raw SHA/same-size mutation not proven; no image write/publisher/install. VM/WBC2/2 scoped, actual Mac stock0 large stream no output.
+
+## Canonical Wang source naming
+
+Consumer dependency/import aliases use PascalCase (recommended `Dmg`). Preserve exact distribution package names, Git origins, selectors, child subdirectories and lock pins; same-repository dependencies use `Installer`, `Trust` and `Dmg` where declared. No lowercase legacy aliases or implicit case folding. Keep all types top-level.

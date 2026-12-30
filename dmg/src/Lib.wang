@@ -1,11 +1,11 @@
 // Independent raw UDIF subset (single segment, one raw run, exact metadata).
 // Raw-container APIs accept a caller-supplied image; the separate HFSX author
 // below constructs a narrow filesystem from explicit entries.
-import binary;
-import checksum;
-import baseenc;
-import installer;
-import fs;
+import Binary;
+import Checksum;
+import BaseEnc;
+import Installer;
+import FileSystem;
 const SectorBytes:int32=512;
 const MaximumRawBytes:int32=8380416; // leave 8192 bytes for metadata under 8MiB publication cap
 const MaximumImageBytes:int32=8388608;
@@ -19,18 +19,18 @@ fn validLength(size:int32)->bool{return size>=SectorBytes&&size<=MaximumRawBytes
 fn failure(code:string)->UdifInfo{return new UdifInfo{Ok:false,Error:code,Variant:"",RawBytes:0,Sectors:0,DataCrc32:0,MasterCrc32:0,RawSha256:"",ImageSha256:""};}
 fn failedImage(code:string)->RawUdifResult{return new RawUdifResult{Info:failure(code),Data:Bytes.New(0)};}
 fn badMetadata()->UdifMetadata{return new UdifMetadata{Ok:false,Tail:Bytes.New(0),RawSha256:"",DataCrc32:0,MasterCrc32:0};}
-fn writeChecksum(dst:bytes,offset:int32,crc:int64)->void{binary.write_be(dst,offset,4,2);binary.write_be(dst,offset+4,4,32);binary.write_be(dst,offset+8,4,crc);}
+fn writeChecksum(dst:bytes,offset:int32,crc:int64)->void{Binary.write_be(dst,offset,4,2);Binary.write_be(dst,offset+4,4,32);Binary.write_be(dst,offset+8,4,crc);}
 class RawRegion { readonly Start:int32; readonly Count:int32; readonly Descriptor:int64; readonly Name:string; }
-fn looksApm(raw:bytes)->bool{return raw.Len()>=1024&&binary.read_be(raw,0,2)==17746&&binary.read_be(raw,512,2)==20557;}
+fn looksApm(raw:bytes)->bool{return raw.Len()>=1024&&Binary.read_be(raw,0,2)==17746&&Binary.read_be(raw,512,2)==20557;}
 fn apmType(raw:bytes,pos:int32)->string{
     const b=raw.Slice(pos,pos+32);var n:int32=0;while(n<b.Len()&&b[n]!=0){n+=1;}if(n==0||n==b.Len()){return "";}for i in 0..n{if(!((b[i]>=65&&b[i]<=90)||(b[i]>=97&&b[i]<=122)||b[i]==95)){return "";}}return b.Slice(0,n).AsString();
 }
 // Narrow hybrid APM: exact 512-byte sector map, <=32 contiguous entries,
 // DDM block size 512/2048, first map entry and HFS/HFSX/free only.
 fn apmRegions(raw:bytes)->List<RawRegion>{
-    const regions:List<RawRegion> = List.New();if(!looksApm(raw)){return regions;}const block=binary.read_be(raw,2,2);const total=raw.Len()/SectorBytes;const count=binary.read_be(raw,516,4);if((block!=512&&block!=2048)||count<1||count>32||count>=total as int64){return regions;}
+    const regions:List<RawRegion> = List.New();if(!looksApm(raw)){return regions;}const block=Binary.read_be(raw,2,2);const total=raw.Len()/SectorBytes;const count=Binary.read_be(raw,516,4);if((block!=512&&block!=2048)||count<1||count>32||count>=total as int64){return regions;}
     regions.Push(new RawRegion{Start:0,Count:1,Descriptor:-1,Name:"Driver Descriptor Map (DDM : 0)"});var next:int32=1;
-    for i in 1..(count as int32)+1{const pos=i*512;if(binary.read_be(raw,pos,2)!=20557||binary.read_be(raw,pos+4,4)!=count){return List.New();}const start=binary.read_be(raw,pos+8,4);const sectors=binary.read_be(raw,pos+12,4);if(start!=(next as int64)||sectors<1||sectors>(total-next) as int64){return List.New();}const typ=apmType(raw,pos+48);var name="";
+    for i in 1..(count as int32)+1{const pos=i*512;if(Binary.read_be(raw,pos,2)!=20557||Binary.read_be(raw,pos+4,4)!=count){return List.New();}const start=Binary.read_be(raw,pos+8,4);const sectors=Binary.read_be(raw,pos+12,4);if(start!=(next as int64)||sectors<1||sectors>(total-next) as int64){return List.New();}const typ=apmType(raw,pos+48);var name="";
         if(i==1){if(typ!="Apple_partition_map"||sectors<count){return List.New();}name="Apple (Apple_partition_map : 1)";}
         else if(typ=="Apple_HFS"||typ=="Apple_HFSX"){name="WangVolume ("+typ+" : "+ToString(i)+")";}
         else if(typ=="Apple_Free"){name="Unused (Apple_Free : "+ToString(i)+")";}else{return List.New();}
@@ -40,18 +40,18 @@ fn apmRegions(raw:bytes)->List<RawRegion>{
 }
 fn writeMap(region:RawRegion,crc:int64,apm:bool)->bytes{
     const map=Bytes.New(BlockTableBytes);const sectors=region.Count as int64;const start=region.Start as int64;const size=sectors*512;const offset=start*512;
-    binary.write_be(map,0,4,1835627368);binary.write_be(map,4,4,1);binary.write_be(map,8,8,start);binary.write_be(map,16,8,sectors);
-    if(!apm){binary.write_be(map,32,4,sectors);}var descriptor=region.Descriptor;if(descriptor<0){descriptor+=4294967296;}binary.write_be(map,36,4,descriptor);
-    writeChecksum(map,64,crc);binary.write_be(map,200,4,2);binary.write_be(map,204,4,1);binary.write_be(map,220,8,sectors);binary.write_be(map,228,8,offset);binary.write_be(map,236,8,size);
-    binary.write_be(map,244,4,4294967295);binary.write_be(map,252,8,sectors);binary.write_be(map,268,8,offset+size);return map;
+    Binary.write_be(map,0,4,1835627368);Binary.write_be(map,4,4,1);Binary.write_be(map,8,8,start);Binary.write_be(map,16,8,sectors);
+    if(!apm){Binary.write_be(map,32,4,sectors);}var descriptor=region.Descriptor;if(descriptor<0){descriptor+=4294967296;}Binary.write_be(map,36,4,descriptor);
+    writeChecksum(map,64,crc);Binary.write_be(map,200,4,2);Binary.write_be(map,204,4,1);Binary.write_be(map,220,8,sectors);Binary.write_be(map,228,8,offset);Binary.write_be(map,236,8,size);
+    Binary.write_be(map,244,4,4294967295);Binary.write_be(map,252,8,sectors);Binary.write_be(map,268,8,offset+size);return map;
 }
 fn makeMetadata(raw:bytes,variant:string)->UdifMetadata{
     const size=raw.Len();const variantId=variantCode(variant);if(!validLength(size)||variantId==0){return badMetadata();}const apm=variant=="apm-device";if(looksApm(raw)&&!apm){return badMetadata();}
-    const sectors=(size/SectorBytes) as int64;const rawSha=Crypto.Sha256Hex(Crypto.HexEncode(raw));const crc=checksum.crc32(raw);
+    const sectors=(size/SectorBytes) as int64;const rawSha=Crypto.Sha256Hex(Crypto.HexEncode(raw));const crc=Checksum.crc32(raw);
     const regions:List<RawRegion> = List.New();if(apm){const parsed=apmRegions(raw);if(parsed.Len()<2){return badMetadata();}for i in 0..parsed.Len(){const item=parsed.Get(i);regions.Push(new RawRegion{Start:item.Start,Count:item.Count,Descriptor:item.Descriptor,Name:item.Name});}}
     else{regions.Push(new RawRegion{Start:0,Count:sectors as int32,Descriptor:4294967294,Name:"whole disk (unknown partition : 0)"});}
     const values:List<int64> = List.New();
-    for i in 0..regions.Len(){const region=regions.Get(i);var regionCrc=crc;if(apm){const state=checksum.new_crc32();if(!state.write_window(raw,region.Start*512,region.Count*512)){return badMetadata();}regionCrc=state.sum();}values.Push(regionCrc);}
+    for i in 0..regions.Len(){const region=regions.Get(i);var regionCrc=crc;if(apm){const state=Checksum.new_crc32();if(!state.write_window(raw,region.Start*512,region.Count*512)){return badMetadata();}regionCrc=state.sum();}values.Push(regionCrc);}
     return emitMetadata(size,variant,rawSha,crc,regions,values);
 }
 // Format exact canonical tail from already supplied region/data residues and
@@ -60,34 +60,34 @@ fn emitMetadata(size:int32,variant:string,rawSha:string,crc:int64,regions:List<R
     const variantId=variantCode(variant);if(variantId==0||size<512||size%512!=0||regions.Len()!=values.Len()){return badMetadata();}
     const sectors=(size/SectorBytes) as int64;const apm=variant=="apm-device";
     const crcBytes=Bytes.New(regions.Len()*4);var resources="";
-    for i in 0..regions.Len(){const region=regions.Get(i);const regionCrc=values.Get(i);binary.write_be(crcBytes,i*4,4,regionCrc);
-        const map=writeMap(region,regionCrc,apm);const encoded=baseenc.base64(true).encode(map);var id="0";if(apm){id=ToString(region.Descriptor);}
+    for i in 0..regions.Len(){const region=regions.Get(i);const regionCrc=values.Get(i);Binary.write_be(crcBytes,i*4,4,regionCrc);
+        const map=writeMap(region,regionCrc,apm);const encoded=BaseEnc.base64(true).encode(map);var id="0";if(apm){id=ToString(region.Descriptor);}
         resources+="<dict><key>Attributes</key><string>0x0050</string><key>CFName</key><string>"+region.Name+"</string><key>Data</key><data>"+encoded+"</data><key>ID</key><string>"+id+"</string><key>Name</key><string>"+region.Name+"</string></dict>";
     }
-    const master=checksum.crc32(crcBytes);var doctype="";var legacyResource="";
-    if(apm){doctype="<!DOCTYPE plist PUBLIC \"-//Apple//DTD PLIST 1.0//EN\" \"http://www.apple.com/DTDs/PropertyList-1.0.dtd\">\n";const legacy=Bytes.New(1032);binary.write_be(legacy,516,2,1);binary.write_be(legacy,518,2,1);legacyResource="<key>plst</key><array><dict><key>Attributes</key><string>0x0050</string><key>Data</key><data>"+baseenc.base64(true).encode(legacy)+"</data><key>ID</key><string>0</string><key>Name</key><string></string></dict></array>";}
+    const master=Checksum.crc32(crcBytes);var doctype="";var legacyResource="";
+    if(apm){doctype="<!DOCTYPE plist PUBLIC \"-//Apple//DTD PLIST 1.0//EN\" \"http://www.apple.com/DTDs/PropertyList-1.0.dtd\">\n";const legacy=Bytes.New(1032);Binary.write_be(legacy,516,2,1);Binary.write_be(legacy,518,2,1);legacyResource="<key>plst</key><array><dict><key>Attributes</key><string>0x0050</string><key>Data</key><data>"+BaseEnc.base64(true).encode(legacy)+"</data><key>ID</key><string>0</string><key>Name</key><string></string></dict></array>";}
     const plist="<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n"+doctype+"<plist version=\"1.0\"><dict><key>resource-fork</key><dict><key>blkx</key><array>"+resources+"</array>"+legacyResource+"</dict></dict></plist>\n";
-    const xml=plist.AsBytes();const trailer=Bytes.New(TrailerBytes);binary.write_be(trailer,0,4,1802464377);binary.write_be(trailer,4,4,4);binary.write_be(trailer,8,4,512);binary.write_be(trailer,12,4,1);
-    binary.write_be(trailer,32,8,size as int64);binary.write_be(trailer,56,4,1);binary.write_be(trailer,60,4,1);
-    const id=Crypto.HexDecodeBytes(Crypto.Sha256("wang-udif-segment/1\n"+variant+"\n"+rawSha).Substr(0,32));if(apm){id[6]=id[6]%16+64;id[8]=id[8]%64+128;}if(!binary.copy(trailer,64,id,0,16)){return badMetadata();}
-    writeChecksum(trailer,80,crc);binary.write_be(trailer,216,8,size as int64);binary.write_be(trailer,224,8,xml.Len() as int64);writeChecksum(trailer,352,master);binary.write_be(trailer,488,4,variantId as int64);binary.write_be(trailer,492,8,sectors);
-    const tail=Bytes.New(xml.Len()+TrailerBytes);if(!binary.copy(tail,0,xml,0,xml.Len())||!binary.copy(tail,xml.Len(),trailer,0,TrailerBytes)){return badMetadata();}
+    const xml=plist.AsBytes();const trailer=Bytes.New(TrailerBytes);Binary.write_be(trailer,0,4,1802464377);Binary.write_be(trailer,4,4,4);Binary.write_be(trailer,8,4,512);Binary.write_be(trailer,12,4,1);
+    Binary.write_be(trailer,32,8,size as int64);Binary.write_be(trailer,56,4,1);Binary.write_be(trailer,60,4,1);
+    const id=Crypto.HexDecodeBytes(Crypto.Sha256("wang-udif-segment/1\n"+variant+"\n"+rawSha).Substr(0,32));if(apm){id[6]=id[6]%16+64;id[8]=id[8]%64+128;}if(!Binary.copy(trailer,64,id,0,16)){return badMetadata();}
+    writeChecksum(trailer,80,crc);Binary.write_be(trailer,216,8,size as int64);Binary.write_be(trailer,224,8,xml.Len() as int64);writeChecksum(trailer,352,master);Binary.write_be(trailer,488,4,variantId as int64);Binary.write_be(trailer,492,8,sectors);
+    const tail=Bytes.New(xml.Len()+TrailerBytes);if(!Binary.copy(tail,0,xml,0,xml.Len())||!Binary.copy(tail,xml.Len(),trailer,0,TrailerBytes)){return badMetadata();}
     return new UdifMetadata{Ok:true,Tail:tail,RawSha256:rawSha,DataCrc32:crc,MasterCrc32:master};
 }
 fn info(rawBytes:int32,variant:string,m:UdifMetadata,image:bytes)->UdifInfo{return new UdifInfo{Ok:true,Error:"",Variant:variant,RawBytes:rawBytes as int64,Sectors:(rawBytes/SectorBytes) as int64,DataCrc32:m.DataCrc32,MasterCrc32:m.MasterCrc32,RawSha256:m.RawSha256,ImageSha256:Crypto.Sha256Hex(Crypto.HexEncode(image))};}
 // Raw sector image in, exact UDIF bytes out. No filesystem creation or mount.
 pub fn BuildRawUdif(raw:bytes,variant:string)->RawUdifResult{
     if(!validLength(raw.Len())||variantCode(variant)==0){return failedImage("invalid_raw_scope");}const m=makeMetadata(raw,variant);if(!m.Ok||m.Tail.Len()>MaximumImageBytes-raw.Len()){return failedImage("metadata_limit");}
-    const image=Bytes.New(raw.Len()+m.Tail.Len());if(!binary.copy(image,0,raw,0,raw.Len())||!binary.copy(image,raw.Len(),m.Tail,0,m.Tail.Len())){return failedImage("copy_failure");}
+    const image=Bytes.New(raw.Len()+m.Tail.Len());if(!Binary.copy(image,0,raw,0,raw.Len())||!Binary.copy(image,raw.Len(),m.Tail,0,m.Tail.Len())){return failedImage("copy_failure");}
     return new RawUdifResult{Info:info(raw.Len(),variant,m,image),Data:image};
 }
 // Inspect only exact canonical output of this encoder. No general plist parser,
 // decompression, arbitrary resource expansion or implicit filesystem validation.
 pub fn InspectRawUdif(image:bytes)->UdifInfo{
     if(image.Len()<SectorBytes+TrailerBytes||image.Len()>MaximumImageBytes){return failure("image_size");}const end=image.Len()-TrailerBytes;
-    if(binary.read_be(image,end,4)!=1802464377||binary.read_be(image,end+4,4)!=4||binary.read_be(image,end+8,4)!=512||binary.read_be(image,end+32,4)!=0){return failure("invalid_udif_trailer");}
-    const rawLength=binary.read_be(image,end+36,4);if(rawLength>(MaximumRawBytes as int64)||rawLength<512||!validLength(rawLength as int32)||rawLength>=end as int64){return failure("invalid_raw_length");}
-    const variantId=binary.read_be(image,end+488,4);var variant="";if(variantId==1){variant="device";}else if(variantId==2){variant="partition";}else{return failure("unsupported_variant");}
+    if(Binary.read_be(image,end,4)!=1802464377||Binary.read_be(image,end+4,4)!=4||Binary.read_be(image,end+8,4)!=512||Binary.read_be(image,end+32,4)!=0){return failure("invalid_udif_trailer");}
+    const rawLength=Binary.read_be(image,end+36,4);if(rawLength>(MaximumRawBytes as int64)||rawLength<512||!validLength(rawLength as int32)||rawLength>=end as int64){return failure("invalid_raw_length");}
+    const variantId=Binary.read_be(image,end+488,4);var variant="";if(variantId==1){variant="device";}else if(variantId==2){variant="partition";}else{return failure("unsupported_variant");}
     const raw=image.Slice(0,rawLength as int32);if(variant=="device"&&looksApm(raw)){variant="apm-device";}const m=makeMetadata(raw,variant);if(!m.Ok||m.Tail.Len()!=image.Len()-(rawLength as int32)){return failure("invalid_metadata_length");}
     for i in 0..m.Tail.Len(){if(image[(rawLength as int32)+i]!=m.Tail[i]){return failure("noncanonical_metadata_or_checksum");}}
     return info(rawLength as int32,variant,m,image);
@@ -112,25 +112,25 @@ fn hfsName(name:string)->bool{
 }
 fn hfsId(index:int32)->int32{if(index<0){return 2;}return 16+index;}
 fn hfsFork(b:bytes,p:int32,size:int32,start:int32,blocks:int32,clump:int32)->void{
-    binary.write_be(b,p,8,size as int64);binary.write_be(b,p+8,4,clump as int64);binary.write_be(b,p+12,4,blocks as int64);
-    if(blocks>0){binary.write_be(b,p+16,4,start as int64);binary.write_be(b,p+20,4,blocks as int64);}
+    Binary.write_be(b,p,8,size as int64);Binary.write_be(b,p+8,4,clump as int64);Binary.write_be(b,p+12,4,blocks as int64);
+    if(blocks>0){Binary.write_be(b,p+16,4,start as int64);Binary.write_be(b,p+20,4,blocks as int64);}
 }
 fn hfsNodeHead(b:bytes,p:int32,node:int32,leaves:int32,maximum:int32,compare:int32,attributes:int32)->void{
     var allocated:int32=1;var depth:int32=0;if(leaves>0){allocated=2;depth=1;}
-    binary.write_be(b,p+8,1,1);binary.write_be(b,p+10,2,3);const h=p+14;
-    binary.write_be(b,h,2,depth as int64);binary.write_be(b,h+2,4,depth as int64);binary.write_be(b,h+6,4,leaves as int64);
-    binary.write_be(b,h+10,4,depth as int64);binary.write_be(b,h+14,4,depth as int64);binary.write_be(b,h+18,2,node as int64);
-    binary.write_be(b,h+20,2,maximum as int64);binary.write_be(b,h+22,4,allocated as int64);binary.write_be(b,h+32,4,(node*allocated) as int64);
-    binary.write_be(b,h+37,1,compare as int64);binary.write_be(b,h+38,4,attributes as int64);
-    binary.write_be(b,p+248,1,128);if(allocated==2){binary.write_be(b,p+248,1,192);}
-    binary.write_be(b,p+node-2,2,14);binary.write_be(b,p+node-4,2,120);binary.write_be(b,p+node-6,2,248);binary.write_be(b,p+node-8,2,(node-8) as int64);
+    Binary.write_be(b,p+8,1,1);Binary.write_be(b,p+10,2,3);const h=p+14;
+    Binary.write_be(b,h,2,depth as int64);Binary.write_be(b,h+2,4,depth as int64);Binary.write_be(b,h+6,4,leaves as int64);
+    Binary.write_be(b,h+10,4,depth as int64);Binary.write_be(b,h+14,4,depth as int64);Binary.write_be(b,h+18,2,node as int64);
+    Binary.write_be(b,h+20,2,maximum as int64);Binary.write_be(b,h+22,4,allocated as int64);Binary.write_be(b,h+32,4,(node*allocated) as int64);
+    Binary.write_be(b,h+37,1,compare as int64);Binary.write_be(b,h+38,4,attributes as int64);
+    Binary.write_be(b,p+248,1,128);if(allocated==2){Binary.write_be(b,p+248,1,192);}
+    Binary.write_be(b,p+node-2,2,14);Binary.write_be(b,p+node-4,2,120);Binary.write_be(b,p+node-6,2,248);Binary.write_be(b,p+node-8,2,(node-8) as int64);
 }
-fn hfsKey(parent:int32,name:string)->bytes{const n=name.AsBytes();const b=Bytes.New(8+n.Len()*2);binary.write_be(b,0,2,(6+n.Len()*2) as int64);binary.write_be(b,2,4,parent as int64);binary.write_be(b,6,2,n.Len() as int64);for i in 0..n.Len(){b[9+i*2]=n[i];}return b;}
-fn hfsThread(parent:int32,name:string,dir:bool)->bytes{const n=name.AsBytes();const b=Bytes.New(10+n.Len()*2);var kind:int64=4;if(dir){kind=3;}binary.write_be(b,0,2,kind);binary.write_be(b,4,4,parent as int64);binary.write_be(b,8,2,n.Len() as int64);for i in 0..n.Len(){b[11+i*2]=n[i];}return b;}
+fn hfsKey(parent:int32,name:string)->bytes{const n=name.AsBytes();const b=Bytes.New(8+n.Len()*2);Binary.write_be(b,0,2,(6+n.Len()*2) as int64);Binary.write_be(b,2,4,parent as int64);Binary.write_be(b,6,2,n.Len() as int64);for i in 0..n.Len(){b[9+i*2]=n[i];}return b;}
+fn hfsThread(parent:int32,name:string,dir:bool)->bytes{const n=name.AsBytes();const b=Bytes.New(10+n.Len()*2);var kind:int64=4;if(dir){kind=3;}Binary.write_be(b,0,2,kind);Binary.write_be(b,4,4,parent as int64);Binary.write_be(b,8,2,n.Len() as int64);for i in 0..n.Len(){b[11+i*2]=n[i];}return b;}
 fn hfsCatalogRecord(id:int32,dir:bool,execute:bool,valence:int32,subdirs:int32,size:int32,start:int32,blocks:int32)->bytes{
     var kind:int64=2;var len:int32=248;var mode:int64=33188;if(execute){mode=33261;}if(dir){kind=1;len=88;mode=16877;}
-    const b=Bytes.New(len);binary.write_be(b,0,2,kind);if(dir){binary.write_be(b,2,2,16);binary.write_be(b,4,4,valence as int64);binary.write_be(b,84,4,subdirs as int64);}else{binary.write_be(b,2,2,2);}
-    binary.write_be(b,8,4,id as int64);for i in 0..4{binary.write_be(b,12+i*4,4,HfsDate);}binary.write_be(b,42,2,mode);
+    const b=Bytes.New(len);Binary.write_be(b,0,2,kind);if(dir){Binary.write_be(b,2,2,16);Binary.write_be(b,4,4,valence as int64);Binary.write_be(b,84,4,subdirs as int64);}else{Binary.write_be(b,2,2,2);}
+    Binary.write_be(b,8,4,id as int64);for i in 0..4{Binary.write_be(b,12+i*4,4,HfsDate);}Binary.write_be(b,42,2,mode);
     if(!dir){hfsFork(b,88,size,start,blocks,0);}return b;
 }
 fn hfsCompare(p:int32,name:string,other:int32,otherName:string)->int32{
@@ -140,8 +140,8 @@ fn hfsCompare(p:int32,name:string,other:int32,otherName:string)->int32{
     return a.Len()-b.Len();
 }
 fn hfsPartition(b:bytes,sector:int32,start:int32,count:int32,name:string,kind:string,status:int64)->void{
-    const p=sector*512;binary.write_be(b,p,2,20557);binary.write_be(b,p+4,4,2);binary.write_be(b,p+8,4,start as int64);binary.write_be(b,p+12,4,count as int64);
-    const nb=name.AsBytes();const kb=kind.AsBytes();binary.copy(b,p+16,nb,0,nb.Len());binary.copy(b,p+48,kb,0,kb.Len());binary.write_be(b,p+84,4,count as int64);binary.write_be(b,p+88,4,status);
+    const p=sector*512;Binary.write_be(b,p,2,20557);Binary.write_be(b,p+4,4,2);Binary.write_be(b,p+8,4,start as int64);Binary.write_be(b,p+12,4,count as int64);
+    const nb=name.AsBytes();const kb=kind.AsBytes();Binary.copy(b,p+16,nb,0,nb.Len());Binary.copy(b,p+48,kb,0,kb.Len());Binary.write_be(b,p+84,4,count as int64);Binary.write_be(b,p+88,4,status);
 }
 // A canonical two-MiB case-sensitive HFSX volume in a 64-sector APM.
 // Up to 32 explicit parent-first entries, 1MiB combined regular data; directory
@@ -154,34 +154,34 @@ pub fn BuildHfsxRaw(volumeName:string,entries:List<HfsEntry>)->HfsResult{
         if(e.Directory){if(e.Data.Len()!=0||e.Executable){return hfsFail("invalid_directory");}folders+=1;}else{files+=1;payload+=e.Data.Len();}
         for j in 0..i{const f=entries.Get(j);if(f.Parent==e.Parent&&f.Name.ToLower()==e.Name.ToLower()){return hfsFail("name_collision");}}
     }
-    const raw=Bytes.New(HfsStart+HfsBlock*HfsBlocks);binary.write_be(raw,0,2,17746);binary.write_be(raw,2,2,512);binary.write_be(raw,4,4,(raw.Len()/512) as int64);
+    const raw=Bytes.New(HfsStart+HfsBlock*HfsBlocks);Binary.write_be(raw,0,2,17746);Binary.write_be(raw,2,2,512);Binary.write_be(raw,4,4,(raw.Len()/512) as int64);
     hfsPartition(raw,1,1,63,"Apple","Apple_partition_map",3);hfsPartition(raw,2,64,HfsBlocks*8,volumeName,"Apple_HFSX",55);
     const v=HfsStart;const records:List<CatalogItem> = List.New();var next:int32=19;
     for i in -1..entries.Len(){
         var parent:int32=1;var name=volumeName;var dir=true;var executable=false;var size:int32=0;var start:int32=0;var blocks:int32=0;
-        if(i>=0){const e=entries.Get(i);parent=hfsId(e.Parent);name=e.Name;dir=e.Directory;executable=e.Executable;size=e.Data.Len();if(size>0){blocks=(size+HfsBlock-1)/HfsBlock;start=next;next+=blocks;if(next>=HfsBlocks-1){return hfsFail("volume_capacity");}if(!binary.copy(raw,v+start*HfsBlock,e.Data,0,size)){return hfsFail("copy_failure");}}}
+        if(i>=0){const e=entries.Get(i);parent=hfsId(e.Parent);name=e.Name;dir=e.Directory;executable=e.Executable;size=e.Data.Len();if(size>0){blocks=(size+HfsBlock-1)/HfsBlock;start=next;next+=blocks;if(next>=HfsBlocks-1){return hfsFail("volume_capacity");}if(!Binary.copy(raw,v+start*HfsBlock,e.Data,0,size)){return hfsFail("copy_failure");}}}
         var children:int32=0;var subdirs:int32=0;if(dir){for j in 0..entries.Len(){const child=entries.Get(j);if(child.Parent==i){children+=1;if(child.Directory){subdirs+=1;}}}}
         const id=hfsId(i);records.Push(new CatalogItem{ParentId:parent,Name:name,Record:hfsCatalogRecord(id,dir,executable,children,subdirs,size,start,blocks)});
         records.Push(new CatalogItem{ParentId:id,Name:"",Record:hfsThread(parent,name,dir)});
     }
     const used:List<bool> = List.New();for i in 0..records.Len(){used.Push(false);}
     const catalog=v+3*HfsBlock;hfsNodeHead(raw,v+2*HfsBlock,HfsBlock,0,10,0,2);hfsNodeHead(raw,catalog,HfsCatalogNode,records.Len(),516,188,6);
-    const leaf=catalog+HfsCatalogNode;raw[leaf+8]=255;raw[leaf+9]=1;binary.write_be(raw,leaf+10,2,records.Len() as int64);
+    const leaf=catalog+HfsCatalogNode;raw[leaf+8]=255;raw[leaf+9]=1;Binary.write_be(raw,leaf+10,2,records.Len() as int64);
     var offset:int32=14;
     for i in 0..records.Len(){
         var chosen:int32=-1;for j in 0..records.Len(){if(!used.Get(j)){if(chosen<0){chosen=j;}else{const a=records.Get(j);const b=records.Get(chosen);if(hfsCompare(a.ParentId,a.Name,b.ParentId,b.Name)<0){chosen=j;}}}}
         if(chosen<0){return hfsFail("catalog_order");}used.Set(chosen,true);const item=records.Get(chosen);const key=hfsKey(item.ParentId,item.Name);
         if(offset+key.Len()+item.Record.Len()>HfsCatalogNode-2*(records.Len()+1)){return hfsFail("catalog_capacity");}
-        binary.write_be(raw,leaf+HfsCatalogNode-2*(i+1),2,offset as int64);if(!binary.copy(raw,leaf+offset,key,0,key.Len())||!binary.copy(raw,leaf+offset+key.Len(),item.Record,0,item.Record.Len())){return hfsFail("copy_failure");}offset+=key.Len()+item.Record.Len();
+        Binary.write_be(raw,leaf+HfsCatalogNode-2*(i+1),2,offset as int64);if(!Binary.copy(raw,leaf+offset,key,0,key.Len())||!Binary.copy(raw,leaf+offset+key.Len(),item.Record,0,item.Record.Len())){return hfsFail("copy_failure");}offset+=key.Len()+item.Record.Len();
     }
-    binary.write_be(raw,leaf+HfsCatalogNode-2*(records.Len()+1),2,offset as int64);
+    Binary.write_be(raw,leaf+HfsCatalogNode-2*(records.Len()+1),2,offset as int64);
     const bitmap=v+HfsBlock;for i in 0..next{const p=bitmap+i/8;var bit:int32=128;for j in 0..i%8{bit/=2;}raw[p]+=bit;}raw[bitmap+(HfsBlocks-1)/8]+=1;
-    const h=v+1024;binary.write_be(raw,h,2,18520);binary.write_be(raw,h+2,2,5);binary.write_be(raw,h+4,4,256);binary.write_be(raw,h+8,4,825241136);
-    binary.write_be(raw,h+16,4,HfsDate);binary.write_be(raw,h+20,4,HfsDate);binary.write_be(raw,h+28,4,HfsDate);binary.write_be(raw,h+32,4,files as int64);binary.write_be(raw,h+36,4,folders as int64);
-    binary.write_be(raw,h+40,4,HfsBlock as int64);binary.write_be(raw,h+44,4,HfsBlocks as int64);binary.write_be(raw,h+48,4,(HfsBlocks-next-1) as int64);binary.write_be(raw,h+52,4,next as int64);
-    binary.write_be(raw,h+56,4,HfsBlock as int64);binary.write_be(raw,h+60,4,HfsBlock as int64);binary.write_be(raw,h+64,4,(16+entries.Len()) as int64);binary.write_be(raw,h+68,4,1);binary.write_be(raw,h+72,8,1);
+    const h=v+1024;Binary.write_be(raw,h,2,18520);Binary.write_be(raw,h+2,2,5);Binary.write_be(raw,h+4,4,256);Binary.write_be(raw,h+8,4,825241136);
+    Binary.write_be(raw,h+16,4,HfsDate);Binary.write_be(raw,h+20,4,HfsDate);Binary.write_be(raw,h+28,4,HfsDate);Binary.write_be(raw,h+32,4,files as int64);Binary.write_be(raw,h+36,4,folders as int64);
+    Binary.write_be(raw,h+40,4,HfsBlock as int64);Binary.write_be(raw,h+44,4,HfsBlocks as int64);Binary.write_be(raw,h+48,4,(HfsBlocks-next-1) as int64);Binary.write_be(raw,h+52,4,next as int64);
+    Binary.write_be(raw,h+56,4,HfsBlock as int64);Binary.write_be(raw,h+60,4,HfsBlock as int64);Binary.write_be(raw,h+64,4,(16+entries.Len()) as int64);Binary.write_be(raw,h+68,4,1);Binary.write_be(raw,h+72,8,1);
     hfsFork(raw,h+112,HfsBlock,1,1,HfsBlock);hfsFork(raw,h+192,HfsBlock,2,1,HfsBlock);hfsFork(raw,h+272,HfsCatalogNode*2,3,16,HfsCatalogNode*2);
-    if(!binary.copy(raw,v+HfsBlock*HfsBlocks-1024,raw,h,512)){return hfsFail("copy_failure");}
+    if(!Binary.copy(raw,v+HfsBlock*HfsBlocks-1024,raw,h,512)){return hfsFail("copy_failure");}
     return new HfsResult{Ok:true,Error:"",Raw:raw};
 }
 
@@ -197,7 +197,7 @@ class PreparedBundle { readonly Ok:bool; readonly Error:string; readonly Manifes
 pub class BundleCheck { readonly Ok:bool; readonly Error:string; readonly ManifestSha256:string; readonly FileCount:int32; readonly EntryCount:int32; readonly VerificationStatus:string; }
 fn prepareFail(code:string)->PreparedBundle{return new PreparedBundle{Ok:false,Error:code,ManifestSha256:"",Files:0,Entries:List.New()};}
 fn prepareBundle(canonicalManifest:string,payloads:List<BundlePayload>)->PreparedBundle{
-    const m=installer.ParseCanonicalManifest(canonicalManifest);
+    const m=Installer.ParseCanonicalManifest(canonicalManifest);
     if(!m.Ok||!m.Target.StartsWith("macos-")||m.ArtifactKind!="AOT"||m.TotalBytes>1048576||m.Files.Len()>32||payloads.Len()!=m.Files.Len()){return prepareFail("manifest_scope");}
     const bundle=m.EntryPath.Split("/").Get(0);const prefix=bundle+"/Contents/";const infoPath=prefix+"Info.plist";
     const tree:List<HfsEntry> = List.New();const directories:Map<string,int32> = Map.New();var sawInfo=false;var sawEntry=false;
@@ -215,7 +215,7 @@ fn prepareBundle(canonicalManifest:string,payloads:List<BundlePayload>)->Prepare
             }
         }
         if(tree.Len()>=32){return prepareFail("entry_limit");}
-        const bytesCopy=p.Data.Slice(0,p.Data.Len());if(!installer.MatchSmallPayload(f,bytesCopy)){return prepareFail("payload_digest");}
+        const bytesCopy=p.Data.Slice(0,p.Data.Len());if(!Installer.MatchSmallPayload(f,bytesCopy)){return prepareFail("payload_digest");}
         const executable=f.Path==m.EntryPath;if(executable){if(bytesCopy.Len()==0){return prepareFail("empty_entry");}sawEntry=true;}
         if(f.Path==infoPath){if(bytesCopy.Len()==0){return prepareFail("empty_info");}sawInfo=true;}
         tree.Push(new HfsEntry{Parent:parent,Name:parts.Get(parts.Len()-1),Directory:false,Executable:executable,Data:bytesCopy});
@@ -251,7 +251,7 @@ fn streamDigest(s:string)->bool{if(s.Len()!=64){return false;}const b=s.AsBytes(
 // has no raw extent; no read, digest verification or writer side effect.
 pub fn NextHfsStreamWindow(file:HfsStreamFile,offset:int64)->HfsStreamWindow{
     const end=(HfsStart+HfsBlock*StreamVolumeBlocks-1024) as int64;const minimum=(HfsStart+19*HfsBlock) as int64;
-    if(!installer.IsPortablePackagePath(file.Path)||!streamDigest(file.ExpectedSha256)||file.Size<0||file.Size>StreamPayloadLimit||offset<0||offset>file.Size){return streamWindowFail("file_scope");}
+    if(!Installer.IsPortablePackagePath(file.Path)||!streamDigest(file.ExpectedSha256)||file.Size<0||file.Size>StreamPayloadLimit||offset<0||offset>file.Size){return streamWindowFail("file_scope");}
     const allocated=((file.Size+4095)/4096)*4096;if(file.AllocatedBytes!=allocated){return streamWindowFail("extent_shape");}
     if(file.Size==0){if(file.RawOffset!=0){return streamWindowFail("empty_extent");}return new HfsStreamWindow{Ok:true,Error:"",Complete:true,FileOffset:0,RawOffset:0,Length:0};}
     if(file.RawOffset<minimum||file.RawOffset%4096!=0||file.RawOffset>end||allocated>end-file.RawOffset){return streamWindowFail("extent_scope");}
@@ -263,7 +263,7 @@ pub fn NextHfsStreamWindow(file:HfsStreamFile,offset:int64)->HfsStreamWindow{
 // emits file extents sequentially, zeros for block padding/free space, exact
 // alternate header at its offset and final reserved zeros. No 16MiB buffer.
 pub fn PlanManifestHfsx16(volumeName:string,canonicalManifest:string)->HfsStreamPlan{
-    const m=installer.ParseCanonicalManifest(canonicalManifest);
+    const m=Installer.ParseCanonicalManifest(canonicalManifest);
     if(!m.Ok||!m.Target.StartsWith("macos-")||m.ArtifactKind!="AOT"||m.TotalBytes>StreamPayloadLimit||m.Files.Len()>32||!hfsName(volumeName)||volumeName.Len()>31){return streamFail("manifest_scope");}
     const bundle=m.EntryPath.Split("/").Get(0);const prefix=bundle+"/Contents/";const infoPath=prefix+"Info.plist";
     const tree:List<StreamNode> = List.New();const directories:Map<string,int32> = Map.New();var sawInfo=false;var sawEntry=false;var fileCount:int32=0;var folderCount:int32=0;
@@ -282,7 +282,7 @@ pub fn PlanManifestHfsx16(volumeName:string,canonicalManifest:string)->HfsStream
     }
     if(!sawInfo||!sawEntry){return streamFail("missing_bundle_entry_or_info");}
     const volume=StreamVolumeBlocks*HfsBlock;const rawBytes=HfsStart+volume;const raw=Bytes.New(HfsStart+19*HfsBlock);
-    binary.write_be(raw,0,2,17746);binary.write_be(raw,2,2,512);binary.write_be(raw,4,4,(rawBytes/512) as int64);
+    Binary.write_be(raw,0,2,17746);Binary.write_be(raw,2,2,512);Binary.write_be(raw,4,4,(rawBytes/512) as int64);
     hfsPartition(raw,1,1,63,"Apple","Apple_partition_map",3);hfsPartition(raw,2,64,StreamVolumeBlocks*8,volumeName,"Apple_HFSX",55);
     const records:List<CatalogItem> = List.New();const files:List<HfsStreamFile> = List.New();var next:int32=19;
     for i in -1..tree.Len(){
@@ -295,19 +295,19 @@ pub fn PlanManifestHfsx16(volumeName:string,canonicalManifest:string)->HfsStream
     }
     const used:List<bool> = List.New();for i in 0..records.Len(){used.Push(false);}
     const v=HfsStart;const catalog=v+3*HfsBlock;hfsNodeHead(raw,v+2*HfsBlock,HfsBlock,0,10,0,2);hfsNodeHead(raw,catalog,HfsCatalogNode,records.Len(),516,188,6);
-    const leaf=catalog+HfsCatalogNode;raw[leaf+8]=255;raw[leaf+9]=1;binary.write_be(raw,leaf+10,2,records.Len() as int64);var offset:int32=14;
+    const leaf=catalog+HfsCatalogNode;raw[leaf+8]=255;raw[leaf+9]=1;Binary.write_be(raw,leaf+10,2,records.Len() as int64);var offset:int32=14;
     for i in 0..records.Len(){
         var chosen:int32=-1;for j in 0..records.Len(){if(!used.Get(j)){if(chosen<0){chosen=j;}else{const a=records.Get(j);const b=records.Get(chosen);if(hfsCompare(a.ParentId,a.Name,b.ParentId,b.Name)<0){chosen=j;}}}}
         if(chosen<0){return streamFail("catalog_order");}used.Set(chosen,true);const item=records.Get(chosen);const key=hfsKey(item.ParentId,item.Name);
         if(offset+key.Len()+item.Record.Len()>HfsCatalogNode-2*(records.Len()+1)){return streamFail("catalog_capacity");}
-        binary.write_be(raw,leaf+HfsCatalogNode-2*(i+1),2,offset as int64);if(!binary.copy(raw,leaf+offset,key,0,key.Len())||!binary.copy(raw,leaf+offset+key.Len(),item.Record,0,item.Record.Len())){return streamFail("copy_failure");}offset+=key.Len()+item.Record.Len();
+        Binary.write_be(raw,leaf+HfsCatalogNode-2*(i+1),2,offset as int64);if(!Binary.copy(raw,leaf+offset,key,0,key.Len())||!Binary.copy(raw,leaf+offset+key.Len(),item.Record,0,item.Record.Len())){return streamFail("copy_failure");}offset+=key.Len()+item.Record.Len();
     }
-    binary.write_be(raw,leaf+HfsCatalogNode-2*(records.Len()+1),2,offset as int64);
+    Binary.write_be(raw,leaf+HfsCatalogNode-2*(records.Len()+1),2,offset as int64);
     const bitmap=v+HfsBlock;for i in 0..next{const p=bitmap+i/8;var bit:int32=128;for j in 0..i%8{bit/=2;}raw[p]+=bit;}raw[bitmap+(StreamVolumeBlocks-1)/8]+=1;
-    const h=v+1024;binary.write_be(raw,h,2,18520);binary.write_be(raw,h+2,2,5);binary.write_be(raw,h+4,4,256);binary.write_be(raw,h+8,4,825241136);
-    binary.write_be(raw,h+16,4,HfsDate);binary.write_be(raw,h+20,4,HfsDate);binary.write_be(raw,h+28,4,HfsDate);binary.write_be(raw,h+32,4,fileCount as int64);binary.write_be(raw,h+36,4,folderCount as int64);
-    binary.write_be(raw,h+40,4,HfsBlock as int64);binary.write_be(raw,h+44,4,StreamVolumeBlocks as int64);binary.write_be(raw,h+48,4,(StreamVolumeBlocks-next-1) as int64);binary.write_be(raw,h+52,4,next as int64);
-    binary.write_be(raw,h+56,4,HfsBlock as int64);binary.write_be(raw,h+60,4,HfsBlock as int64);binary.write_be(raw,h+64,4,(16+tree.Len()) as int64);binary.write_be(raw,h+68,4,1);binary.write_be(raw,h+72,8,1);
+    const h=v+1024;Binary.write_be(raw,h,2,18520);Binary.write_be(raw,h+2,2,5);Binary.write_be(raw,h+4,4,256);Binary.write_be(raw,h+8,4,825241136);
+    Binary.write_be(raw,h+16,4,HfsDate);Binary.write_be(raw,h+20,4,HfsDate);Binary.write_be(raw,h+28,4,HfsDate);Binary.write_be(raw,h+32,4,fileCount as int64);Binary.write_be(raw,h+36,4,folderCount as int64);
+    Binary.write_be(raw,h+40,4,HfsBlock as int64);Binary.write_be(raw,h+44,4,StreamVolumeBlocks as int64);Binary.write_be(raw,h+48,4,(StreamVolumeBlocks-next-1) as int64);Binary.write_be(raw,h+52,4,next as int64);
+    Binary.write_be(raw,h+56,4,HfsBlock as int64);Binary.write_be(raw,h+60,4,HfsBlock as int64);Binary.write_be(raw,h+64,4,(16+tree.Len()) as int64);Binary.write_be(raw,h+68,4,1);Binary.write_be(raw,h+72,8,1);
     hfsFork(raw,h+112,HfsBlock,1,1,HfsBlock);hfsFork(raw,h+192,HfsBlock,2,1,HfsBlock);hfsFork(raw,h+272,HfsCatalogNode*2,3,16,HfsCatalogNode*2);
     const alternate=raw.Slice(h,h+512);const primarySha=Crypto.Sha256Hex(Crypto.HexEncode(raw));const alternateSha=Crypto.Sha256Hex(Crypto.HexEncode(alternate));
     const usedEnd=(HfsStart+next*HfsBlock) as int64;const alternateOffset=(rawBytes-1024) as int64;
@@ -329,8 +329,8 @@ fn tailFail(code:string)->HfsStreamTailPlan{return new HfsStreamTailPlan{Ok:fals
 // Cannot establish real raw SHA/volume CRC without the future streamed bytes.
 pub fn PrepareHfsx16UdifTail(volumeName:string,canonicalManifest:string,rawSha:string,rawCrc:int64,volumeCrc:int64)->HfsStreamTailPlan{
     const plan=PlanManifestHfsx16(volumeName,canonicalManifest);if(!plan.Ok||!streamDigest(rawSha)||rawCrc<0||rawCrc>4294967295||volumeCrc<0||volumeCrc>4294967295){return tailFail("tail_scope");}
-    const prefixCrc=checksum.new_crc32();if(!prefixCrc.write_window(plan.MetadataPrefix,0,HfsStart)||prefixCrc.combine(volumeCrc,plan.VolumeBytes)!=rawCrc){return tailFail("combined_crc_mismatch");}
-    const ddm=checksum.new_crc32();const map=checksum.new_crc32();if(!ddm.write_window(plan.MetadataPrefix,0,512)||!map.write_window(plan.MetadataPrefix,512,HfsStart-512)){return tailFail("metadata_crc");}
+    const prefixCrc=Checksum.new_crc32();if(!prefixCrc.write_window(plan.MetadataPrefix,0,HfsStart)||prefixCrc.combine(volumeCrc,plan.VolumeBytes)!=rawCrc){return tailFail("combined_crc_mismatch");}
+    const ddm=Checksum.new_crc32();const map=Checksum.new_crc32();if(!ddm.write_window(plan.MetadataPrefix,0,512)||!map.write_window(plan.MetadataPrefix,512,HfsStart-512)){return tailFail("metadata_crc");}
     const values:List<int64> = List.New();values.Push(ddm.sum());values.Push(map.sum());values.Push(volumeCrc);
     const m=emitMetadata(plan.RawBytes as int32,"apm-device",rawSha,rawCrc,streamApmRegions(),values);
     if(!m.Ok||m.Tail.Len()!=plan.UdifTailBytes){return tailFail("tail_length");}
@@ -345,7 +345,7 @@ fn assemblyChunk(ok:bool,error:string,kind:string,offset:int64,data:bytes,comple
 fn assemblyEmpty(error:string,offset:int64)->HfsAssemblyChunk{return assemblyChunk(false,error,"error",offset,Bytes.New(0),false);}
 pub class HfsStreamCursor {
     private readonly volumeName:string; private readonly manifest:string; private readonly plan:HfsStreamPlan; private readonly sources:List<string>;
-    private offset:int64; private index:int32; private handle:int64; private phase:string; private error:string; private readonly crc:checksum.Crc32; private rawCrc:int64; private tail:bytes;
+    private offset:int64; private index:int32; private handle:int64; private phase:string; private error:string; private readonly crc:Checksum.Crc32; private rawCrc:int64; private tail:bytes;
     pub fn Ready()->bool{return self.phase=="Raw"||self.phase=="TailPending"||self.phase=="Tail";}
     pub fn Receipt()->HfsAssemblyReceipt{
         const rawDone=self.phase=="TailPending"||self.phase=="Tail"||self.phase=="Complete";
@@ -354,7 +354,7 @@ pub class HfsStreamCursor {
     }
     fn close()->bool{
         if(self.handle==0){return true;}
-        const c=fs.close_byte_reader(self.handle);self.handle=0;return Result.IsOk(c)&&Result.UnwrapOr(c,false);
+        const c=FileSystem.close_byte_reader(self.handle);self.handle=0;return Result.IsOk(c)&&Result.UnwrapOr(c,false);
     }
     fn fail(code:string)->HfsAssemblyChunk{self.close();self.phase="Failed";self.error=code;return assemblyEmpty(code,self.offset);}
     pub fn Abort()->bool{
@@ -362,7 +362,7 @@ pub class HfsStreamCursor {
         const closed=self.close();self.phase="Aborted";self.error="aborted";self.tail=Bytes.New(0);return closed;
     }
     fn sizeMatches(expected:int64)->bool{
-        if(self.handle<=0){return false;}const size=fs.byte_reader_size(self.handle);return Result.IsOk(size)&&Result.UnwrapOr(size,-1 as int64)==expected;
+        if(self.handle<=0){return false;}const size=FileSystem.byte_reader_size(self.handle);return Result.IsOk(size)&&Result.UnwrapOr(size,-1 as int64)==expected;
     }
     fn emitRaw(kind:string,data:bytes)->HfsAssemblyChunk{
         const length=data.Len();const start=self.offset;
@@ -373,7 +373,7 @@ pub class HfsStreamCursor {
         }
         self.offset=end;
         if(end==self.plan.RawBytes){
-            const prefix=checksum.new_crc32();if(!prefix.write_window(self.plan.MetadataPrefix,0,HfsStart)){return self.fail("header_crc");}
+            const prefix=Checksum.new_crc32();if(!prefix.write_window(self.plan.MetadataPrefix,0,HfsStart)){return self.fail("header_crc");}
             self.rawCrc=prefix.combine(self.crc.sum(),self.plan.VolumeBytes);if(self.rawCrc<0){return self.fail("raw_crc");}
             self.phase="TailPending";
         }
@@ -400,7 +400,7 @@ pub class HfsStreamCursor {
         while(self.index<self.plan.Files.Len()){
             const f=self.plan.Files.Get(self.index);
             if(f.Size==0){
-                const opened=fs.open_byte_reader(self.sources.Get(self.index));if(!Result.IsOk(opened)){return self.fail("source_open");}self.handle=Result.UnwrapOr(opened,0 as int64);
+                const opened=FileSystem.open_byte_reader(self.sources.Get(self.index));if(!Result.IsOk(opened)){return self.fail("source_open");}self.handle=Result.UnwrapOr(opened,0 as int64);
                 if(!self.sizeMatches(0)){return self.fail("source_size");}if(!self.close()){return self.fail("source_close");}self.index+=1;continue;
             }
             if(self.offset<f.RawOffset){return self.emitZero(f.RawOffset);}
@@ -408,10 +408,10 @@ pub class HfsStreamCursor {
             if(self.offset>=end){if(self.handle!=0){return self.fail("source_state");}self.index+=1;continue;}
             if(self.handle==0){
                 if(self.offset!=f.RawOffset){return self.fail("source_position");}
-                const opened=fs.open_byte_reader(self.sources.Get(self.index));if(!Result.IsOk(opened)){return self.fail("source_open");}self.handle=Result.UnwrapOr(opened,0 as int64);
+                const opened=FileSystem.open_byte_reader(self.sources.Get(self.index));if(!Result.IsOk(opened)){return self.fail("source_open");}self.handle=Result.UnwrapOr(opened,0 as int64);
             }
             const w=NextHfsStreamWindow(f,self.offset-f.RawOffset);if(!w.Ok||w.Complete||!self.sizeMatches(f.Size)){return self.fail("source_size_or_window");}
-            const r=fs.read_byte_reader_range(self.handle,w.FileOffset,w.Length as int64);
+            const r=FileSystem.read_byte_reader_range(self.handle,w.FileOffset,w.Length as int64);
             if(!Result.IsOk(r)||!self.sizeMatches(f.Size)){return self.fail("source_read_or_size");}
             const data=Result.UnwrapOr(r,Bytes.New(0));if(data.Len()!=w.Length){return self.fail("source_short");}
             if(self.offset+(w.Length as int64)==end){if(!self.close()){return self.fail("source_close");}self.index+=1;}
@@ -437,5 +437,5 @@ pub fn OpenHfsx16Stream(volumeName:string,canonicalManifest:string,sourcePaths:L
     const plan=PlanManifestHfsx16(volumeName,canonicalManifest);const paths:List<string> = List.New();var phase="Raw";var error="";
     if(!plan.Ok||sourcePaths.Len()!=plan.Files.Len()){phase="Failed";error="source_scope";}
     if(phase=="Raw"){for i in 0..sourcePaths.Len(){const p=sourcePaths.Get(i);if(p.Len()==0||p.Len()>4095){phase="Failed";error="source_path";break;}paths.Push(p);}}
-    return new HfsStreamCursor{volumeName:volumeName,manifest:canonicalManifest,plan:plan,sources:paths,offset:0,index:0,handle:0,phase:phase,error:error,crc:checksum.new_crc32(),rawCrc:-1,tail:Bytes.New(0)};
+    return new HfsStreamCursor{volumeName:volumeName,manifest:canonicalManifest,plan:plan,sources:paths,offset:0,index:0,handle:0,phase:phase,error:error,crc:Checksum.new_crc32(),rawCrc:-1,tail:Bytes.New(0)};
 }

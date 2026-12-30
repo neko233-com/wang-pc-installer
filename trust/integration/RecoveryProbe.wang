@@ -1,2 +1,2 @@
-import "RecoveryChecks.wang" as c;
-fn main()->int32{c.StageOnlyChecks();c.RecoveryBoundaryChecks();Io.Println("signed stage-only and prior/staged/split/inactive/target recovery boundaries PASS; no replay, launch or protected commit");return 0;}
+import "RecoveryChecks.wang" as Checks;
+fn main()->int32{Checks.StageOnlyChecks();Checks.RecoveryBoundaryChecks();Io.Println("signed stage-only and prior/staged/split/inactive/target recovery boundaries PASS; no replay, launch or protected commit");return 0;}

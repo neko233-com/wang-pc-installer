@@ -4,4 +4,4 @@ version = "0.1.0"
 entry = "src/Lib.wang"
 description = "Explicit publisher policy and actual Ed25519 installer manifest verification"
 [dependencies]
-installer = { git = "https://github.com/neko233-com/wang-pc-installer", branch = "main" }
+Installer = { git = "https://github.com/neko233-com/wang-pc-installer", branch = "main" }

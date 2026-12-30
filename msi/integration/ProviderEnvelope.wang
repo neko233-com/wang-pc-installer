@@ -1,3 +1,3 @@
-import "../src/Lib.wang" as msi;
-import "Fixture.wang" as fixture;
-fn main(){const r=msi.BuildProviderRequest(fixture.Spec("1.0.0","MYAPP","App.exe"),fixture.Files(false));Assert(r.Ok);Io.Println(Crypto.HexEncode(r.Wire));Io.Println(r.Sha256);}
+import "../src/Lib.wang" as Msi;
+import "Fixture.wang" as Fixture;
+fn main(){const r=Msi.BuildProviderRequest(Fixture.Spec("1.0.0","MYAPP","App.exe"),Fixture.Files(false));Assert(r.Ok);Io.Println(Crypto.HexEncode(r.Wire));Io.Println(r.Sha256);}

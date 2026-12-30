@@ -1,5 +1,5 @@
 // Pure checked authoring data; no Windows Installer database, registry or filesystem operations.
-import binary;
+import Binary;
 const MaxFiles:int32=64;
 const MaxPayload:int32=4194304;
 const BlockBytes:int32=32768;
@@ -70,9 +70,9 @@ class cabinetWriter{
  fn put16(at:int32,n:int32){self.data[at]=n%256;self.data[at+1]=n/256%256;}
  fn put32(at:int32,n:int32){self.put16(at,n%65536);self.put16(at+2,n/65536);}
  fn putByte(at:int32,n:int32){self.data[at]=n;}
- fn copy(at:int32,source:bytes,start:int32,count:int32)->bool{return binary.copy(self.data,at,source,start,count);}
+ fn copy(at:int32,source:bytes,start:int32,count:int32)->bool{return Binary.copy(self.data,at,source,start,count);}
  fn length()->int32{return self.data.Len();}
- fn snapshot()->bytes{const copied=Bytes.New(self.data.Len());if(!binary.copy(copied,0,self.data,0,self.data.Len())){return Bytes.New(0);}return copied;}
+ fn snapshot()->bytes{const copied=Bytes.New(self.data.Len());if(!Binary.copy(copied,0,self.data,0,self.data.Len())){return Bytes.New(0);}return copied;}
 }
 fn cabinet(files:List<FileSource>,total:int32)->bytes{
  var filesSize:int32=0;for i in 0..files.Len(){filesSize+=16+fileId(i).Len()+1;}
@@ -178,7 +178,7 @@ pub fn BuildLocalizedPlan(spec:LocalizedProductSpec,files:List<LocalizedFileSour
   if(names.Has(shortKey)||names.Has(longKey)){return localizedFailure("name_collision");}names.Set(shortKey,true);if(shortKey!=longKey){names.Set(longKey,true);}
   if(row.LongName==spec.EntryFileLongName){if(!row.LongName.ToLower().EndsWith(".exe")||!row.ShortName.ToLower().EndsWith(".exe")){return localizedFailure("invalid_entry_name");}entryAlias=row.ShortName;entryTarget=fileId(i);}
   if(row.Data.Len()>MaxPayload-total){return localizedFailure("invalid_file");}total+=row.Data.Len();
-  const owned=Bytes.New(row.Data.Len());if(!binary.copy(owned,0,row.Data,0,row.Data.Len())){return localizedFailure("file_copy_failed");}
+  const owned=Bytes.New(row.Data.Len());if(!Binary.copy(owned,0,row.Data,0,row.Data.Len())){return localizedFailure("file_copy_failed");}
   shortFiles.Push(new FileSource{Name:row.ShortName,ComponentCode:row.ComponentCode,Data:owned});
  }
  if(entryAlias==""){return localizedFailure("missing_entry");}

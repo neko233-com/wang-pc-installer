@@ -1,41 +1,41 @@
-import "../src/Lib.wang" as trust;
-import installer;
-import "GenerationGolden.wang" as g;
-fn observed(canonical:string,missing:bool)->List<installer.FileObservation>{
- const m=installer.ParseCanonicalManifest(canonical);const rows:List<installer.FileObservation> = List.New();for i in 0..m.Files.Len(){const f=m.Files.Get(i);if(missing){rows.Push(new installer.FileObservation{Path:f.Path,Kind:"missing",Size:0,Sha256:""});}else{rows.Push(new installer.FileObservation{Path:f.Path,Kind:"file",Size:f.Size,Sha256:f.Sha256});}}return rows;
+import "../src/Lib.wang" as Trust;
+import Installer;
+import "GenerationGolden.wang" as Golden;
+fn observed(canonical:string,missing:bool)->List<Installer.FileObservation>{
+ const m=Installer.ParseCanonicalManifest(canonical);const rows:List<Installer.FileObservation> = List.New();for i in 0..m.Files.Len(){const f=m.Files.Get(i);if(missing){rows.Push(new Installer.FileObservation{Path:f.Path,Kind:"missing",Size:0,Sha256:""});}else{rows.Push(new Installer.FileObservation{Path:f.Path,Kind:"file",Size:f.Size,Sha256:f.Sha256});}}return rows;
 }
-fn prep(op:string,receipt:string,receiptSha:string,rev:int64,anchor:string,anchorSha:string,manifest:string,sig:string,rows:List<installer.FileObservation>)->trust.GenerationPlan{
- var key="";if(sig!=""){key=g.KeyId;}return trust.PrepareGenerationPlan(op,receipt,receiptSha,rev,anchor,anchorSha,manifest,key,sig,rows);
+fn prep(op:string,receipt:string,receiptSha:string,rev:int64,anchor:string,anchorSha:string,manifest:string,sig:string,rows:List<Installer.FileObservation>)->Trust.GenerationPlan{
+ var key="";if(sig!=""){key=Golden.KeyId;}return Trust.PrepareGenerationPlan(op,receipt,receiptSha,rev,anchor,anchorSha,manifest,key,sig,rows);
 }
 pub fn PositiveGenerationChecks(){
- const floor=trust.AdvanceTrustJournal(g.Anchor1,g.FloorRecord);Assert(floor.Ok&&floor.NextAnchorCanonical==g.Anchor2&&floor.NextAnchorSha256==g.Anchor2Sha&&!floor.ProtectedCommitSupported);
- const initial=prep("install",g.Receipt0,g.Receipt0Sha,0,g.Anchor1,g.Anchor1Sha,g.Manifest1,g.Sig1,observed(g.Manifest1,true));
+ const floor=Trust.AdvanceTrustJournal(Golden.Anchor1,Golden.FloorRecord);Assert(floor.Ok&&floor.NextAnchorCanonical==Golden.Anchor2&&floor.NextAnchorSha256==Golden.Anchor2Sha&&!floor.ProtectedCommitSupported);
+ const initial=prep("install",Golden.Receipt0,Golden.Receipt0Sha,0,Golden.Anchor1,Golden.Anchor1Sha,Golden.Manifest1,Golden.Sig1,observed(Golden.Manifest1,true));
  Assert(initial.Ok&&initial.Status=="generation_dry_run"&&initial.StageRequired&&initial.ActivationCasRequired&&!initial.StopRequired&&!initial.RestartRequired&&!initial.ExecutionSupported&&!initial.ProtectedCommitSupported&&initial.DryRun);
- Assert(initial.NextReceiptCanonical==g.Receipt1&&initial.NextReceiptSha256==g.Receipt1Sha&&initial.VerificationTranscriptSha256==g.Transcript1Sha&&initial.GenerationId=="generation-1-"+g.Manifest1Sha&&initial.Steps.Len()==3&&initial.Steps.Get(0)=="StageNewGenerationExclusive"&&initial.Steps.Get(2)=="CompareExchangeProtectedActiveReceipt");
- const repeated=prep("install",g.Receipt0,g.Receipt0Sha,0,g.Anchor1,g.Anchor1Sha,g.Manifest1,g.Sig1,observed(g.Manifest1,true));Assert(repeated.Sha256==initial.Sha256);
- const noop=prep("install",g.Receipt1,g.Receipt1Sha,1,g.Anchor1,g.Anchor1Sha,g.Manifest1,g.Sig1,observed(g.Manifest1,false));
- Assert(noop.Ok&&noop.Status=="no_change"&&!noop.StageRequired&&!noop.ActivationCasRequired&&noop.NextReceiptSha256==g.Receipt1Sha&&noop.Steps.Len()==0);
- const repair=prep("repair",g.Receipt1,g.Receipt1Sha,1,g.Anchor1,g.Anchor1Sha,g.Manifest1,g.Sig1,observed(g.Manifest1,true));
- Assert(repair.Ok&&repair.StageRequired&&repair.StopRequired&&repair.RestartRequired&&repair.RetainPriorGeneration&&repair.GenerationId=="generation-2-"+g.Manifest1Sha&&repair.NextRevision==2&&repair.RollbackAfterCas=="separate_authorized_transaction_only");
- const updated=prep("update",g.Receipt1,g.Receipt1Sha,1,g.Anchor2,g.Anchor2Sha,g.Manifest2,g.Sig2,observed(g.Manifest1,false));
- Assert(updated.Ok&&updated.StageRequired&&updated.ActivationCasRequired&&updated.StopRequired&&updated.RestartRequired&&updated.RetainPriorGeneration&&updated.NextReceiptCanonical==g.Receipt2&&updated.NextReceiptSha256==g.Receipt2Sha&&updated.GenerationId=="generation-2-"+g.Manifest2Sha&&updated.VerificationTranscriptSha256==g.Transcript2Sha);
- const removed=prep("uninstall",g.Receipt2,g.Receipt2Sha,2,g.Anchor2,g.Anchor2Sha,"","",observed(g.Manifest2,false));
- Assert(removed.Ok&&removed.Status=="deactivation_dry_run"&&!removed.StageRequired&&removed.ActivationCasRequired&&removed.StopRequired&&!removed.RestartRequired&&removed.NextReceiptCanonical==g.Receipt3&&removed.NextReceiptSha256==g.Receipt3Sha&&removed.Steps.Get(1)=="CompareExchangeProtectedActiveReceipt"&&removed.Steps.Get(2)=="RemoveOnlyExactOwnedFilesAfterCommit");
- const empty:List<installer.FileObservation> = List.New();const absent=prep("uninstall",g.Receipt3,g.Receipt3Sha,3,g.Anchor2,g.Anchor2Sha,"","",empty);
+ Assert(initial.NextReceiptCanonical==Golden.Receipt1&&initial.NextReceiptSha256==Golden.Receipt1Sha&&initial.VerificationTranscriptSha256==Golden.Transcript1Sha&&initial.GenerationId=="generation-1-"+Golden.Manifest1Sha&&initial.Steps.Len()==3&&initial.Steps.Get(0)=="StageNewGenerationExclusive"&&initial.Steps.Get(2)=="CompareExchangeProtectedActiveReceipt");
+ const repeated=prep("install",Golden.Receipt0,Golden.Receipt0Sha,0,Golden.Anchor1,Golden.Anchor1Sha,Golden.Manifest1,Golden.Sig1,observed(Golden.Manifest1,true));Assert(repeated.Sha256==initial.Sha256);
+ const noop=prep("install",Golden.Receipt1,Golden.Receipt1Sha,1,Golden.Anchor1,Golden.Anchor1Sha,Golden.Manifest1,Golden.Sig1,observed(Golden.Manifest1,false));
+ Assert(noop.Ok&&noop.Status=="no_change"&&!noop.StageRequired&&!noop.ActivationCasRequired&&noop.NextReceiptSha256==Golden.Receipt1Sha&&noop.Steps.Len()==0);
+ const repair=prep("repair",Golden.Receipt1,Golden.Receipt1Sha,1,Golden.Anchor1,Golden.Anchor1Sha,Golden.Manifest1,Golden.Sig1,observed(Golden.Manifest1,true));
+ Assert(repair.Ok&&repair.StageRequired&&repair.StopRequired&&repair.RestartRequired&&repair.RetainPriorGeneration&&repair.GenerationId=="generation-2-"+Golden.Manifest1Sha&&repair.NextRevision==2&&repair.RollbackAfterCas=="separate_authorized_transaction_only");
+ const updated=prep("update",Golden.Receipt1,Golden.Receipt1Sha,1,Golden.Anchor2,Golden.Anchor2Sha,Golden.Manifest2,Golden.Sig2,observed(Golden.Manifest1,false));
+ Assert(updated.Ok&&updated.StageRequired&&updated.ActivationCasRequired&&updated.StopRequired&&updated.RestartRequired&&updated.RetainPriorGeneration&&updated.NextReceiptCanonical==Golden.Receipt2&&updated.NextReceiptSha256==Golden.Receipt2Sha&&updated.GenerationId=="generation-2-"+Golden.Manifest2Sha&&updated.VerificationTranscriptSha256==Golden.Transcript2Sha);
+ const removed=prep("uninstall",Golden.Receipt2,Golden.Receipt2Sha,2,Golden.Anchor2,Golden.Anchor2Sha,"","",observed(Golden.Manifest2,false));
+ Assert(removed.Ok&&removed.Status=="deactivation_dry_run"&&!removed.StageRequired&&removed.ActivationCasRequired&&removed.StopRequired&&!removed.RestartRequired&&removed.NextReceiptCanonical==Golden.Receipt3&&removed.NextReceiptSha256==Golden.Receipt3Sha&&removed.Steps.Get(1)=="CompareExchangeProtectedActiveReceipt"&&removed.Steps.Get(2)=="RemoveOnlyExactOwnedFilesAfterCommit");
+ const empty:List<Installer.FileObservation> = List.New();const absent=prep("uninstall",Golden.Receipt3,Golden.Receipt3Sha,3,Golden.Anchor2,Golden.Anchor2Sha,"","",empty);
  Assert(absent.Ok&&absent.Status=="no_change"&&!absent.ActivationCasRequired&&absent.Steps.Len()==0);
- const below=prep("uninstall",g.Receipt1,g.Receipt1Sha,1,g.Anchor2,g.Anchor2Sha,"","",observed(g.Manifest1,false));Assert(below.Ok&&below.Status=="deactivation_dry_run");
+ const below=prep("uninstall",Golden.Receipt1,Golden.Receipt1Sha,1,Golden.Anchor2,Golden.Anchor2Sha,"","",observed(Golden.Manifest1,false));Assert(below.Ok&&below.Status=="deactivation_dry_run");
 }
 pub fn NegativeGenerationChecks(){
- AssertEq(prep("update",g.Receipt1,g.Receipt1Sha,1,g.Anchor1,g.Anchor1Sha,g.Manifest2,g.Sig2,observed(g.Manifest1,false)).Error,"advance_protected_floor_first");
- AssertEq(prep("repair",g.Receipt1,g.Receipt1Sha,1,g.Anchor2,g.Anchor2Sha,g.Manifest1,g.Sig1,observed(g.Manifest1,true)).Error,"version_below_floor");
- AssertEq(prep("install",g.Receipt3,g.Receipt3Sha,3,g.Anchor2,g.Anchor2Sha,g.Manifest1,g.Sig1,observed(g.Manifest1,true)).Error,"version_below_floor");
- AssertEq(prep("update",g.Receipt1,g.Receipt2Sha,1,g.Anchor2,g.Anchor2Sha,g.Manifest2,g.Sig2,observed(g.Manifest1,false)).Error,"receipt_digest_mismatch");
- AssertEq(prep("update",g.Receipt1,g.Receipt1Sha,2,g.Anchor2,g.Anchor2Sha,g.Manifest2,g.Sig2,observed(g.Manifest1,false)).Error,"receipt_revision_mismatch");
- AssertEq(prep("update",g.Receipt1,g.Receipt1Sha,1,g.Anchor1,g.Anchor2Sha,g.Manifest2,g.Sig2,observed(g.Manifest1,false)).Error,"protected_anchor_mismatch");
- AssertEq(prep("update",g.Receipt1,g.Receipt1Sha,1,g.Anchor2,g.Anchor2Sha,g.Manifest2,g.Sig1,observed(g.Manifest1,false)).Error,"signature_mismatch");
- const altered=observed(g.Manifest1,false);const item=altered.Get(0);altered.Set(0,new installer.FileObservation{Path:item.Path,Kind:"file",Size:item.Size,Sha256:"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"});
- const conflict=prep("update",g.Receipt1,g.Receipt1Sha,1,g.Anchor2,g.Anchor2Sha,g.Manifest2,g.Sig2,altered);
+ AssertEq(prep("update",Golden.Receipt1,Golden.Receipt1Sha,1,Golden.Anchor1,Golden.Anchor1Sha,Golden.Manifest2,Golden.Sig2,observed(Golden.Manifest1,false)).Error,"advance_protected_floor_first");
+ AssertEq(prep("repair",Golden.Receipt1,Golden.Receipt1Sha,1,Golden.Anchor2,Golden.Anchor2Sha,Golden.Manifest1,Golden.Sig1,observed(Golden.Manifest1,true)).Error,"version_below_floor");
+ AssertEq(prep("install",Golden.Receipt3,Golden.Receipt3Sha,3,Golden.Anchor2,Golden.Anchor2Sha,Golden.Manifest1,Golden.Sig1,observed(Golden.Manifest1,true)).Error,"version_below_floor");
+ AssertEq(prep("update",Golden.Receipt1,Golden.Receipt2Sha,1,Golden.Anchor2,Golden.Anchor2Sha,Golden.Manifest2,Golden.Sig2,observed(Golden.Manifest1,false)).Error,"receipt_digest_mismatch");
+ AssertEq(prep("update",Golden.Receipt1,Golden.Receipt1Sha,2,Golden.Anchor2,Golden.Anchor2Sha,Golden.Manifest2,Golden.Sig2,observed(Golden.Manifest1,false)).Error,"receipt_revision_mismatch");
+ AssertEq(prep("update",Golden.Receipt1,Golden.Receipt1Sha,1,Golden.Anchor1,Golden.Anchor2Sha,Golden.Manifest2,Golden.Sig2,observed(Golden.Manifest1,false)).Error,"protected_anchor_mismatch");
+ AssertEq(prep("update",Golden.Receipt1,Golden.Receipt1Sha,1,Golden.Anchor2,Golden.Anchor2Sha,Golden.Manifest2,Golden.Sig1,observed(Golden.Manifest1,false)).Error,"signature_mismatch");
+ const altered=observed(Golden.Manifest1,false);const item=altered.Get(0);altered.Set(0,new Installer.FileObservation{Path:item.Path,Kind:"file",Size:item.Size,Sha256:"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"});
+ const conflict=prep("update",Golden.Receipt1,Golden.Receipt1Sha,1,Golden.Anchor2,Golden.Anchor2Sha,Golden.Manifest2,Golden.Sig2,altered);
  Assert(!conflict.Ok&&conflict.Error=="ownership_conflict"&&!conflict.StageRequired&&!conflict.ActivationCasRequired&&conflict.Steps.Len()==0);
- AssertEq(prep("uninstall",g.Receipt1,g.Receipt1Sha,1,g.Anchor2,g.Anchor2Sha,"","",altered).Error,"ownership_conflict");
- AssertEq(prep("uninstall",g.Receipt1,g.Receipt1Sha,1,g.Anchor2,g.Anchor2Sha,g.Manifest2,g.Sig2,altered).Error,"uninstall_has_candidate");
+ AssertEq(prep("uninstall",Golden.Receipt1,Golden.Receipt1Sha,1,Golden.Anchor2,Golden.Anchor2Sha,"","",altered).Error,"ownership_conflict");
+ AssertEq(prep("uninstall",Golden.Receipt1,Golden.Receipt1Sha,1,Golden.Anchor2,Golden.Anchor2Sha,Golden.Manifest2,Golden.Sig2,altered).Error,"uninstall_has_candidate");
 }

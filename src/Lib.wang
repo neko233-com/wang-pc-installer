@@ -1,5 +1,5 @@
 // Pure, bounded manifest and dry-run planner. No platform installation side effects.
-import jsonwire;
+import JsonWire;
 const MaximumFiles:int32=512;
 const MaximumFileBytes:int64=1099511627776;
 const MaximumManifestBytes:int32=196608;
@@ -139,7 +139,7 @@ pub fn PlanInstaller(operation:string,receipt:InstalledReceipt,candidate:Manifes
 }
 pub fn NoCandidate()->Manifest{return invalidManifest("absent");}
 
-fn quote(text:string)->string{const b=text.AsBytes();const q=jsonwire.quote_string_window(b,0,b.Len(),512,3072);if(!q.ok){return "";}return q.data.AsString();}
+fn quote(text:string)->string{const b=text.AsBytes();const q=JsonWire.quote_string_window(b,0,b.Len(),512,3072);if(!q.ok){return "";}return q.data.AsString();}
 fn jsonFailure()->string{return "\{\"ok\":false,\"error\":\"serialization_scope\",\"dryRun\":true,\"executionSupported\":false\}";}
 // Informational JSON only: plan objects are not authorization or durable receipts.
 // Exact int64 revision/byte counts are decimal strings to avoid JSON float loss.

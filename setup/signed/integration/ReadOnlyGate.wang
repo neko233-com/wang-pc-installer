@@ -1,2 +1,2 @@
-import "Probe.wang" as probe;
-@Test fn SignedFixtureStream() { AssertEq(probe.Run("fixtures"),0); }
+import "Probe.wang" as Probe;
+@Test fn SignedFixtureStream() { AssertEq(Probe.Run("fixtures"),0); }

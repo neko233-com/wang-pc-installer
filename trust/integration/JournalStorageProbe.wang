@@ -1,26 +1,26 @@
 // Own empty private scratch directory only. This publishes a cache record,
 // NOT a protected anchor or durable/CAS trust-state commit.
-import "../src/Lib.wang" as trust;
-import "JournalGolden.wang" as g;
-import fs;
+import "../src/Lib.wang" as Trust;
+import "JournalGolden.wang" as Golden;
+import FileSystem;
 fn readRecord(name:string)->string{
- const r=fs.open_byte_reader(name);if(!Result.IsOk(r)){return "";}const handle=Result.UnwrapOr(r,0 as int64);
- const raw=fs.read_private_byte_reader(handle,16384 as int64);const closed=fs.close_byte_reader(handle);if(!Result.IsOk(raw)||!Result.IsOk(closed)||!Result.UnwrapOr(closed,false)){return "";}
+ const r=FileSystem.open_byte_reader(name);if(!Result.IsOk(r)){return "";}const handle=Result.UnwrapOr(r,0 as int64);
+ const raw=FileSystem.read_private_byte_reader(handle,16384 as int64);const closed=FileSystem.close_byte_reader(handle);if(!Result.IsOk(raw)||!Result.IsOk(closed)||!Result.UnwrapOr(closed,false)){return "";}
  const bytes=Result.UnwrapOr(raw,Bytes.New(0));const text=bytes.AsString();for i in 0..bytes.Len(){bytes[i]=0;}return text;
 }
 fn main()->int32{
- const a=trust.BuildTrustGenesis(g.GenesisPolicy);Assert(a.Ok&&a.Canonical==g.GenesisAnchor);
- const first=trust.AdvanceTrustJournal(a.Canonical,g.RaiseRecord);const fork=trust.AdvanceTrustJournal(a.Canonical,g.ForkRecord);
+ const a=Trust.BuildTrustGenesis(Golden.GenesisPolicy);Assert(a.Ok&&a.Canonical==Golden.GenesisAnchor);
+ const first=Trust.AdvanceTrustJournal(a.Canonical,Golden.RaiseRecord);const fork=Trust.AdvanceTrustJournal(a.Canonical,Golden.ForkRecord);
  Assert(first.Ok&&fork.Ok&&!first.ProtectedCommitSupported&&first.RecordName==fork.RecordName&&first.RecordSha256!=fork.RecordSha256);
- const published=fs.write_text_new_atomic_result(first.RecordName,first.RecordCanonical);Assert(Json.AsBool(Json.Get(published,"ok")));
- const collision=fs.write_text_new_atomic_result(fork.RecordName,fork.RecordCanonical);Assert(!Json.AsBool(Json.Get(collision,"ok"))&&Json.AsString(Json.Get(collision,"kind"))=="AlreadyExists");
+ const published=FileSystem.write_text_new_atomic_result(first.RecordName,first.RecordCanonical);Assert(Json.AsBool(Json.Get(published,"ok")));
+ const collision=FileSystem.write_text_new_atomic_result(fork.RecordName,fork.RecordCanonical);Assert(!Json.AsBool(Json.Get(collision,"ok"))&&Json.AsString(Json.Get(collision,"kind"))=="AlreadyExists");
  const read=readRecord(first.RecordName);Assert(read==first.RecordCanonical&&Crypto.Sha256(read)==first.RecordSha256);
- const two=trust.AdvanceTrustJournal(first.NextAnchorCanonical,g.RotateRecord);const three=trust.AdvanceTrustJournal(two.NextAnchorCanonical,g.LaterRecord);
- Assert(two.Ok&&three.Ok&&three.NextAnchorSha256==g.LaterNextAnchorSha256&&!three.ProtectedCommitSupported);
- const rows:List<string> = List.New();rows.Push(read);rows.Push(g.RotateRecord);rows.Push(g.LaterRecord);
- const verified=trust.VerifyTrustJournal(a.Canonical,rows,g.LaterNextAnchor);Assert(verified.Ok&&verified.VerifiedRelativeToProtectedAnchor&&!verified.ProtectedCommitSupported);
- rows.Set(0,g.ForkRecord);Assert(!trust.VerifyTrustJournal(a.Canonical,rows,g.LaterNextAnchor).Ok);
- const short:List<string> = List.New();short.Push(read);Assert(!trust.VerifyTrustJournal(a.Canonical,short,g.LaterNextAnchor).Ok);
- AssertEq(trust.BuildTrustRecord(a.Canonical,g.RaiseNextPolicy,g.ForkOldSignature,"").Error,"old_signature_mismatch");AssertEq(trust.BuildTrustRecord(first.NextAnchorCanonical,g.RotateNextPolicy,g.RotateOldSignature,g.RotateOldSignature).Error,"new_signature_mismatch");
+ const two=Trust.AdvanceTrustJournal(first.NextAnchorCanonical,Golden.RotateRecord);const three=Trust.AdvanceTrustJournal(two.NextAnchorCanonical,Golden.LaterRecord);
+ Assert(two.Ok&&three.Ok&&three.NextAnchorSha256==Golden.LaterNextAnchorSha256&&!three.ProtectedCommitSupported);
+ const rows:List<string> = List.New();rows.Push(read);rows.Push(Golden.RotateRecord);rows.Push(Golden.LaterRecord);
+ const verified=Trust.VerifyTrustJournal(a.Canonical,rows,Golden.LaterNextAnchor);Assert(verified.Ok&&verified.VerifiedRelativeToProtectedAnchor&&!verified.ProtectedCommitSupported);
+ rows.Set(0,Golden.ForkRecord);Assert(!Trust.VerifyTrustJournal(a.Canonical,rows,Golden.LaterNextAnchor).Ok);
+ const short:List<string> = List.New();short.Push(read);Assert(!Trust.VerifyTrustJournal(a.Canonical,short,Golden.LaterNextAnchor).Ok);
+ AssertEq(Trust.BuildTrustRecord(a.Canonical,Golden.RaiseNextPolicy,Golden.ForkOldSignature,"").Error,"old_signature_mismatch");AssertEq(Trust.BuildTrustRecord(first.NextAnchorCanonical,Golden.RotateNextPolicy,Golden.RotateOldSignature,Golden.RotateOldSignature).Error,"new_signature_mismatch");
  Io.Println("journal cache exclusive publication/private descriptor read and collision PASS; "+a.Sha256+" "+first.RecordSha256+" "+three.NextAnchorSha256+" ProtectedCommitSupported=false");return 0;
 }

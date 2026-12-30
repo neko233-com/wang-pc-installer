@@ -5,4 +5,4 @@ entry = "src/Lib.wang"
 description = "Bounded pure Wang raw UDIF v4 and HFSX app bundle authoring"
 
 [dependencies]
-installer = { git = "https://github.com/neko233-com/wang-pc-installer", branch = "main" }
+Installer = { git = "https://github.com/neko233-com/wang-pc-installer", branch = "main" }

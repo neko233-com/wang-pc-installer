@@ -1,51 +1,51 @@
-import "../src/Lib.wang" as msi;
-fn Disabled()->msi.LocalizedShortcutSpec{return new msi.LocalizedShortcutSpec{Enabled:false,ShortName:"",LongName:"",ComponentCode:""};}
-fn Menu()->msi.LocalizedShortcutSpec{return new msi.LocalizedShortcutSpec{Enabled:true,ShortName:"LONGEX23",LongName:"长名称工具",ComponentCode:"\{44444444-4444-4444-8444-444444444444\}"};}
-fn Desktop()->msi.LocalizedShortcutSpec{return new msi.LocalizedShortcutSpec{Enabled:true,ShortName:"LONGEX23",LongName:"长名称工具",ComponentCode:"\{88888888-8888-4888-8888-888888888888\}"};}
-fn Spec(language:int32,name:string,folder:string,entry:string,menu:msi.LocalizedShortcutSpec,desktop:msi.LocalizedShortcutSpec)->msi.LocalizedProductSpec{return new msi.LocalizedProductSpec{ProductCode:"\{11111111-1111-4111-8111-111111111111\}",UpgradeCode:"\{22222222-2222-4222-8222-222222222222\}",PackageCode:"\{33333333-3333-4333-8333-333333333333\}",ProductVersion:"1.2.3",ProductName:name,Manufacturer:"Test Vendor",InstallFolderShortName:"LONGEX23",InstallFolderLongName:folder,EntryFileLongName:entry,ProductLanguage:language,StartMenuShortcut:new msi.LocalizedShortcutSpec{Enabled:menu.Enabled,ShortName:menu.ShortName,LongName:menu.LongName,ComponentCode:menu.ComponentCode},DesktopShortcut:new msi.LocalizedShortcutSpec{Enabled:desktop.Enabled,ShortName:desktop.ShortName,LongName:desktop.LongName,ComponentCode:desktop.ComponentCode}};}
-fn Sources()->List<msi.LocalizedFileSource>{
- const files:List<msi.LocalizedFileSource> = List.New();
- files.Push(new msi.LocalizedFileSource{ShortName:"LONGEX23.EXE",LongName:"LongExample233.exe",ComponentCode:"\{55555555-5555-4555-8555-555555555555\}",Data:b"abc"});
- files.Push(new msi.LocalizedFileSource{ShortName:"DATA.BIN",LongName:"数据文件.bin",ComponentCode:"\{66666666-6666-4666-8666-666666666666\}",Data:b"xyz"});
+import "../src/Lib.wang" as Msi;
+fn Disabled()->Msi.LocalizedShortcutSpec{return new Msi.LocalizedShortcutSpec{Enabled:false,ShortName:"",LongName:"",ComponentCode:""};}
+fn Menu()->Msi.LocalizedShortcutSpec{return new Msi.LocalizedShortcutSpec{Enabled:true,ShortName:"LONGEX23",LongName:"长名称工具",ComponentCode:"\{44444444-4444-4444-8444-444444444444\}"};}
+fn Desktop()->Msi.LocalizedShortcutSpec{return new Msi.LocalizedShortcutSpec{Enabled:true,ShortName:"LONGEX23",LongName:"长名称工具",ComponentCode:"\{88888888-8888-4888-8888-888888888888\}"};}
+fn Spec(language:int32,name:string,folder:string,entry:string,menu:Msi.LocalizedShortcutSpec,desktop:Msi.LocalizedShortcutSpec)->Msi.LocalizedProductSpec{return new Msi.LocalizedProductSpec{ProductCode:"\{11111111-1111-4111-8111-111111111111\}",UpgradeCode:"\{22222222-2222-4222-8222-222222222222\}",PackageCode:"\{33333333-3333-4333-8333-333333333333\}",ProductVersion:"1.2.3",ProductName:name,Manufacturer:"Test Vendor",InstallFolderShortName:"LONGEX23",InstallFolderLongName:folder,EntryFileLongName:entry,ProductLanguage:language,StartMenuShortcut:new Msi.LocalizedShortcutSpec{Enabled:menu.Enabled,ShortName:menu.ShortName,LongName:menu.LongName,ComponentCode:menu.ComponentCode},DesktopShortcut:new Msi.LocalizedShortcutSpec{Enabled:desktop.Enabled,ShortName:desktop.ShortName,LongName:desktop.LongName,ComponentCode:desktop.ComponentCode}};}
+fn Sources()->List<Msi.LocalizedFileSource>{
+ const files:List<Msi.LocalizedFileSource> = List.New();
+ files.Push(new Msi.LocalizedFileSource{ShortName:"LONGEX23.EXE",LongName:"LongExample233.exe",ComponentCode:"\{55555555-5555-4555-8555-555555555555\}",Data:b"abc"});
+ files.Push(new Msi.LocalizedFileSource{ShortName:"DATA.BIN",LongName:"数据文件.bin",ComponentCode:"\{66666666-6666-4666-8666-666666666666\}",Data:b"xyz"});
  return files;
 }
-fn Value(rows:List<msi.PropertyRow>,key:string)->string{for i in 0..rows.Len(){const row=rows.Get(i);if(row.Name==key){return row.Value;}}return "";}
+fn Value(rows:List<Msi.PropertyRow>,key:string)->string{for i in 0..rows.Len(){const row=rows.Get(i);if(row.Name==key){return row.Value;}}return "";}
 @Test
 fn ChineseLongNamesBothShortcutLocations(){
- const p=msi.BuildLocalizedPlan(Spec(2052,"长名称工具","LongExample233","LongExample233.exe",Menu(),Desktop()),Sources());
+ const p=Msi.BuildLocalizedPlan(Spec(2052,"长名称工具","LongExample233","LongExample233.exe",Menu(),Desktop()),Sources());
  Assert(p.Ok&&!p.Plan.DatabaseSupported);AssertEq(p.Codepage,936);AssertEq(p.ProductLanguage,2052);AssertEq(p.Plan.Summary.Template,"x64;2052");AssertEq(Value(p.Plan.Properties,"ProductName"),"长名称工具");AssertEq(Value(p.Plan.Properties,"ProductLanguage"),"2052");AssertEq(Value(p.Plan.Properties,"ALLUSERS"),"");
  AssertEq(p.Plan.Files.Get(0).FileName,"LONGEX23.EXE|LongExample233.exe");AssertEq(p.Plan.Files.Get(1).FileName,"DATA.BIN|数据文件.bin");AssertEq(p.Plan.Files.Get(0).Id,"F1");AssertEq(p.Plan.Files.Get(1).Sequence,2);AssertEq(p.Plan.Files.Get(0).Attributes,16896);
  AssertEq(p.Plan.Directories.Get(2).DefaultDirectory,"LONGEX23|LongExample233");
  AssertEq(p.Plan.Shortcuts.Len(),2);AssertEq(p.Plan.Shortcuts.Get(0).Name,"LONGEX23|长名称工具");AssertEq(p.Plan.Shortcuts.Get(0).Directory,"MENUDIR");AssertEq(p.Plan.Shortcuts.Get(1).Directory,"DesktopFolder");AssertEq(p.Plan.Shortcuts.Get(0).Target,"[#F1]");AssertEq(p.Plan.Shortcuts.Get(1).Target,"[#F1]");
  AssertEq(p.Plan.Components.Len(),4);AssertEq(p.Plan.Registry.Len(),4);AssertEq(p.Plan.FeatureComponents.Len(),4);AssertEq(p.Plan.Components.Get(2).KeyPath,"StartMenuMarker");AssertEq(p.Plan.Components.Get(3).KeyPath,"DesktopMarker");AssertEq(p.Plan.Registry.Get(2).Root,1);AssertEq(p.Plan.Registry.Get(3).Name,"shortcut_desktop");AssertEq(p.Plan.RemoveFolders.Len(),1);AssertEq(p.Plan.RemoveFolders.Get(0).Directory,"MENUDIR");AssertEq(p.Plan.LaunchConditions.Len(),2);AssertEq(p.Plan.LaunchConditions.Get(1).Condition,"NOT SHORTFILENAMES");
- const legacy:List<msi.FileSource> = List.New();legacy.Push(new msi.FileSource{Name:"LONGEX23.EXE",ComponentCode:"\{55555555-5555-4555-8555-555555555555\}",Data:b"abc"});legacy.Push(new msi.FileSource{Name:"DATA.BIN",ComponentCode:"\{66666666-6666-4666-8666-666666666666\}",Data:b"xyz"});
- const old=msi.BuildPlan(new msi.ProductSpec{ProductCode:"\{11111111-1111-4111-8111-111111111111\}",UpgradeCode:"\{22222222-2222-4222-8222-222222222222\}",PackageCode:"\{33333333-3333-4333-8333-333333333333\}",ProductVersion:"1.2.3",ProductName:"Long Example",Manufacturer:"Test Vendor",InstallFolder:"LONGEX23",EntryFile:"LONGEX23.EXE",ShortcutComponentCode:"\{44444444-4444-4444-8444-444444444444\}"},legacy);
+ const legacy:List<Msi.FileSource> = List.New();legacy.Push(new Msi.FileSource{Name:"LONGEX23.EXE",ComponentCode:"\{55555555-5555-4555-8555-555555555555\}",Data:b"abc"});legacy.Push(new Msi.FileSource{Name:"DATA.BIN",ComponentCode:"\{66666666-6666-4666-8666-666666666666\}",Data:b"xyz"});
+ const old=Msi.BuildPlan(new Msi.ProductSpec{ProductCode:"\{11111111-1111-4111-8111-111111111111\}",UpgradeCode:"\{22222222-2222-4222-8222-222222222222\}",PackageCode:"\{33333333-3333-4333-8333-333333333333\}",ProductVersion:"1.2.3",ProductName:"Long Example",Manufacturer:"Test Vendor",InstallFolder:"LONGEX23",EntryFile:"LONGEX23.EXE",ShortcutComponentCode:"\{44444444-4444-4444-8444-444444444444\}"},legacy);
  Assert(old.Ok);AssertEq(p.Plan.CabinetSha256,old.CabinetSha256);AssertEq(Crypto.HexEncode(p.Plan.Cabinet),Crypto.HexEncode(old.Cabinet));
 }
 @Test
 fn IndependentShortcutChoices(){
- const p=msi.BuildLocalizedPlan(Spec(2052,"示例","LongExample233","LongExample233.exe",Disabled(),Desktop()),Sources());Assert(p.Ok);AssertEq(p.Plan.Shortcuts.Len(),1);AssertEq(p.Plan.Components.Len(),3);AssertEq(p.Plan.RemoveFolders.Len(),0);AssertEq(p.Plan.Directories.Len(),4);AssertEq(p.Plan.Shortcuts.Get(0).Directory,"DesktopFolder");
- const q=msi.BuildLocalizedPlan(Spec(2052,"示例","LongExample233","LongExample233.exe",Menu(),Disabled()),Sources());Assert(q.Ok);AssertEq(q.Plan.Shortcuts.Len(),1);AssertEq(q.Plan.RemoveFolders.Len(),1);AssertEq(q.Plan.Directories.Len(),5);
- const r=msi.BuildLocalizedPlan(Spec(2052,"示例","LongExample233","LongExample233.exe",Disabled(),Disabled()),Sources());Assert(r.Ok);AssertEq(r.Plan.Components.Len(),2);AssertEq(r.Plan.Registry.Len(),2);AssertEq(r.Plan.Shortcuts.Len(),0);AssertEq(r.Plan.Directories.Len(),3);
- const invalid=msi.BuildLocalizedPlan(Spec(2052,"示例","LongExample233","LongExample233.exe",Menu(),Menu()),Sources());Assert(!invalid.Ok&&invalid.Error=="duplicate_guid");
+ const p=Msi.BuildLocalizedPlan(Spec(2052,"示例","LongExample233","LongExample233.exe",Disabled(),Desktop()),Sources());Assert(p.Ok);AssertEq(p.Plan.Shortcuts.Len(),1);AssertEq(p.Plan.Components.Len(),3);AssertEq(p.Plan.RemoveFolders.Len(),0);AssertEq(p.Plan.Directories.Len(),4);AssertEq(p.Plan.Shortcuts.Get(0).Directory,"DesktopFolder");
+ const q=Msi.BuildLocalizedPlan(Spec(2052,"示例","LongExample233","LongExample233.exe",Menu(),Disabled()),Sources());Assert(q.Ok);AssertEq(q.Plan.Shortcuts.Len(),1);AssertEq(q.Plan.RemoveFolders.Len(),1);AssertEq(q.Plan.Directories.Len(),5);
+ const r=Msi.BuildLocalizedPlan(Spec(2052,"示例","LongExample233","LongExample233.exe",Disabled(),Disabled()),Sources());Assert(r.Ok);AssertEq(r.Plan.Components.Len(),2);AssertEq(r.Plan.Registry.Len(),2);AssertEq(r.Plan.Shortcuts.Len(),0);AssertEq(r.Plan.Directories.Len(),3);
+ const invalid=Msi.BuildLocalizedPlan(Spec(2052,"示例","LongExample233","LongExample233.exe",Menu(),Menu()),Sources());Assert(!invalid.Ok&&invalid.Error=="duplicate_guid");
 }
 @Test
 fn ExactCollisionAndDangerousNames(){
  for name in ["LONGEX23.EXE","longexample233.exe","CON .exe","NUL.txt","foo|bar","foo:bar","foo/bar","foo\\bar","..","a."," a.exe","a.exe ","emoji😀.bin"]{
-  const files=Sources();files.Push(new msi.LocalizedFileSource{ShortName:"OTHER.BIN",LongName:name,ComponentCode:"\{77777777-7777-4777-8777-777777777777\}",Data:b"x"});const result=msi.BuildLocalizedPlan(Spec(2052,"示例","LongExample233","LongExample233.exe",Disabled(),Disabled()),files);Assert(!result.Ok);AssertEq(result.Plan.Cabinet.Len(),0);
+  const files=Sources();files.Push(new Msi.LocalizedFileSource{ShortName:"OTHER.BIN",LongName:name,ComponentCode:"\{77777777-7777-4777-8777-777777777777\}",Data:b"x"});const result=Msi.BuildLocalizedPlan(Spec(2052,"示例","LongExample233","LongExample233.exe",Disabled(),Disabled()),files);Assert(!result.Ok);AssertEq(result.Plan.Cabinet.Len(),0);
  }
- const files=Sources();files.Push(new msi.LocalizedFileSource{ShortName:"DATA.BIN",LongName:"Other.bin",ComponentCode:"\{77777777-7777-4777-8777-777777777777\}",Data:b"x"});Assert(!msi.BuildLocalizedPlan(Spec(2052,"示例","LongExample233","LongExample233.exe",Disabled(),Disabled()),files).Ok);
- Assert(!msi.BuildLocalizedPlan(Spec(2052,"示例","..","LongExample233.exe",Disabled(),Disabled()),Sources()).Ok);
- Assert(!msi.BuildLocalizedPlan(Spec(2052,"示例","LongExample233","LONGEX23.EXE",Disabled(),Disabled()),Sources()).Ok);
+ const files=Sources();files.Push(new Msi.LocalizedFileSource{ShortName:"DATA.BIN",LongName:"Other.bin",ComponentCode:"\{77777777-7777-4777-8777-777777777777\}",Data:b"x"});Assert(!Msi.BuildLocalizedPlan(Spec(2052,"示例","LongExample233","LongExample233.exe",Disabled(),Disabled()),files).Ok);
+ Assert(!Msi.BuildLocalizedPlan(Spec(2052,"示例","..","LongExample233.exe",Disabled(),Disabled()),Sources()).Ok);
+ Assert(!Msi.BuildLocalizedPlan(Spec(2052,"示例","LongExample233","LONGEX23.EXE",Disabled(),Disabled()),Sources()).Ok);
 }
 @Test
 fn ExplicitLocaleAndRepertoire(){
- const files:List<msi.LocalizedFileSource> = List.New();files.Push(new msi.LocalizedFileSource{ShortName:"LONGEX23.EXE",LongName:"LongExample233.exe",ComponentCode:"\{55555555-5555-4555-8555-555555555555\}",Data:b"abc"});
- const p=msi.BuildLocalizedPlan(Spec(1033,"Long Example","LongExample233","LongExample233.exe",Disabled(),Disabled()),files);Assert(p.Ok);AssertEq(p.Codepage,1252);AssertEq(p.Plan.Summary.Template,"x64;1033");
- Assert(!msi.BuildLocalizedPlan(Spec(1033,"示例","LongExample233","LongExample233.exe",Disabled(),Disabled()),files).Ok);
- Assert(!msi.BuildLocalizedPlan(Spec(2052,"示例😀","LongExample233","LongExample233.exe",Disabled(),Disabled()),files).Ok);
- Assert(!msi.BuildLocalizedPlan(Spec(2052,"示例é","LongExample233","LongExample233.exe",Disabled(),Disabled()),files).Ok);
- Assert(!msi.BuildLocalizedPlan(Spec(1041,"Example","LongExample233","LongExample233.exe",Disabled(),Disabled()),files).Ok);
- const end=msi.BuildLocalizedPlan(Spec(2052,"一龥","LongExample233","LongExample233.exe",Disabled(),Disabled()),files);Assert(end.Ok);
- const beyond=msi.BuildLocalizedPlan(Spec(2052,"龦","LongExample233","LongExample233.exe",Disabled(),Disabled()),files);Assert(!beyond.Ok);
+ const files:List<Msi.LocalizedFileSource> = List.New();files.Push(new Msi.LocalizedFileSource{ShortName:"LONGEX23.EXE",LongName:"LongExample233.exe",ComponentCode:"\{55555555-5555-4555-8555-555555555555\}",Data:b"abc"});
+ const p=Msi.BuildLocalizedPlan(Spec(1033,"Long Example","LongExample233","LongExample233.exe",Disabled(),Disabled()),files);Assert(p.Ok);AssertEq(p.Codepage,1252);AssertEq(p.Plan.Summary.Template,"x64;1033");
+ Assert(!Msi.BuildLocalizedPlan(Spec(1033,"示例","LongExample233","LongExample233.exe",Disabled(),Disabled()),files).Ok);
+ Assert(!Msi.BuildLocalizedPlan(Spec(2052,"示例😀","LongExample233","LongExample233.exe",Disabled(),Disabled()),files).Ok);
+ Assert(!Msi.BuildLocalizedPlan(Spec(2052,"示例é","LongExample233","LongExample233.exe",Disabled(),Disabled()),files).Ok);
+ Assert(!Msi.BuildLocalizedPlan(Spec(1041,"Example","LongExample233","LongExample233.exe",Disabled(),Disabled()),files).Ok);
+ const end=Msi.BuildLocalizedPlan(Spec(2052,"一龥","LongExample233","LongExample233.exe",Disabled(),Disabled()),files);Assert(end.Ok);
+ const beyond=Msi.BuildLocalizedPlan(Spec(2052,"龦","LongExample233","LongExample233.exe",Disabled(),Disabled()),files);Assert(!beyond.Ok);
 }

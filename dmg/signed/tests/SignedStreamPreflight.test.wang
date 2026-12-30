@@ -1,12 +1,12 @@
-import "../src/Lib.wang" as signed;
-import "../integration/LargeGolden.wang" as g;
+import "../src/Lib.wang" as Signed;
+import "../integration/LargeGolden.wang" as Golden;
 const Image:string="4f56826a54f69e9a2d5fbc09e804390bab0f70602fff1768d79e4612d68a3466";
-fn refused(r:signed.SignedStreamPublication,code:string){Assert(!r.Ok&&r.Error==code&&!r.WholePayloadVerified&&!r.PublicationSupported&&!r.Committed&&!r.ExecutionSupported&&!r.ProtectedCommitSupported&&r.ImageSha256=="");}
+fn refused(r:Signed.SignedStreamPublication,code:string){Assert(!r.Ok&&r.Error==code&&!r.WholePayloadVerified&&!r.PublicationSupported&&!r.Committed&&!r.ExecutionSupported&&!r.ProtectedCommitSupported&&r.ImageSha256=="");}
 @Test
 fn ExpectedDigestAndAnchorBeforeWriter(){
  const paths:List<string> = List.New();
- refused(signed.VerifySignedHfsx16Stream("GuiFixture",g.ValidManifest,g.ValidAnchor,g.ValidAnchorSha,7,g.KeyId,g.ValidSignature,paths,"bad"),"expected_image_digest");
- refused(signed.PublishSignedHfsx16StreamNew("GuiFixture",g.ValidManifest,g.ValidAnchor,g.FloorAnchorSha,7,g.KeyId,g.ValidSignature,paths,Image,"never-created.dmg"),"protected_anchor_mismatch");
- refused(signed.PublishSignedHfsx16StreamNew("GuiFixture",g.ValidManifest,g.ValidAnchor,g.ValidAnchorSha,7,g.KeyId,g.WrongInfoSignature,paths,Image,"never-created.dmg"),"signature_mismatch");
- refused(signed.PublishSignedHfsx16StreamNew("GuiFixture",g.ValidManifest,g.ValidAnchor,g.ValidAnchorSha,7,g.KeyId,g.ValidSignature,paths,Image,"never-created.dmg"),"source_scope");
+ refused(Signed.VerifySignedHfsx16Stream("GuiFixture",Golden.ValidManifest,Golden.ValidAnchor,Golden.ValidAnchorSha,7,Golden.KeyId,Golden.ValidSignature,paths,"bad"),"expected_image_digest");
+ refused(Signed.PublishSignedHfsx16StreamNew("GuiFixture",Golden.ValidManifest,Golden.ValidAnchor,Golden.FloorAnchorSha,7,Golden.KeyId,Golden.ValidSignature,paths,Image,"never-created.dmg"),"protected_anchor_mismatch");
+ refused(Signed.PublishSignedHfsx16StreamNew("GuiFixture",Golden.ValidManifest,Golden.ValidAnchor,Golden.ValidAnchorSha,7,Golden.KeyId,Golden.WrongInfoSignature,paths,Image,"never-created.dmg"),"signature_mismatch");
+ refused(Signed.PublishSignedHfsx16StreamNew("GuiFixture",Golden.ValidManifest,Golden.ValidAnchor,Golden.ValidAnchorSha,7,Golden.KeyId,Golden.ValidSignature,paths,Image,"never-created.dmg"),"source_scope");
 }

@@ -22,3 +22,7 @@ Native actual: stock0 Linux amd64 target static ELF `da1aa6b085e397c791cbff57937
 - BuildManagedMsiSequence: pure fixed24 standard action order, early FindRelatedProducts, RemoveExistingProducts1510 between Initialize1500 and script-generating ProcessComponents1600; rollback actual not proven. Per-user x64 quiet no restart or forced modified-file overwrite, own folders only, preflight IDs not proof, CanExecute false. No custom/service actions or actual lifecycle.
 
 - Maintainer-only physical standard sequence COM reference `integration/WindowsComStandardSequenceProof.ps1`: real 24,576B database, exact 14 tables/24 ordered rows/22 SQL NULL conditions/two owned folders, four launch conditions, REBOOT=ReallySuppress, no CustomAction/InstallUISequence, CP936/2052 and CAB117 exact. No install or stock Wang native authoring/ICE/lifecycle acceptance; own scratch cleaned.
+
+## Canonical Wang source naming
+
+Consumer dependency/import aliases use PascalCase (recommended `Msi`). Preserve exact distribution package names, Git origins, selectors, child subdirectories and lock pins; same-repository dependencies use `Installer`, `Trust` and `Dmg` where declared. No lowercase legacy aliases or implicit case folding. Keep all types top-level.

@@ -1,47 +1,47 @@
-import "../src/Args.wang" as cli;
+import "../src/Args.wang" as Cli;
 
 @Test fn ReadOnlyCommandsNeverDispatchMutation() {
     const names = ["App-setup.exe","uninstall.exe","UNINSTALL.EXE"];
     for i in 0..names.Len() {
         const n = names.Get(i);
-        AssertEq(cli.ParseCommand(["help"],n),"help");
-        AssertEq(cli.ParseCommand(["--help"],n),"help");
-        AssertEq(cli.ParseCommand(["-h"],n),"help");
-        AssertEq(cli.ParseCommand(["version"],n),"version");
-        AssertEq(cli.ParseCommand(["--version"],n),"version");
-        AssertEq(cli.ParseCommand(["inspect"],n),"inspect");
-        AssertEq(cli.ParseCommand(["--dry-run"],n),"invalid");
-        AssertEq(cli.ParseCommand(["--unknown"],n),"invalid");
-        AssertEq(cli.ParseCommand(["unknown"],n),"invalid");
-        AssertEq(cli.ParseCommand(["--help","install"],n),"invalid");
-        AssertEq(cli.ParseCommand(["--version","--silent"],n),"invalid");
-        AssertEq(cli.ParseCommand(["inspect","--silent"],n),"invalid");
-        AssertEq(cli.ParseCommand(["install","--dry-run"],n),"invalid");
-        AssertEq(cli.ParseCommand(["uninstall","--dry-run"],n),"invalid");
-        AssertEq(cli.ParseCommand(["uninstall","--dir","--silent"],n),"invalid");
-        AssertEq(cli.ParseCommand(["uninstall","--dir",""],n),"invalid");
-        AssertEq(cli.ParseCommand(["uninstall","--dir","C:/a","--dir","C:/b"],n),"invalid");
-        AssertEq(cli.ParseCommand(["uninstall","--silent","--silent"],n),"invalid");
-        AssertEq(cli.ParseCommand(["pack","--recipe","r","--output","--silent"],n),"invalid");
-        AssertEq(cli.ParseCommand(["pack","--recipe","r"],n),"invalid");
+        AssertEq(Cli.ParseCommand(["help"],n),"help");
+        AssertEq(Cli.ParseCommand(["--help"],n),"help");
+        AssertEq(Cli.ParseCommand(["-h"],n),"help");
+        AssertEq(Cli.ParseCommand(["version"],n),"version");
+        AssertEq(Cli.ParseCommand(["--version"],n),"version");
+        AssertEq(Cli.ParseCommand(["inspect"],n),"inspect");
+        AssertEq(Cli.ParseCommand(["--dry-run"],n),"invalid");
+        AssertEq(Cli.ParseCommand(["--unknown"],n),"invalid");
+        AssertEq(Cli.ParseCommand(["unknown"],n),"invalid");
+        AssertEq(Cli.ParseCommand(["--help","install"],n),"invalid");
+        AssertEq(Cli.ParseCommand(["--version","--silent"],n),"invalid");
+        AssertEq(Cli.ParseCommand(["inspect","--silent"],n),"invalid");
+        AssertEq(Cli.ParseCommand(["install","--dry-run"],n),"invalid");
+        AssertEq(Cli.ParseCommand(["uninstall","--dry-run"],n),"invalid");
+        AssertEq(Cli.ParseCommand(["uninstall","--dir","--silent"],n),"invalid");
+        AssertEq(Cli.ParseCommand(["uninstall","--dir",""],n),"invalid");
+        AssertEq(Cli.ParseCommand(["uninstall","--dir","C:/a","--dir","C:/b"],n),"invalid");
+        AssertEq(Cli.ParseCommand(["uninstall","--silent","--silent"],n),"invalid");
+        AssertEq(Cli.ParseCommand(["pack","--recipe","r","--output","--silent"],n),"invalid");
+        AssertEq(Cli.ParseCommand(["pack","--recipe","r"],n),"invalid");
     }
 }
 
 @Test fn ExplicitOperationsAndExactLegacyArp() {
     const empty:[string] = [];
-    AssertEq(cli.ParseCommand(empty,"App.exe"),"install");
-    AssertEq(cli.ParseCommand(empty,"uninstall.exe"),"uninstall");
-    AssertEq(cli.ParseCommand(["--silent"],"App.exe"),"invalid");
-    AssertEq(cli.ParseCommand(["--silent"],"uninstall.exe"),"uninstall");
-    AssertEq(cli.ParseCommand(["--silent","--dir","C:/x"],"uninstall.exe"),"invalid");
-    AssertEq(cli.ParseCommand(["install","--dir","C:/a b","--silent","--no-launch"],"App.exe"),"install");
-    AssertEq(cli.ParseCommand(["--install","--launch"],"App.exe"),"install");
-    AssertEq(cli.ParseCommand(["install","--silent","--launch"],"App.exe"),"invalid");
-    AssertEq(cli.ParseCommand(["install","--no-launch","--launch"],"App.exe"),"invalid");
-    AssertEq(cli.ParseCommand(["install"],"uninstall.exe"),"invalid");
-    AssertEq(cli.ParseCommand(["--uninstall","--silent"],"App.exe"),"uninstall");
-    AssertEq(cli.ParseCommand(["uninstall","--dir","C:/a b","--silent","--temp-cleanup"],"wpc-uninstall-123.exe"),"uninstall");
-    AssertEq(cli.ParseCommand(["uninstall","--temp-cleanup"],"App.exe"),"invalid");
-    AssertEq(cli.ParseCommand(["uninstall","--dir","C:/x","--silent","--temp-cleanup"],"uninstall.exe"),"invalid");
-    AssertEq(cli.ParseCommand(["pack","--output","out.exe","--recipe","r"],"App.exe"),"pack");
+    AssertEq(Cli.ParseCommand(empty,"App.exe"),"install");
+    AssertEq(Cli.ParseCommand(empty,"uninstall.exe"),"uninstall");
+    AssertEq(Cli.ParseCommand(["--silent"],"App.exe"),"invalid");
+    AssertEq(Cli.ParseCommand(["--silent"],"uninstall.exe"),"uninstall");
+    AssertEq(Cli.ParseCommand(["--silent","--dir","C:/x"],"uninstall.exe"),"invalid");
+    AssertEq(Cli.ParseCommand(["install","--dir","C:/a b","--silent","--no-launch"],"App.exe"),"install");
+    AssertEq(Cli.ParseCommand(["--install","--launch"],"App.exe"),"install");
+    AssertEq(Cli.ParseCommand(["install","--silent","--launch"],"App.exe"),"invalid");
+    AssertEq(Cli.ParseCommand(["install","--no-launch","--launch"],"App.exe"),"invalid");
+    AssertEq(Cli.ParseCommand(["install"],"uninstall.exe"),"invalid");
+    AssertEq(Cli.ParseCommand(["--uninstall","--silent"],"App.exe"),"uninstall");
+    AssertEq(Cli.ParseCommand(["uninstall","--dir","C:/a b","--silent","--temp-cleanup"],"wpc-uninstall-123.exe"),"uninstall");
+    AssertEq(Cli.ParseCommand(["uninstall","--temp-cleanup"],"App.exe"),"invalid");
+    AssertEq(Cli.ParseCommand(["uninstall","--dir","C:/x","--silent","--temp-cleanup"],"uninstall.exe"),"invalid");
+    AssertEq(Cli.ParseCommand(["pack","--output","out.exe","--recipe","r"],"App.exe"),"pack");
 }
