@@ -174,6 +174,15 @@ fn WriteRegistry(r:Fmt.Recipe, installDir:string, exePath:string, iconPath:strin
     if (!Win.RegSetSz(appsKey + "\\DefaultIcon", "", iconPath)) { return false; }
     if (!Win.RegSetSz(appsKey + "\\shell\\open\\command", "", openCmd)) { return false; }
     if (!Win.RegSetSz(appsKey + "\\SupportedTypes", r.Ext, "")) { return false; }
+    if (r.SupportedTypes != "") {
+        const types = r.SupportedTypes.Split(",");
+        for i in 0..types.Len() {
+            const item = types.Get(i);
+            if (item != "" && item != r.Ext) {
+                if (!Win.RegSetSz(appsKey + "\\SupportedTypes", item, "")) { return false; }
+            }
+        }
+    }
     if (!Win.RegSetSz(appPathsKey, "", exePath)) { return false; }
     if (!Win.RegSetSz(appPathsKey, "Path", installDir)) { return false; }
     if (!Win.RegSetSz("Software\\RegisteredApplications", cap, r.RegRoot + "\\Capabilities")) { return false; }
@@ -243,6 +252,13 @@ fn Install(args:[string])->int32 {
         return 1;
     }
     Win.NotifyAssocChanged();
+    // Optional post-install hook (for example registering a Git merge tool).
+    // Arguments are recipe-validated as a safe literal CLI string.
+    if (r.PostInstall != "") {
+        if (!Win.Launch(exePath, r.PostInstall, installDir)) {
+            Io.Println("setup install: warning: post-install hook failed: " + r.PostInstall);
+        }
+    }
     const lnk = ShortcutPath(r.Shortcut);
     var shortcutOk = true;
     if (lnk != "") { shortcutOk = Win.CreateShortcut(lnk, exePath, "", installDir, r.Name + " " + r.Version, iconPath); }
@@ -295,6 +311,10 @@ fn Uninstall(args:[string])->int32 {
     const r = ParseReceipt(text);
     if (r.Name == "" || r.Exe == "" || r.Files.Len() == 0) { Io.Println("setup uninstall: invalid receipt"); return 1; }
     const exePath = Win.Join(installDir, r.Exe);
+    if (r.PostUninstall != "" && Win.Exists(exePath)) {
+        const _hook = Win.Launch(exePath, r.PostUninstall, installDir);
+        Win.SleepMs(800);
+    }
     const tempMode = Has(args, "--temp-cleanup");
     const selfPathNow = Win.SelfPath();
     if (selfName == "uninstall.exe" && !tempMode) {

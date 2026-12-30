@@ -26,6 +26,23 @@ import "../src/Format.wang" as Fmt;
     Assert(!Fmt.ParseRecipe("wang-pc-setup-recipe/1\nname\tA\nversion\t1\nexe\tsub/A.exe\nfile\tsub/A.exe\tx\n").Ok);
 }
 
+@Test fn RecipeCarriesSupportedTypesAndInstallHooks() {
+    const base = "wang-pc-setup-recipe/1\nname\tOpenDataTable\nversion\t0.3.4\nexe\tOpenDataTable.exe\ninstall_dir\tOpenDataTable\next\t.dt\nfile\tOpenDataTable.exe\tC:\\build\\OpenDataTable.exe\n";
+    const r = Fmt.ParseRecipe(base + "supported_types\t.dt,.xlsx,.xls,.odt\npost_install\tgit-integrate\npost_uninstall\tgit-integrate --remove\n");
+    Assert(r.Ok);
+    AssertEq(r.SupportedTypes, ".dt,.xlsx,.xls,.odt");
+    AssertEq(r.PostInstall, "git-integrate");
+    AssertEq(r.PostUninstall, "git-integrate --remove");
+    Assert(Fmt.MetaText(r).Contains("post_install\tgit-integrate\n"));
+    const again = Fmt.ParseRecipe(Fmt.MetaText(r));
+    Assert(again.Ok);
+    AssertEq(again.SupportedTypes, ".dt,.xlsx,.xls,.odt");
+    Assert(!Fmt.ParseRecipe(base + "supported_types\t.dt,.dt\n").Ok);
+    Assert(!Fmt.ParseRecipe(base + "supported_types\txlsx\n").Ok);
+    Assert(!Fmt.ParseRecipe(base + "post_install\tgit-integrate;calc\n").Ok);
+    Assert(!Fmt.ParseRecipe(base + "post_uninstall\tgit-integrate & del\n").Ok);
+}
+
 @Test fn PayloadRoundTripPreservesUnicodeTargetsAndHashes() {
     const recipeText = "wang-pc-setup-recipe/1\nname\tOpenDataTable\nversion\t0.3.0\nexe\tOpenDataTable.exe\ninstall_dir\tOpenDataTable\nfile\tOpenDataTable.exe\tbuild/OpenDataTable.exe\nfile\texamples/星港远征/角色/英雄属性.dt\texamples/英雄属性.dt\n";
     const recipe = Fmt.ParseRecipe(recipeText);

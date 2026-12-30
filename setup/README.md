@@ -74,8 +74,13 @@ assoc_desc	<文件类型描述>
 legacy_prog_id	<旧 ProgId，安装/卸载时清理，可空>
 legacy_ext	<旧扩展名，可空>
 legacy_uninstall_key	<旧 HKCU 卸载键，可空>
+supported_types	<额外 Open With 支持的后缀，逗号分隔，可空>
+post_install	<安装后传给主程序的字面 CLI 参数，可空，如 git-integrate>
+post_uninstall	<卸载前传给主程序的字面 CLI 参数，可空，如 git-integrate --remove>
 file	<目标相对路径用 />	<本机源文件绝对路径>
 ```
+
+`post_install`/`post_uninstall` 只允许受限的可打印字符（拒绝引号、`;`、`&`、`|`、重定向等 shell 语法），由安装器直接作为参数传给产品 exe，不经过 shell；在设置/卸载运行时触发（当前受上方安全门拦截，尚不会执行）。
 
 约束：目标路径只接受规范 `/` 相对表示，拒绝设备名、保留卸载名、短名波浪号、控制字符、尾随点/空格、重复与大小写目录前缀冲突；`exe` 必须在根级且出现在 `file` 中；`icon` 非空时必须在 `file` 中。
 `version`、`name`、`exe`、`install_dir` 必填。
@@ -128,6 +133,9 @@ stub 保留为安装目录中的 `uninstall.exe`，同时写 `uninstall.wpc` 收
   `UninstallString`/`QuietUninstallString`/`NoModify`/`NoRepair`/`EstimatedSize`。
 - 旧关联清理：删除 `legacy_prog_id` 树、`legacy_ext\OpenWithProgids\legacy_prog_id`
   与 `legacy_uninstall_key`。
+- 特殊处理：`supported_types` 登记到 `Applications\<exe>\SupportedTypes`；`post_install` /
+  `post_uninstall` 在主程序 exe 上触发（例如 `git-integrate` 注册 Git 合并驱动与 mergetool，
+  卸载时 `git-integrate --remove`）。
 - 完成后调用 `SHChangeNotify(SHCNE_ASSOCCHANGED)` 刷新资源管理器关联。
 
 ## 历史卸载（当前不可执行）

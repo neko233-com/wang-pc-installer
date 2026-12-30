@@ -15,6 +15,7 @@ pub class Recipe {
     Exe:string; Icon:string; InstallDir:string; Shortcut:string;
     RegRoot:string; CapabilityName:string; ProgId:string; Ext:string; AssocDesc:string;
     LegacyProgId:string; LegacyUninstallKey:string; LegacyExt:string;
+    SupportedTypes:string; PostInstall:string; PostUninstall:string;
     Files:List<RecipeFile>;
 }
 pub class BuiltFile {
@@ -149,6 +150,40 @@ pub fn SafeRelative(path:string)->bool {
     return true;
 }
 fn safeFlat(s:string)->bool { return SafeRelative(s) && !s.Contains("/"); }
+fn safeExt(s:string)->bool {
+    const bytes = s.AsBytes();
+    if (bytes.Len() < 2 || bytes.Len() > 16 || bytes[0] != 46) { return false; }
+    for i in 1..bytes.Len() {
+        const c = bytes[i];
+        if (!(c >= 48 && c <= 57) && !(c >= 65 && c <= 90) && !(c >= 97 && c <= 122)) { return false; }
+    }
+    return true;
+}
+fn safeSupportedTypes(csv:string)->bool {
+    if (csv == "") { return true; }
+    if (csv.Len() > 128) { return false; }
+    const items = csv.Split(",");
+    const seen:Map<string,bool> = Map.New();
+    for i in 0..items.Len() {
+        const item = items.Get(i).ToLower();
+        if (!safeExt(item) || seen.Has(item)) { return false; }
+        seen.Set(item,true);
+    }
+    return true;
+}
+// Installer hooks are literal CLI arguments passed directly to the product
+// executable, never shell syntax. Restrict to a small printable allowlist.
+fn safeHook(s:string)->bool {
+    if (s == "") { return true; }
+    if (s.Len() > 256) { return false; }
+    const bytes = s.AsBytes();
+    for i in 0..bytes.Len() {
+        const c = bytes[i];
+        if (c < 32 || c > 126) { return false; }
+        if (c == 34 || c == 38 || c == 59 || c == 60 || c == 62 || c == 96 || c == 124) { return false; }
+    }
+    return true;
+}
 // This is syntax only, not Win32 alias, reparse-point or ownership verification.
 fn safeFiles(files:List<RecipeFile>)->bool {
     if (files.Len() == 0 || files.Len() > 512) { return false; }
@@ -178,7 +213,8 @@ fn safeFiles(files:List<RecipeFile>)->bool {
 pub fn EmptyRecipe()->Recipe {
     return new Recipe { Ok:true, Error:"", ProductId:"", Name:"", Version:"", Publisher:"", Description:"",
         Exe:"", Icon:"", InstallDir:"", Shortcut:"", RegRoot:"", CapabilityName:"", ProgId:"", Ext:"", AssocDesc:"",
-        LegacyProgId:"", LegacyUninstallKey:"", LegacyExt:"", Files:List.New() };
+        LegacyProgId:"", LegacyUninstallKey:"", LegacyExt:"",
+        SupportedTypes:"", PostInstall:"", PostUninstall:"", Files:List.New() };
 }
 
 fn BadRecipe(code:string)->Recipe {
@@ -206,6 +242,9 @@ pub fn MetaText(r:Recipe)->string {
     out += "legacy_prog_id\t" + r.LegacyProgId + "\n";
     out += "legacy_uninstall_key\t" + r.LegacyUninstallKey + "\n";
     out += "legacy_ext\t" + r.LegacyExt + "\n";
+    out += "supported_types\t" + r.SupportedTypes + "\n";
+    out += "post_install\t" + r.PostInstall + "\n";
+    out += "post_uninstall\t" + r.PostUninstall + "\n";
     for i in 0..r.Files.Len() { out += "file\t" + r.Files.Get(i).Target + "\n"; }
     return out;
 }
@@ -246,6 +285,9 @@ pub fn ParseRecipe(text:string)->Recipe {
         else if (key == "legacy_prog_id") { r.LegacyProgId = val; }
         else if (key == "legacy_uninstall_key") { r.LegacyUninstallKey = val; }
         else if (key == "legacy_ext") { r.LegacyExt = val; }
+        else if (key == "supported_types") { r.SupportedTypes = val.ToLower(); }
+        else if (key == "post_install") { r.PostInstall = val; }
+        else if (key == "post_uninstall") { r.PostUninstall = val; }
         else if (key == "file") {
             if (f.Len() != 2 && f.Len() != 3) { return BadRecipe("invalid_recipe_file"); }
             const target = f.Get(1);
@@ -258,6 +300,9 @@ pub fn ParseRecipe(text:string)->Recipe {
     if (r.Name == "" || r.Version == "" || r.Exe == "" || r.InstallDir == "") { return BadRecipe("missing_required_field"); }
     if (!safeFiles(r.Files)) { return BadRecipe("unsafe_file_set"); }
     if (!safeFlat(r.InstallDir) || (r.Shortcut != "" && !safeFlat(r.Shortcut))) { return BadRecipe("unsafe_directory_or_shortcut"); }
+    if ((r.Ext != "" && !safeExt(r.Ext)) || !safeSupportedTypes(r.SupportedTypes) || !safeHook(r.PostInstall) || !safeHook(r.PostUninstall)) {
+        return BadRecipe("unsafe_install_extension_or_hook");
+    }
     var found = false;
     for i in 0..r.Files.Len() { if (r.Files.Get(i).Target == r.Exe) { found = true; } }
     if (!found) { return BadRecipe("exe_not_in_files"); }
