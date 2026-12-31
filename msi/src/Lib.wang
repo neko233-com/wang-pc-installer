@@ -1,7 +1,9 @@
 // Pure checked authoring data; no Windows Installer database, registry or filesystem operations.
 import Binary;
+import "./Cabinet.wang" as Cabinet;
 const MaxFiles:int32=64;
-const MaxPayload:int32=4194304;
+// The table/CAB planner is independent of the legacy provider ABI.
+const LegacyWirePayload:int32=4194304;
 const BlockBytes:int32=32768;
 
 pub class FileSource { readonly Name:string; readonly ComponentCode:string; readonly Data:bytes; }
@@ -62,6 +64,20 @@ fn filenameValid(value:string)->bool{
  for i in 0..value.Len(){if("abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789_- .".IndexOf(value.Substr(i,1))<0||value.Substr(i,1)==" "){return false;}}return true;
 }
 fn folderValid(value:string)->bool{return filenameValid(value)&&value.IndexOf(".")<0;}
+// Avoid allocating a full hex string for each large member or cabinet.
+fn rawDigest(data:bytes)->string{
+ if(data.Len()==0){return Crypto.Sha256("");}
+ const h=Result.UnwrapOr(Crypto.Sha256Begin(data.Len() as int64),0 as int64);
+ if(h<=0){return "";}
+ var at:int64=0;
+ while(at<data.Len()){
+  const end=Math.Imin(at+262144,data.Len());
+  const part=data.Slice(at as int32,end as int32);
+  if(Result.UnwrapOr(Crypto.Sha256Append(h,at,part),-1 as int64)!=end){Crypto.Sha256Abort(h);return "";}
+  at=end;
+ }
+ return Result.UnwrapOr(Crypto.Sha256Finish(h),"");
+}
 fn fileId(index:int32)->string{return "F"+ToString(index+1);}
 fn componentId(index:int32)->string{return "C"+ToString(index+1);}
 fn registryId(index:int32)->string{return "R"+ToString(index+1);}
@@ -100,20 +116,21 @@ fn buildPlanCore(spec:ProductSpec,files:List<FileSource>,withShortcut:bool)->Msi
  if(!guidValid(spec.ProductCode)||!guidValid(spec.UpgradeCode)||!guidValid(spec.PackageCode)||(withShortcut&&!guidValid(spec.ShortcutComponentCode))||!versionValid(spec.ProductVersion)||!labelValid(spec.ProductName)||reservedStem(spec.ProductName)||!labelValid(spec.Manufacturer)||!folderValid(spec.InstallFolder)||!filenameValid(spec.EntryFile)||!spec.EntryFile.ToLower().EndsWith(".exe")||files.Len()<1||files.Len()>MaxFiles){return fail("invalid_product");}
  const codes:Map<string,bool> = Map.New();codes.Set(spec.ProductCode,true);if(codes.Has(spec.UpgradeCode)){return fail("duplicate_guid");}codes.Set(spec.UpgradeCode,true);if(codes.Has(spec.PackageCode)){return fail("duplicate_guid");}codes.Set(spec.PackageCode,true);if(withShortcut){if(codes.Has(spec.ShortcutComponentCode)){return fail("duplicate_guid");}codes.Set(spec.ShortcutComponentCode,true);}
  const names:Map<string,bool> = Map.New();var total:int32=0;var target="";
- for i in 0..files.Len(){const f=files.Get(i);const name=f.Name.ToUpper();if(!filenameValid(f.Name)||names.Has(name)||!guidValid(f.ComponentCode)||codes.Has(f.ComponentCode)||f.Data.Len()>MaxPayload-total){return fail("invalid_file");}names.Set(name,true);codes.Set(f.ComponentCode,true);total+=f.Data.Len();if(f.Name==spec.EntryFile){if(f.Data.Len()==0){return fail("empty_entry");}target=fileId(i);}}
+ for i in 0..files.Len(){const f=files.Get(i);const name=f.Name.ToUpper();if(!filenameValid(f.Name)||names.Has(name)||!guidValid(f.ComponentCode)||codes.Has(f.ComponentCode)||!Cabinet.PayloadFits(total,f.Data.Len())){return fail("invalid_file");}names.Set(name,true);codes.Set(f.ComponentCode,true);total+=f.Data.Len();if(f.Name==spec.EntryFile){if(f.Data.Len()==0){return fail("empty_entry");}target=fileId(i);}}
  if(target==""||total<1){return fail("missing_entry");}
  const cab=cabinet(files,total);if(cab.Len()==0){return fail("cabinet_encoding");}
  const properties:List<PropertyRow> = List.New();properties.Push(new PropertyRow{Name:"ProductCode",Value:spec.ProductCode});properties.Push(new PropertyRow{Name:"UpgradeCode",Value:spec.UpgradeCode});properties.Push(new PropertyRow{Name:"ProductVersion",Value:spec.ProductVersion});properties.Push(new PropertyRow{Name:"ProductName",Value:spec.ProductName});properties.Push(new PropertyRow{Name:"Manufacturer",Value:spec.Manufacturer});properties.Push(new PropertyRow{Name:"ProductLanguage",Value:"1033"});properties.Push(new PropertyRow{Name:"SecureCustomProperties",Value:"WANGOLD;WANGNEWER"});
  const directories:List<DirectoryRow> = List.New();directories.Push(new DirectoryRow{Id:"TARGETDIR",Parent:"",DefaultDirectory:"SourceDir"});directories.Push(new DirectoryRow{Id:"LocalAppDataFolder",Parent:"TARGETDIR",DefaultDirectory:"."});directories.Push(new DirectoryRow{Id:"INSTALLDIR",Parent:"LocalAppDataFolder",DefaultDirectory:spec.InstallFolder});directories.Push(new DirectoryRow{Id:"ProgramMenuFolder",Parent:"TARGETDIR",DefaultDirectory:"."});directories.Push(new DirectoryRow{Id:"MENUDIR",Parent:"ProgramMenuFolder",DefaultDirectory:spec.InstallFolder});
  const components:List<ComponentRow> = List.New();const rows:List<FileRow> = List.New();const registry:List<RegistryRow> = List.New();const features:List<FeatureRow> = List.New();const featureParts:List<FeatureComponentRow> = List.New();const shortcuts:List<ShortcutRow> = List.New();const removeFolders:List<RemoveFolderRow> = List.New();const launch:List<LaunchConditionRow> = List.New();const media:List<MediaRow> = List.New();const upgrades:List<UpgradeRow> = List.New();
  const regKey="Software\\WangInstaller\\"+spec.UpgradeCode;features.Push(new FeatureRow{Id:"MainFeature",Title:spec.ProductName,Level:1,Attributes:0});
- for i in 0..files.Len(){const f=files.Get(i);const cid=componentId(i);const rid=registryId(i);components.Push(new ComponentRow{Id:cid,Guid:f.ComponentCode,Directory:"INSTALLDIR",Attributes:260,KeyPath:rid});rows.Push(new FileRow{Id:fileId(i),Component:cid,FileName:f.Name,Size:f.Data.Len(),Attributes:16896,Sequence:i+1,Sha256:Crypto.Sha256Hex(Crypto.HexEncode(f.Data))});registry.Push(new RegistryRow{Id:rid,Root:1,Key:regKey,Name:"file_"+f.Name.ToUpper(),Value:"1",Component:cid});featureParts.Push(new FeatureComponentRow{Feature:"MainFeature",Component:cid});}
+ for i in 0..files.Len(){const f=files.Get(i);const digest=rawDigest(f.Data);if(digest.Len()!=64){return fail("file_digest");}const cid=componentId(i);const rid=registryId(i);components.Push(new ComponentRow{Id:cid,Guid:f.ComponentCode,Directory:"INSTALLDIR",Attributes:260,KeyPath:rid});rows.Push(new FileRow{Id:fileId(i),Component:cid,FileName:f.Name,Size:f.Data.Len(),Attributes:16896,Sequence:i+1,Sha256:digest});registry.Push(new RegistryRow{Id:rid,Root:1,Key:regKey,Name:"file_"+f.Name.ToUpper(),Value:"1",Component:cid});featureParts.Push(new FeatureComponentRow{Feature:"MainFeature",Component:cid});}
  if(withShortcut){components.Push(new ComponentRow{Id:"ShortcutComponent",Guid:spec.ShortcutComponentCode,Directory:"MENUDIR",Attributes:260,KeyPath:"ShortcutMarker"});registry.Push(new RegistryRow{Id:"ShortcutMarker",Root:1,Key:regKey,Name:"shortcut",Value:"1",Component:"ShortcutComponent"});featureParts.Push(new FeatureComponentRow{Feature:"MainFeature",Component:"ShortcutComponent"});shortcuts.Push(new ShortcutRow{Id:"ProductShortcut",Directory:"MENUDIR",Name:"APP|"+spec.ProductName,Component:"ShortcutComponent",Target:"[#"+target+"]",WorkingDirectory:"INSTALLDIR"});removeFolders.Push(new RemoveFolderRow{Id:"RemoveMenuDirectory",Component:"ShortcutComponent",Directory:"MENUDIR",InstallMode:2});}launch.Push(new LaunchConditionRow{Condition:"Installed OR NOT WANGNEWER",Description:"Another same or newer product version is installed."});
  media.Push(new MediaRow{Disk:1,LastSequence:files.Len(),Cabinet:"#WangPayload.cab"});
  // Strictly older detected for explicit major upgrade. Equal/newer detect-only;
  // eventual native provider must add fail-closed launch condition/sequencing.
  upgrades.Push(new UpgradeRow{UpgradeCode:spec.UpgradeCode,MinimumVersion:"",MaximumVersion:spec.ProductVersion,Attributes:0,ActionProperty:"WANGOLD"});upgrades.Push(new UpgradeRow{UpgradeCode:spec.UpgradeCode,MinimumVersion:spec.ProductVersion,MaximumVersion:"",Attributes:258,ActionProperty:"WANGNEWER"});
- return new MsiPlan{Ok:true,Error:"",DatabaseSupported:false,Summary:new InstallerSummary{Template:"x64;1033",PackageCode:spec.PackageCode,PageCount:500,WordCount:10},Properties:properties,Directories:directories,Components:components,Files:rows,Registry:registry,Shortcuts:shortcuts,RemoveFolders:removeFolders,LaunchConditions:launch,Features:features,FeatureComponents:featureParts,Media:media,Upgrades:upgrades,Cabinet:cab,CabinetSha256:Crypto.Sha256Hex(Crypto.HexEncode(cab))};
+ const cabDigest=rawDigest(cab);if(cabDigest.Len()!=64){return fail("cabinet_digest");}
+ return new MsiPlan{Ok:true,Error:"",DatabaseSupported:false,Summary:new InstallerSummary{Template:"x64;1033",PackageCode:spec.PackageCode,PageCount:500,WordCount:10},Properties:properties,Directories:directories,Components:components,Files:rows,Registry:registry,Shortcuts:shortcuts,RemoveFolders:removeFolders,LaunchConditions:launch,Features:features,FeatureComponents:featureParts,Media:media,Upgrades:upgrades,Cabinet:cab,CabinetSha256:cabDigest};
 }
 
 // Canonical compiler-owned authoring request. Not an MSI and not authorization.
@@ -124,6 +141,11 @@ fn appendField(output:cabinetWriter,at:int32,value:string)->int32{const raw=valu
 // Construct from trusted product and source bytes again (not caller-editable MsiPlan).
 // The future native reader independently validates every bound and cross-reference.
 pub fn BuildProviderRequest(spec:ProductSpec,sources:List<FileSource>)->ProviderRequest{
+ if(sources.Len()>MaxFiles){return requestFailure("invalid_product");}
+ var available=LegacyWirePayload;
+ for i in 0..sources.Len(){
+  const n=sources.Get(i).Data.Len();if(n>available){return requestFailure("legacy_wire_payload");}available-=n;
+ }
  const plan=BuildPlan(spec,sources);if(!plan.Ok){return requestFailure(plan.Error);}
  const fields:List<string> = List.New();fields.Push(spec.ProductCode);fields.Push(spec.UpgradeCode);fields.Push(spec.PackageCode);fields.Push(spec.ShortcutComponentCode);fields.Push(spec.ProductVersion);fields.Push(spec.ProductName);fields.Push(spec.Manufacturer);fields.Push(spec.InstallFolder);fields.Push(spec.EntryFile);
  var size:int32=16+4+plan.Cabinet.Len();for i in 0..fields.Len(){size+=2+fields.Get(i).AsBytes().Len();}for i in 0..plan.Files.Len(){size+=2+plan.Files.Get(i).FileName.AsBytes().Len()+2+plan.Components.Get(i).Guid.AsBytes().Len()+4;}
@@ -177,7 +199,7 @@ pub fn BuildLocalizedPlan(spec:LocalizedProductSpec,files:List<LocalizedFileSour
   const shortKey=row.ShortName.ToUpper();const longKey=row.LongName.ToUpper();
   if(names.Has(shortKey)||names.Has(longKey)){return localizedFailure("name_collision");}names.Set(shortKey,true);if(shortKey!=longKey){names.Set(longKey,true);}
   if(row.LongName==spec.EntryFileLongName){if(!row.LongName.ToLower().EndsWith(".exe")||!row.ShortName.ToLower().EndsWith(".exe")){return localizedFailure("invalid_entry_name");}entryAlias=row.ShortName;entryTarget=fileId(i);}
-  if(row.Data.Len()>MaxPayload-total){return localizedFailure("invalid_file");}total+=row.Data.Len();
+  if(!Cabinet.PayloadFits(total,row.Data.Len())){return localizedFailure("invalid_file");}total+=row.Data.Len();
   const owned=Bytes.New(row.Data.Len());if(!Binary.copy(owned,0,row.Data,0,row.Data.Len())){return localizedFailure("file_copy_failed");}
   shortFiles.Push(new FileSource{Name:row.ShortName,ComponentCode:row.ComponentCode,Data:owned});
  }
@@ -222,6 +244,11 @@ pub fn BuildLocalizedPlan(spec:LocalizedProductSpec,files:List<LocalizedFileSour
 // WMSI0002 is a separate bounded canonical localized request, not accepted
 // by the current WMSI0001 native candidate. No arbitrary SQL or paths.
 pub fn BuildLocalizedProviderRequest(spec:LocalizedProductSpec,files:List<LocalizedFileSource>)->ProviderRequest{
+ if(files.Len()>MaxFiles){return requestFailure("invalid_product");}
+ var available=LegacyWirePayload;
+ for i in 0..files.Len(){
+  const n=files.Get(i).Data.Len();if(n>available){return requestFailure("legacy_wire_payload");}available-=n;
+ }
  const checked=BuildLocalizedPlan(spec,files);if(!checked.Ok){return requestFailure(checked.Error);}
  const fields:List<string> = List.New();fields.Push(spec.ProductCode);fields.Push(spec.UpgradeCode);fields.Push(spec.PackageCode);fields.Push(spec.ProductVersion);fields.Push(spec.ProductName);fields.Push(spec.Manufacturer);fields.Push(spec.InstallFolderShortName);fields.Push(spec.InstallFolderLongName);fields.Push(spec.EntryFileLongName);
  var flags:int32=0;

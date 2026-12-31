@@ -203,11 +203,11 @@
       "id": "wang-pc-installer-msi::function:BuildPlan",
       "en": {
         "summary": "Validate bounded per-user x64 authoring rows and produce CAB.",
-        "details": "1–64 files, 4 MiB total, reject invalid names/GUIDs/versions/collisions. Failure produces no partial rows/CAB; no Windows operations."
+        "details": "1–64 files, 32 MiB total, reject invalid names/GUIDs/versions/collisions. Failure produces no partial rows/CAB; no Windows operations."
       },
       "zh-CN": {
         "summary": "校验有界当前用户 x64 计划并生成 CAB。",
-        "details": "1–64 个文件，总量 4 MiB；拒绝非法名称/GUID/版本/冲突。失败不返回部分行或 CAB，不执行 Windows 操作。"
+        "details": "1–64 个文件，总量 32 MiB；拒绝非法名称/GUID/版本/冲突。失败不返回部分行或 CAB，不执行 Windows 操作。"
       }
     },
     {

@@ -2,8 +2,8 @@
 
 ## Why a separate profile
 
-Current WMSI1/WMSI2 and the pure table/CAB planner cap aggregate payload
-at **4 MiB** and marshal whole Cabinet bytes. That limit is intentional
+The legacy WMSI1/WMSI2 provider envelopes cap aggregate payload at **4 MiB**.
+The separate in-memory plan APIs now support 32 MiB with windowed SHA-256. That limit is intentional
 and cannot ship the existing official GUI font alone. At the committed
 GUI snapshot `28a00dacea6dc8655719cb80800801691795775a`, the exact tracked
 assets are:

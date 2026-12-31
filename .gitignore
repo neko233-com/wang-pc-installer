@@ -2,3 +2,17 @@
 /setup/build/
 /.wang/
 *.tmp
+
+# Generated packaging evidence and disposable test output
+**/build/
+**/.wang-tmp/
+*.log
+.DS_Store
+__pycache__/
+*.msi
+*.msi.sha256
+*.dmg
+*.dmg.sha256
+*.cab
+*.wpci-stage
+*.zip

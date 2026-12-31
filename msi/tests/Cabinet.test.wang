@@ -1,0 +1,32 @@
+import "../src/Cabinet.wang" as Msi;
+import Binary;
+
+@Test
+fn CabinetWordsAndShortTails(){
+    const lookup=Msi.XorTable();
+    const block=Crypto.HexDecodeBytes("0001020304050607");
+    AssertEq(Msi.BlockChecksum(block,1,4,lookup),0x04070205 as int64);
+    AssertEq(Msi.BlockChecksum(block,1,5,lookup),0x04060201 as int64);
+    AssertEq(Msi.BlockChecksum(block,1,6,lookup),0x04050701 as int64);
+    AssertEq(Msi.BlockChecksum(block,1,7,lookup),0x04010401 as int64);
+}
+
+@Test
+fn LargerThanGuiFontAndExactBoundary(){
+    Assert(Msi.Size([10559284,4388,4552192])>15115864);
+    Assert(Msi.Size([33554432])>33554432);
+    AssertEq(Msi.Size([33554432,1]),0);
+    AssertEq(Msi.Size([-1]),0);
+    AssertEq(Msi.Size([0]),0);
+    AssertEq(Msi.PayloadOffset(32768)-Msi.PayloadOffset(32767),9);
+}
+@Test
+fn SealedCabinetAndShortExtent(){
+    const sizes=[32767,3];
+    const n=Msi.Size(sizes);const data=Bytes.New(n+2);data[0]=44;data[n+1]=55;
+    Assert(!Msi.Seal(data,3,sizes));AssertEq(data[3],0);
+    const at=1+Msi.DataStart(2);data[at+Msi.PayloadOffset(32768)]=77;
+    Assert(Msi.Seal(data,1,sizes));AssertEq(data[0],44);AssertEq(data[n+1],55);
+    Assert(data.Slice(1,5)==b"MSCF");AssertEq(Binary.read_le(data,41,2),2 as int64);
+    AssertEq(data[at+32776+8],77);
+}

@@ -6,6 +6,21 @@ CAB bytes**, not an MSI database or executable installer. No `.msi` suffix
 is emitted, no filesystem/registry/service is modified, and no install,
 upgrade, repair, uninstall, external process, or reboot is dispatched.
 
+## Large distribution inputs
+
+The plain and localized CAB planners accept up to 32 MiB of input and
+hash members in 256 KiB windows. A 10,559,284-byte synthetic font-sized
+member is covered in VM, WBC and stock native regression tests. WMSI0001 and
+WMSI0002 retain their original 4 MiB wire limit and reject larger requests
+before assembly. Do not send a larger CAB to an incompatible native parser.
+
+The standalone [Cabinet module](src/Cabinet.wang) supports a caller-owned
+output extent. Use Size and DataStart for 1–64 member sizes, then copy
+verified bytes at PayloadOffset positions in chunks ending at 32 KiB
+boundaries. Seal fills headers and each CFDATA checksum in place. It neither
+chooses paths nor allocates a second complete cabinet. An MSI consumer owns
+directory policy, database construction, source integrity and final readback.
+
 ## Use
 
 Declare the child in an application v3 lock with the exact reviewed public
@@ -32,7 +47,7 @@ PE and must never be installed).
   changed package. The plan validates within one snapshot only; audit
   prior releases separately. ProductVersion has exactly three canonical
   integers, limits 255/255/65535. No hidden UUID generation or fallback.
-- 1–64 files, total payload at most 4 MiB; exact nonempty `.exe` entry must
+- 1–64 files, total payload at most 32 MiB; exact nonempty `.exe` entry must
   appear (not a PE validity claim), zero-length other files permitted.
   Rows are derived in input order; CAB names `F1`, `F2`, … exactly match
   File.Id and Sequence. Real MS-CAB 1.3, one uncompressed folder, 32 KiB
@@ -153,7 +168,7 @@ Check. No new Windows provider or live installation.
 
 ## Localized long-name plan (pure)
 
-`BuildLocalizedPlan(LocalizedProductSpec,List<LocalizedFileSource>)` preserves explicit stable short aliases and exact long identities in MSI `short|long` fields (synthetic `LONGEX23.EXE|LongExample233.exe`). No environment-generated alias or silent rename. Fixed `NOT SHORTFILENAMES` records the long-name requirement; standard action sequencing is pending. Reject path separators, ADS, pipe, leading/trailing space/dot, device stems, and cross short/long case collisions. Same bounded CAB, 1–64 files and 4MiB payload; one bounded owner copy reuses the validated planner.
+`BuildLocalizedPlan(LocalizedProductSpec,List<LocalizedFileSource>)` preserves explicit stable short aliases and exact long identities in MSI `short|long` fields (synthetic `LONGEX23.EXE|LongExample233.exe`). No environment-generated alias or silent rename. Fixed `NOT SHORTFILENAMES` records the long-name requirement; standard action sequencing is pending. Reject path separators, ADS, pipe, leading/trailing space/dot, device stems, and cross short/long case collisions. Same bounded CAB, 1–64 files and 32MiB payload; one bounded owner copy reuses the validated planner.
 
 Locale pairs: 1033/1252 conservative ASCII and 2052/936 ASCII plus U+4E00–U+9FA5 (20,902 Han scalars independently roundtrip through Python CP936). No arbitrary Unicode or best-fit. Exact codepage, language, summary template, labels, and optional independently GUID-owned Start Menu/Desktop shortcuts with HKCU keypaths. Neither/either/both choices; only the product-owned Start Menu subdirectory may be removed, never the Desktop folder.
 
@@ -268,4 +283,4 @@ Official references: [standard execute sequence](https://learn.microsoft.com/en-
 [CreateFolder](https://learn.microsoft.com/en-us/windows/win32/msi/createfolder-table),
 [file version rules](https://learn.microsoft.com/en-us/windows/win32/msi/file-versioning-rules).
 
-- [Streaming distribution plan](docs/StreamingDistribution.md): separate WMSI3 32MiB held-stream metadata and exact pinned GUI font/OFL; design only, no whole-byte cap increase or native support claim.
+- [Streaming distribution plan](docs/StreamingDistribution.md): separate WMSI3 32MiB held-stream metadata and exact pinned GUI font/OFL; separate from the WMSI1/2 native ABI.
