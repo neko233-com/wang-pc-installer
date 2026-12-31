@@ -24,7 +24,7 @@ fn fixedName(data:bytes,offset:int32,name:string)->bool{const n=name.AsBytes();f
 // targeting the executable __TEXT,__text file region after load commands.
 pub fn IsMacArm64Executable(data:bytes)->bool{if(data.Len()>1048576){return false;}return isMacArm64Prefix(data,data.Len() as int64);}
 fn isMacArm64Prefix(data:bytes,size:int64)->bool{
-    if(size<128||size>12582912||data.Len()<128||Binary.read_le(data,0,4)!=4277009103||Binary.read_le(data,4,4)!=16777228||Binary.read_le(data,8,4)!=0||Binary.read_le(data,12,4)!=2||Binary.read_le(data,28,4)!=0){return false;}
+    if(size<128||size>15728640||data.Len()<128||Binary.read_le(data,0,4)!=4277009103||Binary.read_le(data,4,4)!=16777228||Binary.read_le(data,8,4)!=0||Binary.read_le(data,12,4)!=2||Binary.read_le(data,28,4)!=0){return false;}
     const count=Binary.read_le(data,16,4);const commandBytes=Binary.read_le(data,20,4);if(count<1||count>128||commandBytes<8||commandBytes>65536||commandBytes>size-32||commandBytes>(data.Len()-32) as int64){return false;}
     const end=32+(commandBytes as int32);var offset:int32=32;var mainOffset:int64=-1;var textStart:int64=-1;var textSize:int64=0;var platformSeen=false;var textSeen=false;
     const ranges:List<FileRange> = List.New();

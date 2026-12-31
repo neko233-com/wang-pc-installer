@@ -203,11 +203,11 @@
       "id": "wang-pc-installer-dmg::function:PlanManifestHfsx16",
       "en": {
         "summary": "Plan fixed 16MiB HFSX from canonical AOT manifest",
-        "details": "Mac AOT single .app/Contents, <=12MiB total declared bytes and 32 projected entries, exact prefix and alternate sector, no payload allocation, trust or publication."
+        "details": "Mac AOT single .app/Contents, <=15MiB total declared bytes and 32 projected entries, exact prefix and alternate sector, no payload allocation, trust or publication."
       },
       "zh-CN": {
         "summary": "按规范AOT清单规划固定16MiB HFSX",
-        "details": "Mac AOT单.app/Contents，声明总载荷<=12MiB及32投影条目，精确前缀与备用扇区，不分配整载荷，不验证信任或发布。"
+        "details": "Mac AOT单.app/Contents，声明总载荷<=15MiB及32投影条目，精确前缀与备用扇区，不分配整载荷，不验证信任或发布。"
       }
     },
     {

@@ -82,11 +82,11 @@
       "id": "wang-pc-installer-signed-dmg::function:PrepareSignedHfsx16",
       "en": {
         "summary": "Verify manifest against independent expected trust anchor",
-        "details": "macOS arm64 user AOT only, canonical Info declaration and entry bounds, exact HFSX16 recipe <=12MiB declared payload. No file read, no apply authority."
+        "details": "macOS arm64 user AOT only, canonical Info declaration and entry bounds, exact HFSX16 recipe <=15MiB declared payload. No file read, no apply authority."
       },
       "zh-CN": {
         "summary": "按独立期望信任锚验证清单",
-        "details": "仅macOS arm64用户AOT、规范Info声明及入口大小、精确HFSX16配方<=12MiB声明载荷；不读文件、不授权安装。"
+        "details": "仅macOS arm64用户AOT、规范Info声明及入口大小、精确HFSX16配方<=15MiB声明载荷；不读文件、不授权安装。"
       }
     },
     {

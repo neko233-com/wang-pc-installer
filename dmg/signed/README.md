@@ -171,7 +171,7 @@ and publisher policy (audience, minimum version, key status). Anchor canonical
 text and digest must match; a matching caller-supplied local anchor alone
 does not establish independently protected authority. macOS arm64 user AOT
 only. Rebuild exact HFSX16 layout from the **same** canonical signed manifest,
-<=12MiB declared payload and <=32 projected entries. Require canonical Info.plist
+<=15MiB declared payload and <=32 projected entries. Require canonical Info.plist
 declaration (exact canonical bytes' size and SHA) and entry bounds. No file
 reads in this method.
 

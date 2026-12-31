@@ -186,7 +186,7 @@ SHA256 `a11437c51b376ad24a7360464b2dcbcc69ac0c5c192fe7a5728a9acdc8bcb9f5`.
 
 `PlanManifestHfsx16` produces a fixed 16MiB HFSX v5 volume with a 64-sector
 APM and exact UDIF image length from a canonical macOS AOT manifest. At
-most 12MiB of declared aggregate payload and 32 projected directories/files;
+most 15MiB of declared aggregate payload and 32 projected directories/files;
 no allocation of the complete payload or image. Emit the metadata prefix,
 ordered nonempty file extents using `NextHfsStreamWindow` (<=256KiB), zeros
 for block padding/free space, the 512-byte alternate volume header at its

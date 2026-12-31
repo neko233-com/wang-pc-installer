@@ -15,11 +15,22 @@ fn RealisticFontRecipeBoundedAndDeterministic(){
  Assert(count==41&&at==font.Size&&Dmg.NextHfsStreamWindow(font,at).Complete&&!Dmg.NextHfsStreamWindow(font,at+1).Ok);
  const b=Dmg.PlanManifestHfsx16("GuiFixture",m.Canonical);Assert(b.Ok&&b.LayoutSha256==a.LayoutSha256&&b.MetadataPrefixSha256==a.MetadataPrefixSha256);
 }
+fn WithDeclaredTotal(total:int64)->Installer.Manifest{
+ const input=Fixture.Manifest();const files:List<Installer.PackageFile> = List.New();
+ for i in 0..input.Files.Len(){const f=input.Files.Get(i);var size=f.Size;if(i==2){size=total-(input.TotalBytes-f.Size);}files.Push(new Installer.PackageFile{Path:f.Path,Size:size,Sha256:f.Sha256});}
+ return Installer.BuildUserManifest(input.ProductId,input.Version,input.Target,input.ArtifactKind,input.EntryPath,"","",files);
+}
+@Test
+fn MaximumBundleKeepsFreeBlocksAndAlternateHeader(){
+ const m=WithDeclaredTotal(15728640);Assert(m.Ok);
+ const p=Dmg.PlanManifestHfsx16("GuiFixture",m.Canonical);
+ Assert(p.Ok&&p.PayloadBytes==15728640&&p.UsedDataEnd<p.AlternateHeaderOffset);
+ const end=p.Files.Get(2);Assert(Dmg.NextHfsStreamWindow(end,end.Size-1).Length==1);
+}
 @Test
 fn RejectOversizedWrongScopeAndForgedWindow(){
- const input=Fixture.Manifest();const files:List<Installer.PackageFile> = List.New();
- for i in 0..input.Files.Len(){const f=input.Files.Get(i);var size=f.Size;if(i==2){size=12582913;}files.Push(new Installer.PackageFile{Path:f.Path,Size:size,Sha256:f.Sha256});}
- const m=Installer.BuildUserManifest(input.ProductId,input.Version,input.Target,input.ArtifactKind,input.EntryPath,"","",files);Assert(m.Ok);const failed=Dmg.PlanManifestHfsx16("GuiFixture",m.Canonical);Assert(!failed.Ok&&failed.MetadataPrefix.Len()==0&&failed.Files.Len()==0&&!failed.PublicationSupported);
+ const input=Fixture.Manifest();
+ const m=WithDeclaredTotal(15728641);Assert(m.Ok);const failed=Dmg.PlanManifestHfsx16("GuiFixture",m.Canonical);Assert(!failed.Ok&&failed.MetadataPrefix.Len()==0&&failed.Files.Len()==0&&!failed.PublicationSupported);
  Assert(!Dmg.PlanManifestHfsx16("../bad",input.Canonical).Ok);Assert(!Dmg.PlanManifestHfsx16("GuiFixture",input.Canonical.Replace("macos-arm64","windows-x64")).Ok);
  const forged=new Dmg.HfsStreamFile{Path:"Fixture.app/Contents/thing",RawOffset:110592,Size:4097,AllocatedBytes:4096,ExpectedSha256:Fixture.FontSha,Executable:false};Assert(!Dmg.NextHfsStreamWindow(forged,0).Ok);
 }

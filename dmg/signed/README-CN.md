@@ -48,7 +48,7 @@ wang-signed-dmg-synthetic-marker换行、stderr空。原镜像/Mach-O不变、�
 ### 真实GUI大小的签名布局准入（未发布镜像）
 
 `PrepareSignedHfsx16` 按独立期望锚摘要/版本、发布者策略、实际Ed25519、身份/版本下限，
-验证同一规范签名清单的HFSX16布局（声明<=12MiB及32条目，Mac arm64用户AOT），
+验证同一规范签名清单的HFSX16布局（声明<=15MiB及32条目，Mac arm64用户AOT），
 检查规范Info声明大小及SHA，源读取为零。独立锚由外部可信保管提供，本地摘要不能代表保护提交。
 `CheckSignedHfsx16` 重做全部验证，持有完整364字节Info以及最多65568字节实际Mach-O入口前缀，
 读前后大小/关闭及arm64结构检查；完整入口SHA及资源文件均未验证，资源路径仅声明。

@@ -238,7 +238,7 @@ pub fn BuildManifestDmg(volumeName:string,canonicalManifest:string,payloads:List
 // Large bounded HFSX recipe, no payload/image allocation and no publication.
 // Fixed 16MiB volume plus 64-sector APM; existing tiny writer unchanged.
 const StreamVolumeBlocks:int32=4096;
-const StreamPayloadLimit:int64=12582912;
+const StreamPayloadLimit:int64=15728640;
 const StreamWindowBytes:int32=262144;
 class StreamNode { readonly Parent:int32; readonly Name:string; readonly Directory:bool; readonly Executable:bool; readonly Path:string; readonly Size:int32; readonly Sha256:string; }
 pub class HfsStreamFile { readonly Path:string; readonly RawOffset:int64; readonly Size:int64; readonly AllocatedBytes:int64; readonly ExpectedSha256:string; readonly Executable:bool; }
