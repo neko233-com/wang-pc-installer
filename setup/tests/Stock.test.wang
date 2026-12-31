@@ -1,0 +1,59 @@
+import "../src/Stock.wang" as Stock;
+import "../src/Format.wang" as Fmt;
+import Binary;
+import Installer;
+
+// In-memory synthetic PE headers only. No executable files or OS operations.
+fn Header()->bytes{
+    const b=Bytes.New(1024);
+    Binary.write_le(b,0,2,0x5a4d);Binary.write_le(b,60,4,128);
+    Binary.write_le(b,128,4,0x4550);Binary.write_le(b,132,2,0x8664);
+    Binary.write_le(b,134,2,1);Binary.write_le(b,152,2,523);
+    return b;
+}
+fn Recipe()->Fmt.Recipe{
+    return Fmt.ParseRecipe("wang-pc-setup-recipe/1\nproduct\toriginal.sample\nname\tSample\nversion\t1.2.3\nexe\tSample.exe\ninstall_dir\tSample\nfile\tSample.exe\tlocal-only\n");
+}
+fn Container(recipe:Fmt.Recipe,sha:string,compression:int32)->bytes{
+    const hex=Crypto.HexEncode(Header());
+    const files:List<Fmt.BuiltFile> = List.New();
+    files.Push(new Fmt.BuiltFile{Target:"Sample.exe",RawSize:1024,StoredSize:1024,StoredHex:hex,Compression:compression,Sha256:sha});
+    const payload=Fmt.BuildPayload(recipe,files);
+    const footer=Fmt.FooterHex(1024,payload.Len()/2,Crypto.Sha256(payload));
+    return Crypto.HexDecodeBytes(hex+payload+footer);
+}
+
+@Test fn StockAcceptsCanonicalRawAndBindsManifest(){
+    const legacy=Crypto.Sha256(Crypto.HexEncode(Header()));
+    const b=Container(Recipe(),legacy,0);
+    const check=Stock.Verify(b);
+    Assert(check.Ok&&check.StubSha==Crypto.Sha256Hex(Crypto.HexEncode(Header())));
+    AssertEq(check.ContainerSha,Crypto.Sha256Hex(Crypto.HexEncode(b)));
+    const m=Installer.ParseCanonicalManifest(check.Manifest);
+    Assert(m.Ok&&m.Scope=="user"&&m.EntryPath=="Sample.exe"&&m.Files.Len()==1);
+    Assert(m.Files.Get(0).Sha256==check.StubSha&&m.Files.Get(0).Sha256!=legacy);
+    AssertEq(check.Recipe.Files.Get(0).Source,"");
+    Assert(Fmt.ParseSetMetadata(Crypto.HexEncode(b)).Ok);
+}
+
+@Test fn StockRejectsCorruptionAtEveryLayer(){
+    const legacy=Crypto.Sha256(Crypto.HexEncode(Header()));
+    const good=Container(Recipe(),legacy,0);
+    const points=[0,132,1024,1032,1036,1041,good.Len()-1081,good.Len()-60,good.Len()-56,good.Len()-48,good.Len()-40,good.Len()-1];
+    for i in 0..points.Len(){
+        const b=good.Slice(0,good.Len());const at=points[i];b[at]=(b[at]+1)%256;
+        Assert(!Stock.Verify(b).Ok);
+    }
+    Assert(!Stock.Verify(good.Slice(0,good.Len()-1)).Ok);
+    Assert(!Stock.Verify(b"").Ok);
+    AssertEq(Stock.Verify(Container(Recipe(),legacy,3)).Error,"raw_only");
+    AssertEq(Stock.Verify(Container(Recipe(),Crypto.Sha256("different"),0)).Error,"file_digest");
+}
+
+@Test fn StockRejectsHooksAndOldOwnershipHints(){
+    const r=Recipe();r.PostInstall="start";Assert(!Stock.Allowed(r));
+    r.PostInstall="";r.PostUninstall="cleanup";Assert(!Stock.Allowed(r));
+    r.PostUninstall="";r.LegacyExt=".old";Assert(!Stock.Allowed(r));
+    const b=Header();Binary.write_le(b,60,4,4294967295);Assert(!Stock.X64(b,b.Len()));
+    Assert(!Stock.X64(b,2048));
+}

@@ -1,5 +1,7 @@
 # wang-pc-installer
 
+See [stock WPCI](setup/README.md) for the current pure Wang raw packer and independent readback. Earlier XPRESS receipts apply only to older sources. No actual installation.
+
 Pure Wang installer tooling for Windows x64 (MSI) and macOS arm64/x64
 (DMG). This first release is **manifest, hashing and dry-run planning only**.
 No MSI or DMG artifacts are generated yet; no system installation, registry,
@@ -7,7 +9,7 @@ privilege elevation, file deletion, automatic update or executable patching.
 Linux is a development/test target only, not an installer product target.
 
 The separate experimental Windows x64 unsigned EXE format is in
-[setup/README.md](setup/README.md). It can pack and inspect the XPRESS container;
+[setup/README.md](setup/README.md). It can pack and inspect the raw container;
 install/uninstall currently fail closed with `OwnershipAuthorityUnavailable`.
 The historical HKCU/shortcut/ARP implementation remains dormant until independently
 verified file and registry custody and transactional lifecycle are available.

@@ -1,5 +1,7 @@
 # wang-pc-installer
 
+当前 [WPCI 入口](setup/README.md) 使用纯 Wang 原始载荷封装和独立回读，历史 XPRESS 记录仅适用于旧版。没有开放真实安装。
+
 Wang 原生 PC 安装器工具，目标 Windows x64 MSI 与 macOS arm64/x64 DMG，
 不支持 Linux 安装器。首阶段仅为**清单、哈希、严格 dry-run 计划**，不生成 MSI/DMG、
 不安装、写注册表、提升权限、删文件、自动更新或修补运行中的 AOT。

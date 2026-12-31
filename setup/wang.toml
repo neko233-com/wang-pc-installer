@@ -2,4 +2,7 @@
 name = "wang-pc-installer-setup"
 version = "0.1.0"
 entry = "src/Main.wang"
-description = "Native single-file per-user Windows setup engine built by Wang"
+description = "Stock Windows x64 raw WPCI packer and read-only inspector"
+
+[dependencies]
+Installer = { git = "https://github.com/neko233-com/wang-pc-installer", branch = "main" }

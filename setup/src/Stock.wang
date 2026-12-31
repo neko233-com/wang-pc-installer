@@ -1,0 +1,215 @@
+// WPCISET1 raw profile. No OS imports, registry, startup hooks or installation.
+import FileSystem;
+import OperatingSystem;
+import Installer;
+import Binary;
+import Utf8;
+import "./Format.wang" as Fmt;
+
+const Limit:int64=16777216;
+const Window:int64=262144;
+
+pub class Check {
+    Ok:bool; Error:string; Recipe:Fmt.Recipe; PayloadBytes:int64;
+    PayloadHexSha:string; ContainerSha:string; StubSha:string; Manifest:string;
+}
+fn Bad(code:string)->Check{
+    return new Check{Ok:false,Error:code,Recipe:Fmt.EmptyRecipe(),PayloadBytes:0,PayloadHexSha:"",ContainerSha:"",StubSha:"",Manifest:""};
+}
+
+fn Begin(n:int64)->int64{return Result.UnwrapOr(Crypto.Sha256Begin(n),0 as int64);}
+fn Add(id:int64,at:int64,data:bytes)->bool{
+    return id>0&&Result.UnwrapOr(Crypto.Sha256Append(id,at,data),-1 as int64)==at+data.Len();
+}
+fn Finish(id:int64)->string{return Result.UnwrapOr(Crypto.Sha256Finish(id),"");}
+fn Digest(data:bytes,offset:int64,size:int64,hexText:bool)->string{
+    if(offset<0||size<1||size>Limit||offset>data.Len()-size){return "";}
+    var scale:int64=1;if(hexText){scale=2;}
+    const id=Begin(size*scale);if(id<=0){return "";}
+    var at:int64=0;
+    while(at<size){
+        const n=Math.Imin(Window,size-at);
+        const part=data.Slice((offset+at) as int32,(offset+at+n) as int32);
+        var ok=false;
+        if(hexText){ok=Add(id,at*2,Crypto.HexEncode(part).AsBytes());}
+        else{ok=Add(id,at,part);}
+        if(!ok){Crypto.Sha256Abort(id);return "";}
+        at+=n;
+    }
+    return Finish(id);
+}
+
+fn ReadInto(path:string,expected:int64,dest:bytes,offset:int64)->bool{
+    if(expected<1||expected>Limit||offset<0||offset>dest.Len()-expected){return false;}
+    const reader=Result.UnwrapOr(FileSystem.open_byte_reader(path),0 as int64);
+    if(reader<=0){return false;}
+    var at:int64=0;
+    if(Result.UnwrapOr(FileSystem.byte_reader_size(reader),-1 as int64)==expected){
+        while(at<expected){
+            const n=Math.Imin(Window,expected-at);
+            const part=Result.UnwrapOr(FileSystem.read_byte_reader_range(reader,at,n),b"");
+            if(part.Len()!=n){break;}
+            if(!Binary.copy(dest,(offset+at) as int32,part,0,n as int32)){break;}
+            at+=n;
+        }
+    }
+    const finalSize=Result.UnwrapOr(FileSystem.byte_reader_size(reader),-1 as int64);
+    const closed=Result.UnwrapOr(FileSystem.close_byte_reader(reader),false);
+    return at==expected&&finalSize==expected&&closed;
+}
+fn Size(path:string)->int64{
+    const reader=Result.UnwrapOr(FileSystem.open_byte_reader(path),0 as int64);
+    if(reader<=0){return -1;}
+    const n=Result.UnwrapOr(FileSystem.byte_reader_size(reader),-1 as int64);
+    if(!Result.UnwrapOr(FileSystem.close_byte_reader(reader),false)){return -1;}
+    return n;
+}
+pub fn X64(data:bytes,size:int64)->bool{
+    if(size<1024||size>data.Len()||data.Slice(0,2)!=b"MZ"){return false;}
+    const pe=Binary.read_le(data,60,4);
+    if(pe<64||pe>size-264){return false;}
+    const at=pe as int32;
+    return Binary.read_le(data,at,4)==0x4550&&Binary.read_le(data,at+4,2)==0x8664&&
+        Binary.read_le(data,at+24,2)==523&&Binary.read_le(data,at+6,2)>0;
+}
+pub fn Allowed(r:Fmt.Recipe)->bool{
+    return r.Ok&&r.Files.Len()>0&&r.Files.Len()<=128&&r.LegacyProgId==""&&r.LegacyExt==""&&
+        r.LegacyUninstallKey==""&&r.PostInstall==""&&r.PostUninstall=="";
+}
+
+// The raw V1 digest is over lowercase hex text. Manifest hashes are over bytes.
+pub fn Verify(data:bytes)->Check{
+    const n=data.Len();if(n<1104||n>Limit){return Bad("container_size");}
+    const end=n-56;
+    if(data.Slice(end,end+8)!=b"WPCISET1"){return Bad("footer_magic");}
+    const base=Binary.read_le(data,end+8,8);const length=Binary.read_le(data,end+16,8);
+    if(base<1024||base>end-24||length!=end-base||!X64(data,base)){return Bad("stub_or_range");}
+    const start=base as int32;
+    if(data.Slice(start,start+8)!=b"WPCIPAY1"||Binary.read_le(data,start+8,4)!=1){return Bad("payload_magic");}
+    const metaLen=Binary.read_le(data,start+12,4);
+    if(metaLen<1||metaLen>65536||metaLen>length-20){return Bad("metadata_size");}
+    var at=start+16+(metaLen as int32);
+    const raw=data.Slice(start+16,at);
+    if(Utf8.first_error(raw)>=0){return Bad("metadata_utf8");}
+    const recipe=Fmt.ParseRecipe(raw.AsString());
+    if(!Allowed(recipe)||Fmt.MetaText(recipe)!=raw.AsString()||Binary.read_le(data,at,4)!=recipe.Files.Len()){return Bad("metadata");}
+    at+=4;
+    var sizes:[int64]=[];var hashes:[string]=[];
+    for i in 0..recipe.Files.Len(){
+        if(at>end-56){return Bad("truncated_file_table");}
+        const k=Binary.read_le(data,at,4);at+=4;
+        const name=recipe.Files.Get(i).Target;
+        if(k!=name.AsBytes().Len()||k>end-at-52||data.Slice(at,at+(k as int32))!=name.AsBytes()){return Bad("table_path");}
+        at+=k as int32;
+        const size=Binary.read_le(data,at,8);
+        if(size<=0||size>Limit||Binary.read_le(data,at+8,8)!=size||Binary.read_le(data,at+16,4)!=0){return Bad("raw_only");}
+        sizes.Push(size);hashes.Push(Crypto.HexEncode(data.Slice(at+20,at+52)));at+=52;
+    }
+    const files:List<Installer.PackageFile> = List.New();
+    for i in 0..sizes.Len(){
+        const size=sizes[i];
+        if(size>end-at||Digest(data,at,size,true)!=hashes[i]){return Bad("file_digest");}
+        const name=recipe.Files.Get(i).Target;
+        if(name==recipe.Exe&&!X64(data.Slice(at,at+(size as int32)),size)){return Bad("entry_architecture");}
+        files.Push(new Installer.PackageFile{Path:name,Size:size,Sha256:Digest(data,at,size,false)});
+        at+=size as int32;
+    }
+    if(at!=end){return Bad("payload_trailing");}
+    const payload=Digest(data,base,length,true);
+    if(payload!=Crypto.HexEncode(data.Slice(end+24,n))){return Bad("payload_digest");}
+    const m=Installer.BuildUserManifest(recipe.ProductId,recipe.Version,"windows-x64","AOT",recipe.Exe,"","",files);
+    if(!m.Ok){return Bad("manifest_"+m.Error);}
+    const sha=Digest(data,0,n,false);const stub=Digest(data,0,base,false);
+    if(sha.Len()!=64||stub.Len()!=64){return Bad("digest");}
+    return new Check{Ok:true,Error:"",Recipe:recipe,PayloadBytes:length,PayloadHexSha:payload,ContainerSha:sha,StubSha:stub,Manifest:m.Canonical};
+}
+
+pub fn Inspect(path:string)->Check{
+    const n=Size(path);if(n<1104||n>Limit){return Bad("container_size");}
+    var data=Bytes.New(n as int32);
+    if(!ReadInto(path,n,data,0)){return Bad("container_read");}
+    return Verify(data);
+}
+
+// For an independently owned, cooperative Windows build directory only.
+// Reserve a new sibling before writing. A failed check leaves the staging
+// path for manual diagnosis. No replace, cleanup, execution or activation.
+fn PublishWindows(path:string,data:bytes,sha:string)->string{
+    const stage=path+".wpci-stage";
+    const marker=Sys.FsWriteByteBufNewAtomic(stage,b"WPCI-STAGE");
+    if(!Json.AsBool(Json.Get(marker,"ok"))){return "stage_occupied_or_unavailable";}
+    const write=Sys.FsWriteByteBuf(stage,data);
+    if(!Json.AsBool(Json.Get(write,"ok"))){return "stage_write";}
+    const verified=Inspect(stage);
+    if(!verified.Ok||verified.ContainerSha!=sha){return "stage_verify";}
+    FileSystem.grant("delete");
+    const renamed=FileSystem.rename_new_atomic_result(stage,path);
+    FileSystem.revoke("delete");
+    if(!Json.AsBool(Json.Get(renamed,"ok"))){return "stage_rename_new";}
+    return "";
+}
+
+fn Publish(path:string,data:bytes,sha:string)->string{
+    if(data.Len()<=8388608){
+        const r=Sys.FsWriteByteBufNewAtomic(path,data);
+        if(!Json.AsBool(Json.Get(r,"ok"))){return Json.AsString(Json.Get(r,"kind"))+" publication refused";}
+        return "";
+    }
+    if(OperatingSystem.platform()=="windows"){return PublishWindows(path,data,sha);}
+    const open=FileSystem.open_cooperating_byte_writer(path,data.Len());
+    const w=Result.UnwrapOr(open,0 as int64);
+    if(w<=0){return "large_writer_"+Result.ErrorOr(open,"unavailable");}
+    var at:int64=0;
+    while(at<data.Len()){
+        const n=Math.Imin(Window,data.Len()-at);
+        const part=data.Slice(at as int32,(at+n) as int32);
+        if(Result.UnwrapOr(FileSystem.append_byte_writer(w,at,part),-1 as int64)!=at+n){return "writer_append";}
+        at+=n;
+    }
+    const result=FileSystem.commit_byte_writer(w);
+    if(!Json.AsBool(Json.Get(result,"ok"))){return "writer_commit";}
+    const v=Json.Get(result,"value");
+    if(!Json.AsBool(Json.Get(v,"visibilityKnown"))||!Json.AsBool(Json.Get(v,"committed"))||
+       !Json.AsBool(Json.Get(v,"pathStable"))||Json.AsString(Json.Get(v,"acceptedBytes"))!=ToString(at)){return "publication_unconfirmed";}
+    return "";
+}
+
+pub fn Pack(recipeText:string,manifestText:string,stubPath:string,stubSha:string,output:string)->Check{
+    const r=Fmt.ParseRecipe(recipeText);const m=Installer.ParseCanonicalManifest(manifestText);
+    if(!Allowed(r)||!m.Ok||m.Target!="windows-x64"||m.Scope!="user"||m.ArtifactKind!="AOT"||
+       m.ProductId!=r.ProductId||m.Version!=r.Version||m.EntryPath!=r.Exe||m.Files.Len()!=r.Files.Len()||
+       m.TotalBytes>Limit||stubSha.Len()!=64||!output.ToLower().EndsWith(".exe")||FileSystem.exists(output)){return Bad("preflight");}
+    const stub=Size(stubPath);if(stub<1024||stub>Limit){return Bad("stub_size");}
+    const metadata=Fmt.MetaText(r);var header:int64=20+metadata.AsBytes().Len();
+    for i in 0..m.Files.Len(){
+        const file=m.Files.Get(i);const source=r.Files.Get(i);
+        if(file.Path!=source.Target||source.Source==""||file.Size<1){return Bad("source_identity");}
+        header+=56+file.Path.AsBytes().Len();
+    }
+    const total=stub+header+m.TotalBytes+56;
+    if(total>Limit){return Bad("container_budget");}
+    var data=Bytes.New(total as int32);
+    if(!ReadInto(stubPath,stub,data,0)||!X64(data,stub)||Digest(data,0,stub,false)!=stubSha||
+       data.Slice((stub-56) as int32,(stub-48) as int32)==b"WPCISET1"){return Bad("stub_identity");}
+    const table:List<Fmt.BuiltFile> = List.New();
+    var at=stub+header;
+    for i in 0..m.Files.Len(){
+        const file=m.Files.Get(i);
+        if(!ReadInto(r.Files.Get(i).Source,file.Size,data,at)||Digest(data,at,file.Size,false)!=file.Sha256){return Bad("source_digest "+file.Path);}
+        // BuildPayload emits the header/table only when stored bytes have
+        // already been placed in the final buffer, avoiding a giant hex copy.
+        table.Push(new Fmt.BuiltFile{Target:file.Path,RawSize:file.Size,StoredSize:file.Size,StoredHex:"",Compression:0,Sha256:Digest(data,at,file.Size,true)});
+        at+=file.Size;
+    }
+    const prefix=Crypto.HexDecodeBytes(Fmt.BuildPayload(r,table));
+    if(prefix.Len()!=header){return Bad("table_size");}
+    if(!Binary.copy(data,stub as int32,prefix,0,prefix.Len())){return Bad("table_copy");}
+    const footer=Crypto.HexDecodeBytes(Fmt.FooterHex(stub,at-stub,Digest(data,stub,at-stub,true)));
+    if(footer.Len()!=56){return Bad("footer_size");}
+    if(!Binary.copy(data,at as int32,footer,0,56)){return Bad("footer_copy");}
+    const result=Verify(data);
+    if(!result.Ok){return result;}
+    if(result.Manifest!=manifestText||result.StubSha!=stubSha){return Bad("manifest_roundtrip");}
+    const error=Publish(output,data,result.ContainerSha);if(error!=""){return Bad(error);}
+    return result;
+}

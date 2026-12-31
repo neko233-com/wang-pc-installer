@@ -1,384 +1,55 @@
-// wang-pc-installer native single-file setup engine (Windows x64, per-user).
-// Commands: pack, install, uninstall, inspect, version, help.
+// Stock WPCI raw engine. Input paths are explicit, never inferred from argv[0].
 import OperatingSystem;
-import "Format.wang" as Fmt;
-import "Args.wang" as Cli;
-import "Win.wang" as Win;
+import FileSystem;
+import Utf8;
+import "./Stock.wang" as Stock;
+import "./Args.wang" as Cli;
 
-fn AbsPath(path:string)->string {
-    if (path.Len() >= 2 && path.Substr(1, 1) == ":") { return path; }
-    if (path.StartsWith("\\") || path.StartsWith("/")) { return path; }
-    return Win.Join(Fs.Cwd(), path);
+fn Read(path:string)->string{
+    const result=FileSystem.read_byte_buf_limited(path,196608);
+    if(!result.ok||Utf8.first_error(result.data)>=0){return "";}
+    return result.data.AsString();
 }
-fn Has(args:[string], name:string)->bool {
-    for i in 0..args.Len() { if (args.Get(i) == name) { return true; } }
-    return false;
-}
-fn Opt(args:[string], name:string)->string {
-    for i in 0..args.Len()-1 { if (args.Get(i) == name) { return args.Get(i + 1); } }
-    return "";
-}
-fn Usage() {
-    Io.Println("wang-pc-installer setup 0.1.0");
-    Io.Println("  pack --recipe FILE --output SETUP.exe");
-    Io.Println("  install [--dir DIR] [--silent] [--no-launch] [--launch]");
-    Io.Println("  uninstall [--dir DIR] [--silent]");
-    Io.Println("  inspect");
-    Io.Println("  version | help");
-}
-
-fn ReadSelfHex()->string {
-    const rr = Win.ReadHex(Win.SelfPath());
-    if (!rr.Ok) { return ""; }
-    return rr.Hex;
-}
-
-// --- pack ---
-fn Pack(args:[string])->int32 {
-    const recipePath = AbsPath(Opt(args, "--recipe"));
-    const outPath = AbsPath(Opt(args, "--output"));
-    if (recipePath == "" || outPath == "") { Io.Println("setup pack: --recipe and --output are required"); return 2; }
-    const recipeText = Win.ReadText(recipePath);
-    if (recipeText == "") { Io.Println("setup pack: cannot read recipe " + recipePath); return 1; }
-    const recipe = Fmt.ParseRecipe(recipeText);
-    if (!recipe.Ok) { Io.Println("setup pack: invalid recipe: " + recipe.Error); return 1; }
-
-    const self = ReadSelfHex();
-    if (self == "") { Io.Println("setup pack: cannot read stub executable"); return 1; }
-    const oldMeta = Fmt.ParseSetMetadata(self);
-    var stubHex = self;
-    if (oldMeta.Ok) { stubHex = Fmt.HexSlice(self, 0, oldMeta.PayloadOffset); }
-    if (stubHex == "") { Io.Println("setup pack: invalid stub"); return 1; }
-
-    const built: List<Fmt.BuiltFile> = List.New();
-    var totalRaw: int64 = 0;
-    var totalStored: int64 = 0;
-    for i in 0..recipe.Files.Len() {
-        const rf = recipe.Files.Get(i);
-        if (rf.Source == "") { Io.Println("setup pack: recipe file source missing for " + rf.Target); return 1; }
-        const src = AbsPath(rf.Source);
-        const rr = Win.ReadHex(src);
-        if (!rr.Ok) { Io.Println("setup pack: cannot read payload file " + src); return 1; }
-        const rawSize: int64 = (rr.Hex.Len() / 2) as int64;
-        const sha = Crypto.Sha256(rr.Hex);
-        var storedHex = rr.Hex;
-        var compression: int32 = Fmt.CompressionRaw;
-        const compressed = Win.CompressHex(rr.Hex, rawSize);
-        if (compressed != "" && compressed.Len() < rr.Hex.Len() - 64) {
-            storedHex = compressed;
-            compression = Fmt.CompressionXpress;
-        }
-        const storedSize: int64 = (storedHex.Len() / 2) as int64;
-        totalRaw += rawSize;
-        totalStored += storedSize;
-        built.Push(new Fmt.BuiltFile { Target:rf.Target, RawSize:rawSize, StoredHex:storedHex, StoredSize:storedSize, Compression:compression, Sha256:sha });
-    }
-    const payloadHex = Fmt.BuildPayload(recipe, built);
-    if (payloadHex == "") { Io.Println("setup pack: payload build failed"); return 1; }
-    const payloadSize: int64 = (payloadHex.Len() / 2) as int64;
-    const payloadOffset: int64 = (stubHex.Len() / 2) as int64;
-    const payloadSha = Crypto.Sha256(payloadHex);
-    const footerHex = Fmt.FooterHex(payloadOffset, payloadSize, payloadSha);
-    const outHex = stubHex + payloadHex + footerHex;
-    if (!Win.WriteHex(outPath, outHex)) { Io.Println("setup pack: cannot write " + outPath); return 1; }
-    Io.Println("setup ok: " + outPath);
-    Io.Println("setup bytes=" + ToString((outHex.Len() / 2) as int64) + " stub_bytes=" + ToString(payloadOffset) +
-        " payload_bytes=" + ToString(payloadSize) + " raw_bytes=" + ToString(totalRaw) +
-        " stored_bytes=" + ToString(totalStored) + " files=" + ToString(recipe.Files.Len()));
-    Io.Println("setup sha256=" + Crypto.Sha256(outHex));
-    return 0;
-}
-
-// --- inspect / payload load ---
-class Loaded { Ok:bool; Error:string; Meta:Fmt.SetMetadata; Payload:Fmt.Payload; SelfHex:string; }
-fn LoadSelfPayload()->Loaded {
-    const self = ReadSelfHex();
-    if (self == "") { return new Loaded { Ok:false, Error:"cannot_read_self", Meta:new Fmt.SetMetadata { Ok:false, Error:"", PayloadOffset:0, PayloadSize:0, Sha256:"" }, Payload:new Fmt.Payload { Ok:false, Error:"", Recipe:Fmt.EmptyRecipe(), Files:List.New(), DataStart:0, PayloadHex:"", PayloadSize:0, Sha256:"" }, SelfHex:"" }; }
-    const meta = Fmt.ParseSetMetadata(self);
-    if (!meta.Ok) { return new Loaded { Ok:false, Error:meta.Error, Meta:meta, Payload:new Fmt.Payload { Ok:false, Error:"", Recipe:Fmt.EmptyRecipe(), Files:List.New(), DataStart:0, PayloadHex:"", PayloadSize:0, Sha256:"" }, SelfHex:self }; }
-    const payloadHex = Fmt.HexSlice(self, meta.PayloadOffset, meta.PayloadSize);
-    if (payloadHex == "") { return new Loaded { Ok:false, Error:"payload_slice", Meta:meta, Payload:new Fmt.Payload { Ok:false, Error:"", Recipe:Fmt.EmptyRecipe(), Files:List.New(), DataStart:0, PayloadHex:"", PayloadSize:0, Sha256:"" }, SelfHex:self }; }
-    if (Crypto.Sha256(payloadHex) != meta.Sha256) { return new Loaded { Ok:false, Error:"payload_checksum", Meta:meta, Payload:new Fmt.Payload { Ok:false, Error:"", Recipe:Fmt.EmptyRecipe(), Files:List.New(), DataStart:0, PayloadHex:"", PayloadSize:0, Sha256:"" }, SelfHex:self }; }
-    const payload = Fmt.ParsePayload(payloadHex);
-    if (!payload.Ok) { return new Loaded { Ok:false, Error:payload.Error, Meta:meta, Payload:payload, SelfHex:self }; }
-    return new Loaded { Ok:true, Error:"", Meta:meta, Payload:payload, SelfHex:self };
-}
-
-fn Inspect()->int32 {
-    const loaded = LoadSelfPayload();
-    if (!loaded.Ok) { Io.Println("setup inspect: " + loaded.Error); return 1; }
-    const p = loaded.Payload;
+fn Report(result:Stock.Check)->int32{
+    if(!result.Ok){Io.Println("setup refused "+result.Error);return 1;}
+    const r=result.Recipe;
     Io.Println("format=wang-pc-setup/1");
-    Io.Println("product=" + p.Recipe.ProductId);
-    Io.Println("name=" + p.Recipe.Name);
-    Io.Println("version=" + p.Recipe.Version);
-    Io.Println("publisher=" + p.Recipe.Publisher);
-    Io.Println("install_dir=" + p.Recipe.InstallDir);
-    Io.Println("exe=" + p.Recipe.Exe);
-    Io.Println("files=" + ToString(p.Files.Len()));
-    Io.Println("payload_bytes=" + ToString(p.PayloadSize));
-    Io.Println("payload_sha256=" + p.Sha256);
+    Io.Println("product="+r.ProductId);
+    Io.Println("name="+r.Name);
+    Io.Println("version="+r.Version);
+    Io.Println("publisher="+r.Publisher);
+    Io.Println("install_dir="+r.InstallDir);
+    Io.Println("exe="+r.Exe);
+    Io.Println("files="+ToString(r.Files.Len()));
+    Io.Println("payload_bytes="+ToString(result.PayloadBytes));
+    Io.Println("payload_sha256="+result.PayloadHexSha);
+    Io.Println("container_sha256="+result.ContainerSha);
+    Io.Println("stub_sha256="+result.StubSha);
+    Io.Println("manifest_sha256="+Crypto.Sha256(result.Manifest));
+    Io.Println("execution_supported=false");
     return 0;
 }
-
-// --- receipt ---
-fn ReceiptText(r:Fmt.Recipe)->string {
-    const all = Fmt.MetaText(r);
-    return "wang-pc-setup-receipt/1\n" + all.Substr(Fmt.RecipeHeader.Len() + 1, all.Len() - Fmt.RecipeHeader.Len() - 1);
-}
-fn ParseReceipt(text:string)->Fmt.Recipe { return Fmt.ParseReceiptCandidate(text); }
-
-// --- install ---
-fn DefaultInstallDir(r:Fmt.Recipe)->string {
-    const la = Os.Getenv("LOCALAPPDATA");
-    if (la == "") { return ""; }
-    return Win.Join(la + "\\Programs", r.InstallDir);
-}
-fn ShortcutPath(name:string)->string {
-    const ad = Os.Getenv("APPDATA");
-    if (ad == "") { return ""; }
-    return Win.Join(ad + "\\Microsoft\\Windows\\Start Menu\\Programs", name + ".lnk");
-}
-
-fn WriteRegistry(r:Fmt.Recipe, installDir:string, exePath:string, iconPath:string, totalBytes:int64)->bool {
-    const cap = r.CapabilityName;
-    const classes = "Software\\Classes\\";
-    const extKey = classes + r.Ext;
-    const progKey = classes + r.ProgId;
-    const appsKey = classes + "Applications\\" + Win.BaseName(exePath);
-    const appPathsKey = "Software\\Microsoft\\Windows\\CurrentVersion\\App Paths\\" + Win.BaseName(exePath);
-    const arpKey = "Software\\Microsoft\\Windows\\CurrentVersion\\Uninstall\\" + cap;
-    const capKey = r.RegRoot + "\\Capabilities";
-    const openCmd = "\"" + exePath + "\" \"%1\"";
-    const uninstallCmd = "\"" + Win.Join(installDir, "uninstall.exe") + "\" --silent";
-    // Legacy cleanup is best-effort so an upgrade does not fail when absent.
-    if (r.LegacyProgId != "") {
-        const _1 = Win.RegDeleteTree(classes + r.LegacyProgId);
+fn main()->int32{
+    const a=Os.Args();
+    if(a.Len()==11&&a[0]=="pack"&&a[1]=="--stub"&&a[3]=="--stub-sha256"&&a[5]=="--recipe"&&a[7]=="--manifest"&&a[9]=="--output"){
+        const packed=Stock.Pack(Read(a[6]),Read(a[8]),a[2],a[4],a[10]);
+        if(!packed.Ok){return Report(packed);}
+        const saved=Stock.Inspect(a[10]);
+        if(!saved.Ok||packed.ContainerSha!=saved.ContainerSha){Io.Println("setup refused readback");return 1;}
+        return Report(saved);
     }
-    if (r.LegacyProgId != "" && r.LegacyExt != "") {
-        const _2 = Win.RegDeleteValue(classes + r.LegacyExt + "\\OpenWithProgids", r.LegacyProgId);
-    }
-    if (r.LegacyUninstallKey != "") {
-        const _3 = Win.RegDeleteTree(r.LegacyUninstallKey);
-    }
-    if (!Win.RegSetSz(extKey, "", r.ProgId)) { return false; }
-    if (!Win.RegSetSz(extKey, "Content Type", "application/x-" + r.ProductId)) { return false; }
-    if (!Win.RegSetSz(extKey, "PerceivedType", "document")) { return false; }
-    if (!Win.RegSetSz(extKey + "\\OpenWithProgids", r.ProgId, "")) { return false; }
-    if (!Win.RegSetSz(progKey, "", r.AssocDesc)) { return false; }
-    if (!Win.RegSetSz(progKey, "FriendlyTypeName", r.AssocDesc)) { return false; }
-    if (!Win.RegSetSz(progKey + "\\DefaultIcon", "", iconPath)) { return false; }
-    if (!Win.RegSetSz(progKey + "\\shell\\open\\command", "", openCmd)) { return false; }
-    if (!Win.RegSetSz(appsKey, "FriendlyAppName", r.Name)) { return false; }
-    if (!Win.RegSetSz(appsKey, "ApplicationName", r.Name)) { return false; }
-    if (!Win.RegSetSz(appsKey + "\\DefaultIcon", "", iconPath)) { return false; }
-    if (!Win.RegSetSz(appsKey + "\\shell\\open\\command", "", openCmd)) { return false; }
-    if (!Win.RegSetSz(appsKey + "\\SupportedTypes", r.Ext, "")) { return false; }
-    if (r.SupportedTypes != "") {
-        const types = r.SupportedTypes.Split(",");
-        for i in 0..types.Len() {
-            const item = types.Get(i);
-            if (item != "" && item != r.Ext) {
-                if (!Win.RegSetSz(appsKey + "\\SupportedTypes", item, "")) { return false; }
-            }
+    if((a.Len()==3||a.Len()==7)&&a[0]=="inspect"&&a[1]=="--input"){
+        const checked=Stock.Inspect(a[2]);if(!checked.Ok){return Report(checked);}
+        if(a.Len()==7&&(a[3]!="--manifest"||a[5]!="--stub-sha256"||checked.Manifest!=Read(a[4])||checked.StubSha!=a[6])){
+            Io.Println("setup refused manifest or stub mismatch");return 1;
         }
+        return Report(checked);
     }
-    if (!Win.RegSetSz(appPathsKey, "", exePath)) { return false; }
-    if (!Win.RegSetSz(appPathsKey, "Path", installDir)) { return false; }
-    if (!Win.RegSetSz("Software\\RegisteredApplications", cap, r.RegRoot + "\\Capabilities")) { return false; }
-    if (!Win.RegSetSz(capKey, "ApplicationName", r.Name)) { return false; }
-    if (!Win.RegSetSz(capKey, "ApplicationDescription", r.Description)) { return false; }
-    if (!Win.RegSetSz(capKey, "ApplicationIcon", iconPath)) { return false; }
-    if (!Win.RegSetSz(capKey + "\\FileAssociations", r.Ext, r.ProgId)) { return false; }
-    if (!Win.RegSetSz(arpKey, "DisplayName", r.Name)) { return false; }
-    if (!Win.RegSetSz(arpKey, "DisplayVersion", r.Version)) { return false; }
-    if (!Win.RegSetSz(arpKey, "Publisher", r.Publisher)) { return false; }
-    if (!Win.RegSetSz(arpKey, "DisplayIcon", iconPath)) { return false; }
-    if (!Win.RegSetSz(arpKey, "InstallLocation", installDir)) { return false; }
-    if (!Win.RegSetSz(arpKey, "UninstallString", uninstallCmd)) { return false; }
-    if (!Win.RegSetSz(arpKey, "QuietUninstallString", uninstallCmd)) { return false; }
-    if (!Win.RegSetDword(arpKey, "NoModify", 1)) { return false; }
-    if (!Win.RegSetDword(arpKey, "NoRepair", 1)) { return false; }
-    var kb: int32 = 1;
-    if (totalBytes > 0) { kb = (totalBytes / 1024) as int32 + 1; }
-    if (!Win.RegSetDword(arpKey, "EstimatedSize", kb)) { return false; }
-    return true;
-}
-
-fn Install(args:[string])->int32 {
-    const loaded = LoadSelfPayload();
-    if (!loaded.Ok) { Io.Println("setup install: " + loaded.Error); return 1; }
-    const p = loaded.Payload;
-    const r = p.Recipe;
-    var installDir = DefaultInstallDir(r);
-    const dirArg = Opt(args, "--dir");
-    if (dirArg != "") { installDir = AbsPath(dirArg); }
-    if (installDir == "") { Io.Println("setup install: cannot determine install directory"); return 1; }
-    if (!Win.EnsureDir(installDir)) { Io.Println("setup install: cannot create " + installDir); return 1; }
-
-    var totalBytes: int64 = 0;
-    for i in 0..p.Files.Len() {
-        const f = p.Files.Get(i);
-        const storedHex = Fmt.HexSlice(p.PayloadHex, f.DataOffset, f.StoredSize);
-        var rawHex = storedHex;
-        if (f.Compression == Fmt.CompressionXpress) {
-            rawHex = Win.DecompressHex(storedHex, f.RawSize);
-            if (rawHex == "") { Io.Println("setup install: decompress failed: " + f.Target); return 1; }
-        }
-        if ((rawHex.Len() / 2) as int64 != f.RawSize || Crypto.Sha256(rawHex) != f.Sha256) {
-            Io.Println("setup install: checksum mismatch: " + f.Target); return 1;
-        }
-        const target = Win.Join(installDir, f.Target);
-        if (!Win.WriteHex(target, rawHex)) {
-            Io.Println("setup install: cannot write " + target + " (is the app running?)");
-            return 1;
-        }
-        totalBytes += f.RawSize;
-    }
-    const stubHex = Fmt.HexSlice(loaded.SelfHex, 0, loaded.Meta.PayloadOffset);
-    if (stubHex == "" || !Win.WriteHex(Win.Join(installDir, "uninstall.exe"), stubHex)) {
-        Io.Println("setup install: cannot write uninstaller");
-        return 1;
-    }
-    if (!Win.WriteText(Win.Join(installDir, "uninstall.wpc"), ReceiptText(r))) {
-        Io.Println("setup install: cannot write receipt");
-        return 1;
-    }
-    const exePath = Win.Join(installDir, r.Exe);
-    var iconPath = exePath;
-    if (r.Icon != "" && r.Icon != r.Exe) { iconPath = Win.Join(installDir, r.Icon); }
-    if (!WriteRegistry(r, installDir, exePath, iconPath, totalBytes)) {
-        Io.Println("setup install: registry registration failed");
-        return 1;
-    }
-    Win.NotifyAssocChanged();
-    // Optional post-install hook (for example registering a Git merge tool).
-    // Arguments are recipe-validated as a safe literal CLI string.
-    if (r.PostInstall != "") {
-        if (!Win.Launch(exePath, r.PostInstall, installDir)) {
-            Io.Println("setup install: warning: post-install hook failed: " + r.PostInstall);
-        }
-    }
-    const lnk = ShortcutPath(r.Shortcut);
-    var shortcutOk = true;
-    if (lnk != "") { shortcutOk = Win.CreateShortcut(lnk, exePath, "", installDir, r.Name + " " + r.Version, iconPath); }
-    if (!shortcutOk) { Io.Println("setup install: warning: start menu shortcut was not created"); }
-    Io.Println("installed " + r.Name + " " + r.Version + " -> " + installDir);
-    if (!Has(args, "--silent") && (Has(args, "--launch") || !Has(args, "--no-launch"))) {
-        const launched = Win.Launch(exePath, "", installDir);
-        if (launched) { Io.Println("launched " + exePath); }
-    }
-    return 0;
-}
-
-// --- uninstall ---
-fn CleanupRegistry(r:Fmt.Recipe, exePath:string)->bool {
-    const cap = r.CapabilityName;
-    const classes = "Software\\Classes\\";
-    const extKey = classes + r.Ext;
-    const progKey = classes + r.ProgId;
-    const _1 = Win.RegDeleteTree("Software\\Microsoft\\Windows\\CurrentVersion\\Uninstall\\" + cap);
-    const _2 = Win.RegDeleteTree("Software\\Microsoft\\Windows\\CurrentVersion\\App Paths\\" + Win.BaseName(exePath));
-    const _3 = Win.RegDeleteTree(classes + "Applications\\" + Win.BaseName(exePath));
-    const _4 = Win.RegDeleteTree(progKey);
-    const _5 = Win.RegDeleteValue("Software\\RegisteredApplications", cap);
-    const _6 = Win.RegDeleteValue(extKey + "\\OpenWithProgids", r.ProgId);
-    const _7 = Win.RegDeleteValue(extKey, "");
-    const _8 = Win.RegDeleteKeyIfEmpty(extKey + "\\OpenWithProgids");
-    const _9 = Win.RegDeleteKeyIfEmpty(extKey);
-    const _10 = Win.RegDeleteTree(r.RegRoot);
-    if (r.LegacyProgId != "") { const _11 = Win.RegDeleteTree(classes + r.LegacyProgId); }
-    if (r.LegacyProgId != "" && r.LegacyExt != "") { const _12 = Win.RegDeleteValue(classes + r.LegacyExt + "\\OpenWithProgids", r.LegacyProgId); }
-    if (r.LegacyUninstallKey != "") { const _13 = Win.RegDeleteTree(r.LegacyUninstallKey); }
-    return true;
-}
-
-fn Uninstall(args:[string])->int32 {
-    const selfPath = Win.SelfPath();
-    const selfName = Win.BaseName(selfPath).ToLower();
-    var installDir = "";
-    const dirArg = Opt(args, "--dir");
-    if (dirArg != "") { installDir = AbsPath(dirArg); }
-    else if (selfName == "uninstall.exe") { installDir = Win.Parent(selfPath); }
-    else {
-        const loaded = LoadSelfPayload();
-        if (loaded.Ok) { installDir = DefaultInstallDir(loaded.Payload.Recipe); }
-    }
-    if (installDir == "") { Io.Println("setup uninstall: cannot determine install directory"); return 1; }
-    const receiptPath = Win.Join(installDir, "uninstall.wpc");
-    const text = Win.ReadText(receiptPath);
-    if (text == "") { Io.Println("setup uninstall: receipt not found in " + installDir); return 1; }
-    const r = ParseReceipt(text);
-    if (r.Name == "" || r.Exe == "" || r.Files.Len() == 0) { Io.Println("setup uninstall: invalid receipt"); return 1; }
-    const exePath = Win.Join(installDir, r.Exe);
-    if (r.PostUninstall != "" && Win.Exists(exePath)) {
-        const _hook = Win.Launch(exePath, r.PostUninstall, installDir);
-        Win.SleepMs(800);
-    }
-    const tempMode = Has(args, "--temp-cleanup");
-    const selfPathNow = Win.SelfPath();
-    if (selfName == "uninstall.exe" && !tempMode) {
-        // The running uninstaller cannot delete itself; hand off to a short-lived copy.
-        const tempDir = Os.Getenv("TEMP");
-        if (tempDir != "") {
-            const selfHex = Win.ReadHex(selfPathNow);
-            const tempExe = Win.Join(tempDir, "wpc-uninstall-" + ToString(Win.Pid()) + ".exe");
-            if (selfHex.Ok && Win.WriteHex(tempExe, selfHex.Hex)) {
-                if (Win.Launch(tempExe, "uninstall --dir \"" + installDir + "\" --silent --temp-cleanup", tempDir)) {
-                    Io.Println("uninstalling " + r.Name + " from " + installDir);
-                    return 0;
-                }
-            }
-        }
-    }
-    var ok = true;
-    for i in 0..r.Files.Len() {
-        const target = Win.Join(installDir, r.Files.Get(i).Target);
-        if (!Win.DeleteFile(target) && Win.BaseName(target).ToLower() != "uninstall.exe") { ok = false; }
-    }
-    const uninstFile = Win.Join(installDir, "uninstall.exe");
-    var tries = 0;
-    while (tries < 60 && Win.Exists(uninstFile)) {
-        Win.SleepMs(50);
-        const _d = Win.DeleteFile(uninstFile);
-        tries += 1;
-    }
-    if (Win.Exists(uninstFile)) { ok = false; }
-    const _r1 = Win.DeleteFile(receiptPath);
-    // Remove empty directories from deepest paths upward.
-    for i in 0..r.Files.Len() {
-        const target = Win.Join(installDir, r.Files.Get(i).Target);
-        var dir = Win.Parent(target);
-        while (dir != "" && dir.Len() > installDir.Len()) {
-            const _removed = Win.RemoveDir(dir);
-            dir = Win.Parent(dir);
-        }
-    }
-    const _rm = Win.RemoveDir(installDir);
-    const lnk = ShortcutPath(r.Shortcut);
-    if (lnk != "") { const _lnk = Win.DeleteFile(lnk); }
-    const _reg = CleanupRegistry(r, exePath);
-    Win.NotifyAssocChanged();
-    const _del = Win.DelayDelete(selfPathNow);
-    if (!ok) { Io.Println("setup uninstall: some files could not be removed"); return 1; }
-    Io.Println("uninstalled " + r.Name + " from " + installDir);
-    return 0;
-}
-
-fn main()->int32 {
-    const args = Os.Args();
-    const selfName = Win.BaseName(Win.SelfPath()).ToLower();
-    const interactive = args.Len() == 0;
-    const command = Cli.ParseCommand(args, selfName);
-    if (command == "invalid") { Io.Println("setup: invalid command or options"); Usage(); return 2; }
-    const refusal = Cli.MutationRefusal(command);
-    if (refusal != "") { Io.Println("setup: "+refusal+"; no files or registry were changed"); return 1; }
-    if (interactive) { Win.HideStandaloneConsole(); }
-    if (command == "help") { Usage(); return 0; }
-    if (command == "version") { Io.Println("wang-pc-installer setup 0.1.0"); return 0; }
-    if (command == "pack") { return Pack(args); }
-    if (command == "inspect") { return Inspect(); }
-    // Legacy Install/Uninstall implementation is deliberately unreachable;
-    // a future independently verified ownership authority is required.
-    return 2;
+    const command=Cli.ParseCommand(a,"setup.exe");
+    if(command=="version"){Io.Println("wang-pc-installer setup 0.1.0 stock-raw/1");return 0;}
+    const refused=Cli.MutationRefusal(command);
+    if(refused!=""){Io.Println(refused);return 1;}
+    Io.Println("pack --stub FILE --stub-sha256 HEX --recipe FILE --manifest FILE --output NEW.exe");
+    Io.Println("inspect --input FILE [--manifest FILE --stub-sha256 HEX]");
+    if(command=="help"){return 0;}return 2;
 }

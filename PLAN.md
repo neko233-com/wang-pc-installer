@@ -1,5 +1,7 @@
 # wang-pc-installer acceptance plan
 
+Stock WPCI v1 raw pack and explicit inspect now use the Wang filesystem, binary and digest APIs. Setup pure tests pass 13/13 VM and native on Apple ARM64. Windows x64 PE cross-linked. No Windows execution, protected installation or rollback evidence.
+
 - [x] Pure canonical versioned manifest, bounded paths/hash/size and exact parse, per-user default and explicit system scope.
 - [x] Exact Ed25519 envelope/transcript shape only; verifier explicitly unavailable, no apply or fake trust.
 - [x] Pure dry-run operation/revision/observable-state admission and deterministic JSON/digest with conditional rollback intent; no unowned-file adoption or implicit mutation.
